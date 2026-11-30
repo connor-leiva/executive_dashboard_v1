@@ -95,6 +95,46 @@ export function restoreRoleView(saved, roles, ownRole, allowed) {
   return list[0] || null;
 }
 
+const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
+const TYPE_EXT = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "text/plain": "txt",
+  "text/csv": "csv",
+  "application/zip": "zip",
+  "application/msword": "doc",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+};
+
+function fileExtension(filename, contentType) {
+  const stored = String(filename || "").split(/[/\\]/).pop();
+  const fromName = stored.match(/\.([A-Za-z0-9]{1,8})$/);
+  if (fromName) return fromName[1].toLowerCase();
+  const kind = String(contentType || "").split(";")[0].trim().toLowerCase();
+  return TYPE_EXT[kind] || "";
+}
+
+/** The name the browser saves. Title, plus the file extension when it is not already there. */
+export function attachmentDownloadName(attachment) {
+  const stored = String(attachment?.filename || "").split(/[/\\]/).pop();
+  let base = String(attachment?.title || "").replace(INVALID_FILENAME, "").replace(/\s+/g, " ").trim();
+  base = base.replace(/^[.\s]+|[.\s]+$/g, "");
+  if (!base) {
+    base = String(stored || "").replace(INVALID_FILENAME, "").trim() || "download";
+  }
+  const ext = fileExtension(attachment?.filename, attachment?.content_type);
+  if (ext && !base.toLowerCase().endsWith(`.${ext}`)) base = `${base}.${ext}`;
+  return base.slice(0, 200);
+}
+
 export function categoriesUniform(courses) {
   const names = (courses || []).map((course) => (course.category || "").trim());
   return names.length > 0 && names.every((name) => name === names[0]);
