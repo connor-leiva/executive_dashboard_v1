@@ -19,6 +19,7 @@ import {
   lessonPlaceLabel,
   lessonPreview,
   plainPreview,
+  attachmentDownloadName,
   progressOf,
   restoreRoleView,
   roleViewStorageKey,
@@ -2429,7 +2430,7 @@ function LessonAttachment({ attachment }) {
       const href = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = href;
-      a.download = attachment.title;
+      a.download = attachmentDownloadName(attachment);
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { search } from "./search.js";
 import {
+  attachmentDownloadName,
   categoriesUniform,
   courseDayLabel,
   coverFor,
@@ -93,6 +94,26 @@ test("a saved role survives reload only when toggling is allowed", () => {
   assert.equal(restoreRoleView("Member", roles, "Owner", false), "Owner");
   assert.equal(restoreRoleView("Guest", roles, "Member", true), "Member");
   assert.equal(restoreRoleView(null, roles, null, true), "Owner");
+});
+
+test("a handout saves under its title with one extension", () => {
+  assert.equal(attachmentDownloadName({
+    title: "Utah Life Brand Guide 2.0.pdf",
+    filename: "guide.pdf",
+    content_type: "application/pdf",
+  }), "Utah Life Brand Guide 2.0.pdf");
+  assert.equal(attachmentDownloadName({
+    title: "Utah Life Brand Guide 2.0",
+    filename: "guide.pdf",
+  }), "Utah Life Brand Guide 2.0.pdf");
+  assert.equal(attachmentDownloadName({
+    title: "Notes",
+    content_type: "application/pdf",
+  }), "Notes.pdf");
+  assert.equal(attachmentDownloadName({
+    title: "Q1 – Plan: draft",
+    filename: "plan.pdf",
+  }), "Q1 – Plan draft.pdf");
 });
 
 test("a shared category is uniform", () => {

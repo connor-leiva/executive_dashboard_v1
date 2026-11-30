@@ -343,6 +343,29 @@ async def test_a_draft_handout_cannot_be_downloaded_either():
     assert r.status_code == 404
 
 
+async def test_a_handout_downloads_as_its_title_without_a_doubled_extension():
+    """The saved name is the title plus the stored extension, once. An en dash stays
+    in the UTF-8 filename and becomes a hyphen in the ASCII fallback."""
+    from urllib.parse import unquote
+
+    ws = await _workspace("lpfilename")
+    att = await _attach(ws, title="Utah Life – Brand Guide 2.0.pdf")
+    async with SessionLocal() as s:
+        row = await s.get(IntranetLessonAttachment, att)
+        row.filename = "Brand Guide.pdf"
+        row.content_type = "application/pdf"
+        await s.commit()
+    async with _client() as c:
+        r = await c.get(f"/api/v1/intranet/lessons/{ws['lesson_id']}/attachments/{att}",
+                        headers=_H(ws["token"], ws["host"]))
+    assert r.status_code == 200, r.text
+    header = r.headers["content-disposition"]
+    assert ".pdf.pdf" not in header
+    assert 'filename="Utah Life - Brand Guide 2.0.pdf"' in header
+    star = header.split("filename*=UTF-8''", 1)[1]
+    assert unquote(star) == "Utah Life – Brand Guide 2.0.pdf"
+
+
 async def test_a_link_attachment_is_not_downloadable_through_the_file_route():
     """It has no bytes. Serving an empty 200 would look like a corrupt file rather than a
     mistake."""

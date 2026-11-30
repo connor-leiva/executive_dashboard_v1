@@ -30,9 +30,10 @@ from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTi
                       IntranetWtdList, IntranetWtdPlaybook, IntranetWtdScript,
                       IntranetDirectorySetting, Tenant, User,
                       Agent)
-from ..services import (binder_storage, course_sections, follow_ups, intranet_assistant,
-                        lesson_media, lesson_richtext, lesson_video, mailer, member_numbers,
-                        sop_library, sunburst, uploads, whos_who, wtd_playbook)
+from ..services import (binder_storage, course_sections, download_names, follow_ups,
+                        intranet_assistant, lesson_media, lesson_richtext, lesson_video,
+                        mailer, member_numbers, sop_library, sunburst, uploads, whos_who,
+                        wtd_playbook)
 from ..services.inheritance import dashboard_connections
 from ..services.intranet_permissions import DENIED, allows, capability_levels
 from ..services.users import primary_host
@@ -689,6 +690,7 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                        # only a link is handed over as the author typed it.
                                        "url": (a.url if a.kind == "link"
                                                else f"/intranet/lessons/{le.id}/attachments/{a.id}"),
+                                       "filename": a.filename,
                                        "content_type": a.content_type,
                                        "byte_size": a.byte_size}
                                       for a in attachments_by_lesson.get(le.id, [])]}
@@ -1665,11 +1667,11 @@ async def download_lesson_attachment(lesson_id: uuid.UUID, attachment_id: uuid.U
 
     if not binder_storage.exists(row.storage_key):
         raise HTTPException(404, "Not found")
-    safe = binder_storage.safe_filename(row.filename or row.title)
+    name = download_names.download_filename(row.title, row.filename, row.content_type)
     return Response(
         content=binder_storage.read(row.storage_key),
         media_type=row.content_type or "application/octet-stream",
-        headers={"Content-Disposition": 'attachment; filename="' + safe + '"'},
+        headers={"Content-Disposition": download_names.content_disposition(name)},
     )
 
 
