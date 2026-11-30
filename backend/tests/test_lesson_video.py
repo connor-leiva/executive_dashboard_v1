@@ -330,5 +330,23 @@ def test_an_uploaded_file_is_named_as_hosted_and_a_loom_link_still_embeds():
     reading = SimpleNamespace(id=uuid.uuid4(), kind="reading", source_type="HERE",
                               source_ref=None, video_storage_key="videos/t/l/file.mp4")
     assert lesson_video.player_payload(reading) is None
+
+
+def test_the_course_payload_does_not_presign_videos(monkeypatch):
+    """Signing every video while the course list is built is what made a course page
+    wait on the bucket. The library names the grant route. The signature is minted
+    when that one lesson is opened."""
+    from types import SimpleNamespace
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("presigned a video while describing a lesson")
+
+    monkeypatch.setattr("app.services.object_store.presign_get", boom)
+    hosted = SimpleNamespace(id=uuid.uuid4(), kind="video", source_type="HERE",
+                             source_ref=None, video_storage_key="videos/t/l/file.mp4")
+    player = lesson_video.player_payload(hosted)
+    assert player["mode"] == "video"
+    assert player.get("url") in (None, "")
+    assert "X-Amz-" not in str(player)
     # binder_storage is what names the download; keep the import used so a rename is noticed.
     assert binder_storage.safe_filename("../etc/passwd") == "passwd"

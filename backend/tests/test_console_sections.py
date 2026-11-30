@@ -404,6 +404,57 @@ async def test_a_new_section_is_a_draft_until_somebody_publishes_it(ctx):
     assert row.published_at is None
 
 
+async def test_publish_does_not_republish_a_lesson_left_as_a_draft(ctx):
+    """Workspace Publish used to stamp published_at on every lesson in the tenant.
+
+    A lesson an admin left unpublished, including an empty draft, went live with the
+    next tile or SOP. Publish may clear pending edits on a lesson that is already
+    live. It does not decide that a draft is live. That takes an explicit publish
+    on the lesson itself, and unpublishing survives the next workspace publish.
+    """
+    async with _client() as c:
+        h = _H(ctx["admin"], ctx["host"])
+        course_id = await _course(c, ctx)
+        draft_id = await _lesson(c, ctx, course_id, title="Leave this draft")
+        live_id = await _lesson(c, ctx, course_id, title="Already live")
+
+        turned_on = await c.patch(
+            f"/api/console/courses/{course_id}/lessons/{live_id}",
+            headers=h, json={"published": True})
+        assert turned_on.status_code == 200, turned_on.text
+        assert turned_on.json()["item"]["published_at"]
+
+        edited = await c.patch(
+            f"/api/console/courses/{course_id}/lessons/{live_id}",
+            headers=h, json={"description": "A pending edit"})
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["item"]["draft_dirty"] is True
+        assert edited.json()["item"]["published_at"]
+
+        published = await c.post("/api/console/publish", headers=h, json={})
+        assert published.status_code == 200, published.text
+
+        body = await _detail(c, ctx, course_id)
+        by_id = {le["id"]: le for le in body["lessons"]}
+        assert by_id[draft_id]["published_at"] is None
+        assert by_id[live_id]["published_at"]
+        assert by_id[live_id]["draft_dirty"] is False
+
+        turned_off = await c.patch(
+            f"/api/console/courses/{course_id}/lessons/{live_id}",
+            headers=h, json={"published": False})
+        assert turned_off.status_code == 200, turned_off.text
+        assert turned_off.json()["item"]["published_at"] is None
+
+        again = await c.post("/api/console/publish", headers=h, json={})
+        assert again.status_code == 200, again.text
+        body = await _detail(c, ctx, course_id)
+        live = next(le for le in body["lessons"] if le["id"] == live_id)
+        draft = next(le for le in body["lessons"] if le["id"] == draft_id)
+        assert live["published_at"] is None
+        assert draft["published_at"] is None
+
+
 # ── body images ───────────────────────────────────────────────────────────────────────────
 
 PNG = bytes.fromhex("89504e470d0a1a0a") + b"\x00" * 4 + b"IHDR" \

@@ -3541,7 +3541,8 @@ async def patch_lesson(course_id: uuid.UUID, lesson_id: uuid.UUID, body: dict = 
     body = _body(body)
     _unknown(body, {"title", "source_type", "source_ref", "source_label", "description",
                     "taught_by", "duration_minutes", "required", "sort",
-                    "section_id", "kind", "body_html", "read_minutes", "page_count"})
+                    "section_id", "kind", "body_html", "read_minutes", "page_count",
+                    "published"})
     if "title" in body:
         row.title = _text(body, "title", required=True) or row.title
     if "source_type" in body:
@@ -3569,8 +3570,22 @@ async def patch_lesson(course_id: uuid.UUID, lesson_id: uuid.UUID, body: dict = 
         row.sort = _int(body, "sort", min_value=0) or 0
     await _apply_lesson_section(s, p.user.tenant_id, course_id, body, row)
     _apply_lesson_body(body, row, p.user.tenant_id)
-    row.draft_dirty = True
-    course.draft_dirty = True
+    # `published` is the lesson's own live/draft switch. The workspace Publish button
+    # must not be what flips it -- see _set_publish_state. Sending it here is the
+    # explicit publish (or unpublish) the lesson was waiting for.
+    if "published" in body:
+        if _bool(body, "published"):
+            if row.published_at is None:
+                row.published_at = _now()
+        else:
+            row.published_at = None
+            row.draft_dirty = False
+    content_fields = set(body) - {"published"}
+    if content_fields:
+        row.draft_dirty = True
+        course.draft_dirty = True
+    elif "published" in body and row.published_at is not None:
+        row.draft_dirty = False
     pending = await _record_mutation(
         s, p, action="content.lesson.updated", category="Training",
         summary=f"Updated lesson {row.title}", target_type="lesson", target_id=row.id,
@@ -5482,9 +5497,24 @@ async def _stage_sop_bodies(s: AsyncSession, tenant_id, *, revert: bool) -> None
 
 
 async def _set_publish_state(s: AsyncSession, tenant_id, when: dt.datetime, dirty: bool) -> None:
+    """Stamp the publish cycle onto every publishable row.
+
+    LESSONS ARE THE EXCEPTION. A lesson has its own published/draft state, set by
+    patching `published` on that lesson. Workspace Publish used to write `published_at`
+    on every lesson in the tenant, so a lesson an admin had left unpublished -- and
+    every empty "New page" draft -- went live the moment anybody published a tile.
+    Publish now only clears pending edits on a lesson that is already published.
+    A lesson with no `published_at` stays unpublished.
+    """
     for model in _publishable_models():
         rows = (await s.execute(select(model).where(model.tenant_id == tenant_id))).scalars().all()
         for row in rows:
+            if model is IntranetLesson:
+                if row.published_at is None or not row.draft_dirty:
+                    continue
+                row.published_at = when
+                row.draft_dirty = False
+                continue
             row.published_at = when
             row.draft_dirty = dirty
 

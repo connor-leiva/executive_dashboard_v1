@@ -81,6 +81,27 @@ def test_a_reading_lesson_reads_its_minutes_from_the_right_column():
     assert cs.lesson_minutes("video", 22, 6) == 22
 
 
+def test_an_empty_video_does_not_count_and_a_body_is_reading():
+    from types import SimpleNamespace as NS
+    empty = NS(kind="video", video_storage_key=None, source_ref=None, source_type="HERE",
+               body_html=None, duration_minutes=12)
+    written = NS(kind="video", video_storage_key=None, source_ref=None, source_type="HERE",
+                 body_html="<p>Read this.</p>", duration_minutes=None)
+    filmed = NS(kind="video", video_storage_key="videos/t/l/a.mp4", source_ref=None,
+                source_type="HERE", body_html="<p>And a note.</p>", duration_minutes=9)
+    loom = NS(kind="video", video_storage_key=None, source_ref="https://loom.com/share/abc",
+              source_type="LOOM", body_html=None, duration_minutes=None)
+    assert lesson_media.counts_toward_progress(empty) is False
+    assert lesson_media.counts_toward_progress(written) is True
+    assert lesson_media.content_badge([empty, written]) == "Reading"
+    assert lesson_media.content_badge([filmed]) == "Video + Reading"
+    assert lesson_media.content_badge([loom]) == "Video"
+    # loom has no stored length, so the card must hide the total rather than invent one.
+    assert lesson_media.known_video_minutes([filmed, loom]) is None
+    assert lesson_media.known_video_minutes([filmed]) == 9
+    assert lesson_media.known_video_minutes([empty, written]) is None
+
+
 def test_a_course_of_articles_no_longer_totals_zero():
     """The bug this replaces: the total summed `duration_minutes` only, so a reading-heavy course
     advertised itself as taking no time at all."""
@@ -211,6 +232,12 @@ def test_the_day_counter_starts_at_one_and_never_goes_below_it():
     assert cs.day_number(dt.date(2026, 9, 5), TODAY) == 5
     assert cs.day_number(dt.date(2026, 9, 20), TODAY) == 1
     assert cs.day_number(None, TODAY) is None
+
+
+def test_the_day_counter_does_not_run_past_the_course():
+    """A five-day course enrolled eighty days ago is Day 5, not Day 82."""
+    assert cs.day_number(dt.date(2026, 6, 19), TODAY, day_count=5) == 5
+    assert cs.day_number(dt.date(2026, 9, 7), TODAY, day_count=5) == 3
 
 
 def test_today_is_the_workspaces_day_not_utcs():

@@ -219,6 +219,10 @@ def _resolved_sections(course, sections_by_course: dict, lessons_by_course: dict
     for lesson in lessons_by_course.get(course.id, []):
         if lesson.section_id is None:
             continue
+        # An empty video slot is not a lesson yet. Counting it keeps a section from ever
+        # reading "done", and it inflates the course percentage.
+        if not lesson_media.counts_toward_progress(lesson):
+            continue
         done, total = counts.get(str(lesson.section_id), (0, 0))
         counts[str(lesson.section_id)] = (done + (1 if str(lesson.id) in done_lessons else 0),
                                           total + 1)
@@ -603,11 +607,18 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
         # same answer, and the badge vocabulary already lives in lesson_media.
         "courses": [{"id": str(c.id), "title": c.title, "category": c.category,
                      "description": c.description,
-                     "media": lesson_media.course_media(
-                         [le.source_type for le in lessons_by_course.get(c.id, [])],
-                         [le.kind for le in lessons_by_course.get(c.id, [])]),
+                     # From what each lesson actually contains, not from the kind dropdown.
+                     "media": lesson_media.content_badge(lessons_by_course.get(c.id, [])),
                      "total_duration_minutes": course_sections.total_minutes(
                          lessons_by_course.get(c.id, [])),
+                     # Stored video length only, and only when every attached video has one.
+                     # None means "don't print a duration" -- a guess would be a wrong one.
+                     "video_minutes": lesson_media.known_video_minutes(
+                         lessons_by_course.get(c.id, [])),
+                     "has_video": any(
+                         lesson_media.attached_video(le)
+                         and (le.kind or "video").lower() != "reading"
+                         for le in lessons_by_course.get(c.id, [])),
                      "required_for_onboarding": bool(c.required_for_onboarding),
                      "sequential": bool(c.sequential),
                      "track_progress": bool(c.track_progress),
@@ -622,7 +633,15 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                                     done_lessons, started, today),
                      "enrolled_on": started.get(c.id).isoformat()
                                     if started.get(c.id) else None,
-                     "day_number": course_sections.day_number(started.get(c.id), today),
+                     # Day labels are only for a course grouped by day. Anywhere else the
+                     # number is "how long since they opened it", which reads as Day 1 on
+                     # a course that has no days. Capped at the section count so a member
+                     # who started months ago is not on "Day 82 of 5".
+                     "day_number": (course_sections.day_number(
+                         started.get(c.id), today,
+                         day_count=len(sections_by_course.get(c.id) or []))
+                         if (c.grouping_scheme or "none").lower() == "day"
+                         and sections_by_course.get(c.id) else None),
                      "lessons": [{"id": str(le.id), "title": le.title,
                                   "section_id": str(le.section_id) if le.section_id else None,
                                   "kind": le.kind or "video",
@@ -640,9 +659,14 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                   # and hiding the body whenever kind wasn't "reading" dropped that
                                   # text. Still sanitized on the way out.
                                   "body_html": (lesson_richtext.image_urls(
-                                      lesson_richtext.sanitize(
+                                      lesson_richtext.present(
                                           le.body_html, tenant_id=tenant_id),
                                       lesson_richtext.PORTAL_IMAGE_ROUTE) or None),
+                                  # Plain excerpt for the course-page row. The body stays
+                                  # markdown or HTML; the row must not show either.
+                                  "excerpt": lesson_richtext.plain_excerpt(
+                                      le.description or le.body_html) or None,
+                                  "counts_progress": lesson_media.counts_toward_progress(le),
                                   "word_count": le.word_count,
                                   "read_minutes": le.read_minutes,
                                   "page_count": le.page_count,

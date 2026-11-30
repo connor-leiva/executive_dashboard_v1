@@ -61,6 +61,89 @@ BADGES = {"LOOM": "Video", "HERE": "Video", "PDF": "PDF", "SKOOL": "Skool",
 _BADGE_ORDER = ["Video", "Reading", "PDF", "Skool", "PLACE", "eXp"]
 
 
+def attached_video(lesson) -> bool:
+    """A file in storage, or a source URL the player can open. An empty ref is neither."""
+    if getattr(lesson, "video_storage_key", None):
+        return True
+    return bool((getattr(lesson, "source_ref", None) or "").strip())
+
+
+def body_present(lesson) -> bool:
+    """Whether the lesson has written content, not just an empty kind."""
+    raw = (getattr(lesson, "body_html", None) or "").strip()
+    if not raw:
+        return False
+    if re.search(r"<img\b|!\[[^\]]*\]\(", raw, re.I):
+        return True
+    text = re.sub(r"<[^>]+>", " ", raw)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    return bool(re.sub(r"[\s*_>`#\[\]()\-]+", "", text))
+
+
+def counts_toward_progress(lesson) -> bool:
+    """A video with nothing to play and nothing to read is not a lesson yet.
+
+    Counting it makes a course of unfilled replays look partly done, and the player
+    would mark it complete for moving past a card that says the source is missing.
+    """
+    kind = (getattr(lesson, "kind", None) or "video").strip().lower()
+    if kind == "video" and not attached_video(lesson) and not body_present(lesson):
+        return False
+    return True
+
+
+def content_badge(lessons) -> str:
+    """What the course is made of, from the lessons' actual content.
+
+    A video-kind lesson with no file and a written body is reading. A lesson with both
+    is both. An empty video slot adds nothing -- it is not a video yet.
+    """
+    video = reading = pdf = False
+    for lesson in lessons or []:
+        kind = (getattr(lesson, "kind", None) or "video").strip().lower()
+        source = (getattr(lesson, "source_type", None) or "").strip().upper()
+        has_video = attached_video(lesson) and kind != "reading"
+        has_body = body_present(lesson) or kind == "reading"
+        if kind == "document" or (source == "PDF" and kind != "reading"):
+            pdf = True
+        if has_video:
+            video = True
+        if has_body and kind != "document":
+            reading = True
+    parts = []
+    if video:
+        parts.append("Video")
+    if reading:
+        parts.append("Reading")
+    if pdf:
+        parts.append("PDF")
+    if not parts:
+        return "Course"
+    if len(parts) > 2:
+        return f"{parts[0]} + {len(parts) - 1} more"
+    return " + ".join(parts)
+
+
+def known_video_minutes(lessons) -> int | None:
+    """Sum of stored video lengths, or None when any attached video has no length.
+
+    A missing duration is not zero. Showing a partial total, or a reading estimate in
+    the video's place, is a number the card cannot stand behind.
+    """
+    total = 0
+    saw = False
+    for lesson in lessons or []:
+        kind = (getattr(lesson, "kind", None) or "video").strip().lower()
+        if kind in ("reading", "document") or not attached_video(lesson):
+            continue
+        saw = True
+        minutes = getattr(lesson, "duration_minutes", None)
+        if not minutes:
+            return None
+        total += int(minutes)
+    return total if saw else None
+
+
 def course_media(source_types, kinds=None) -> str:
     """One badge for a whole course: "Video", "PDF + Video", "Skool".
 

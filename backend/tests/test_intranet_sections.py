@@ -99,7 +99,10 @@ async def _build(ctx, *, scheme="day", lock=False, sections=(), lessons=(), star
                 title=spec.get("title", f"Lesson {i}"),
                 kind=spec.get("kind", "video"),
                 source_type=spec.get("source_type", "PLACE"),
-                source_ref=spec.get("source_ref"),
+                # A lesson with no source and no body is not counted toward progress.
+                # Tests that omit a source still mean a real lesson, so they get one.
+                source_ref=(spec["source_ref"] if "source_ref" in spec
+                            else "https://www.loom.com/share/abc123"),
                 body_html=spec.get("body_html"),
                 read_minutes=spec.get("read_minutes"),
                 duration_minutes=spec.get("duration_minutes"),
@@ -189,7 +192,10 @@ async def test_a_day_rule_opens_against_this_members_own_start_date(ctx):
     course = await _course_payload(ctx, course_id)
     assert [x["released"] for x in course["sections"]] == [True, True, False]
     assert course["sections"][2]["state"] == "locked"
-    assert course["day_number"] == 4
+    # Enrolled 3 days ago is calendar day 4, and this course only has 3 day sections.
+    # The label caps there. It used to report 4, and on a short course that is how
+    # "Day 82 of 5" happens.
+    assert course["day_number"] == 3
     assert course["enrolled_on"] == started.isoformat()
 
 

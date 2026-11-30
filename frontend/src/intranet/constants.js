@@ -44,15 +44,31 @@ export const NAV_GROUPS = [
 ];
 
 export const ONBOARDING = [
-  { key: "profile", title: "Profile and accounts" },
-  { key: "tools", title: "Core tools access" },
-  { key: "calendar", title: "Calendar connected" },
-  { key: "brand", title: "Brand assets reviewed" },
-  { key: "crm", title: "CRM setup complete" },
-  { key: "training", title: "Required training started" },
-  { key: "numbers", title: "Production goals entered" },
-  { key: "mentor", title: "Mentor check-in scheduled" },
+  { key: "profile", title: "Profile and accounts", to: "/settings" },
+  { key: "tools", title: "Core tools access", to: "/tools" },
+  { key: "calendar", title: "Calendar connected", to: "/calendar" },
+  { key: "brand", title: "Brand assets reviewed", to: "/brand" },
+  { key: "crm", title: "CRM setup complete", to: "/tools" },
+  { key: "training", title: "Required training started", to: "/training" },
+  { key: "numbers", title: "Production goals entered", to: "/numbers" },
+  { key: "mentor", title: "Mentor check-in scheduled", to: "/directory" },
 ];
+
+/* The checklist is this list unless the workspace payload carries its own. A training
+   step with no link of its own opens the course marked required for onboarding, or
+   the library when there isn't one. */
+export function onboardingItems(config) {
+  const custom = config?.content?.onboarding;
+  const base = Array.isArray(custom) && custom.length ? custom : ONBOARDING;
+  const required = (config?.content?.courses || []).find((course) => course.required_for_onboarding);
+  return base.map((item) => {
+    if (item.to) return item;
+    if (item.key === "training") {
+      return { ...item, to: required ? `/training/${required.id}` : "/training" };
+    }
+    return item;
+  });
+}
 
 // The reasons somebody is on Needs You Today, most urgent first -- the server's own order
 // (services/follow_ups.KINDS). `chip` finishes a count ("3 new"); `plural` heads a group.

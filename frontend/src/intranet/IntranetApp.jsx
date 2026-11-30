@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { API_BASE, endViewAs, fileUrl, getBlob, getJSON, hasToken, logout, patchJSON, postJSON, putJSON, uploadFile, viewingAs, wasViewingAs } from "../api.js";
 import { applyPortalPalette } from "./palette.js";
@@ -10,8 +10,17 @@ import {
   FOLLOW_UP_KINDS,
   NAV_GROUPS,
   ASK_ABOUT,
-  ONBOARDING,
+  onboardingItems,
 } from "./constants.js";
+import {
+  categoriesUniform,
+  courseDayLabel,
+  coverFor,
+  lessonPlaceLabel,
+  lessonPreview,
+  plainPreview,
+  progressOf,
+} from "./training.js";
 import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
 import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
 import Sops, { Procedure } from "./Sops.jsx";
@@ -488,6 +497,13 @@ function Shell({ me, config, children }) {
                         {item.detail ? <em>{item.detail}</em> : null}
                       </NavLink>
                     ))}
+                    {group.total > group.items.length ? (
+                      <NavLink className="ut-search-more"
+                               to={`/search?q=${encodeURIComponent(search.trim())}`}
+                               onClick={() => setSearch("")}>
+                        See all {group.total}
+                      </NavLink>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -655,9 +671,10 @@ function Home({ config, wtd, training, onboarding, me, canConfigure }) {
   // key the Training page ticks. Counting a hardcoded list meant this progress bar described one
   // customer's curriculum to every other customer.
   const lessons = ((config.content && config.content.courses) || [])
-    .flatMap((c) => (c.lessons || []).map((l) => l.id));
-  const lessonsDone = lessons.filter((k) => training.done?.[k]).length;
-  const onboardDone = ONBOARDING.filter((item) => onboarding.done?.[item.key]).length;
+    .flatMap((c) => (c.lessons || []).filter((l) => l.counts_progress !== false));
+  const lessonsDone = lessons.filter((l) => training.done?.[l.id]).length;
+  const onboardList = onboardingItems(config);
+  const onboardDone = onboardList.filter((item) => onboarding.done?.[item.key]).length;
 
   return (
     <div className="ut-home">
@@ -689,7 +706,7 @@ function Home({ config, wtd, training, onboarding, me, canConfigure }) {
 
       <section className="ut-lower-grid">
         <ProgressPanel label="Training library" done={lessonsDone} total={lessons.length} />
-        <ProgressPanel label="Your first 30 days" done={onboardDone} total={ONBOARDING.length}
+        <ProgressPanel label="Your first 30 days" done={onboardDone} total={onboardList.length}
                        secondary={totalTasks ? `${doneToday}/${totalTasks} Win the Day blocks` : undefined} />
       </section>
     </div>
@@ -1434,23 +1451,6 @@ function runtime(minutes) {
   return hours ? `${hours}h ${String(mins).padStart(2, "0")}m` : `${mins}m`;
 }
 
-/* Where somebody stands in one course, in the three shapes the card needs at once. */
-function progressOf(course, done) {
-  const lessons = course.lessons || [];
-  const complete = lessons.filter((l) => done?.[l.id]).length;
-  const total = lessons.length;
-  const pct = total ? Math.round((complete / total) * 100) : 0;
-  return {
-    complete,
-    total,
-    pct,
-    started: complete > 0,
-    finished: total > 0 && complete === total,
-    // The first lesson they have not done -- what "Resume" and "Continue" actually mean.
-    next: lessons.find((l) => !done?.[l.id]) || null,
-  };
-}
-
 /* The shelf.
  *
  * A stack of title-and-bar panels told somebody what existed and nothing about what to do next,
@@ -1545,10 +1545,21 @@ function Training({ state, config, canConfigure }) {
       <div className="ut-course-grid">
         {shown.map((course) => {
           const p = progressOf(course, done);
-          const length = runtime(course.total_duration_minutes);
+          // Video length only when the server knows it. A reading course keeps its
+          // reading total. A video course with missing lengths shows no number.
+          const length = course.has_video
+            ? runtime(course.video_minutes)
+            : runtime(course.total_duration_minutes);
+          const cover = coverFor(course.title);
+          const showCategory = !categoriesUniform(shown);
           return (
             <NavLink className="ut-course-card" key={course.id} to={`/training/${course.id}`}>
-              <span className="ut-course-cover">
+              <span className="ut-course-cover" style={course.cover_url ? undefined : { background: cover.background }}>
+                {course.cover_url ? (
+                  <img className="ut-course-photo" src={fileUrl(course.cover_url)} alt="" />
+                ) : (
+                  <span className="ut-course-mark" aria-hidden="true">{cover.initials}</span>
+                )}
                 <span className="ut-course-tags">
                   <em>{course.media || "Course"}</em>
                   <em>{p.finished ? "Complete"
@@ -1557,7 +1568,7 @@ function Training({ state, config, canConfigure }) {
                 </span>
               </span>
               <span className="ut-course-body">
-                {course.category ? <span className="ut-kicker">{course.category}</span> : null}
+                {showCategory && course.category ? <span className="ut-kicker">{course.category}</span> : null}
                 <strong>{course.title}</strong>
                 <em>
                   {p.total} {p.total === 1 ? "lesson" : "lessons"}
@@ -1576,18 +1587,34 @@ function Training({ state, config, canConfigure }) {
   );
 }
 
-function Onboarding({ state, setState }) {
+function Onboarding({ state, setState, config }) {
+  const items = onboardingItems(config);
+  const done = items.filter((item) => state.done?.[item.key]).length;
   const toggle = (key) => setState((s) => ({ ...s, done: { ...(s.done || {}), [key]: !s.done?.[key] } }));
   return (
     <Page title="Your first 30 days" subtitle="Your first weeks, one step at a time">
       <Panel title="First 30 days">
+        <p className="ut-onboard-intro">
+          The first month, one step at a time. Tick a step when it is done.
+          A step with a page opens it.
+        </p>
+        <div className="ut-onboard-progress">
+          <strong>{done} of {items.length}</strong>
+          <Meter value={done} total={items.length} />
+        </div>
         <div className="ut-steps">
-          {ONBOARDING.map((item, idx) => (
-            <label key={item.key} className={`ut-step ${state.done?.[item.key] ? "done" : ""}`}>
-              <input type="checkbox" checked={Boolean(state.done?.[item.key])} onChange={() => toggle(item.key)} />
-              <span>{idx + 1}</span>
-              <strong>{item.title}</strong>
-            </label>
+          {items.map((item, idx) => (
+            <div key={item.key} className={`ut-step ${state.done?.[item.key] ? "done" : ""}`}>
+              <label>
+                <input type="checkbox" checked={Boolean(state.done?.[item.key])} onChange={() => toggle(item.key)} />
+                <span>{idx + 1}</span>
+              </label>
+              {item.to ? (
+                <NavLink to={item.to}>{item.title}</NavLink>
+              ) : (
+                <strong>{item.title}</strong>
+              )}
+            </div>
           ))}
         </div>
       </Panel>
@@ -1615,16 +1642,10 @@ function lessonLength(lesson, long) {
   return long ? lesson.duration.long : lesson.duration.short;
 }
 
-/* "Day 3 of 5" -- the total is the number of sections, which is only a DAY count when the course
-   is grouped by day. Anything else and the phrase would be nonsense, so it returns nothing. */
-function dayTotal(sections) {
-  return sections.some((x) => (x.label || "").startsWith("Day ")) ? sections.length : 0;
-}
-
 const KIND_CHIP = {
-  video: ["#E7EFF6", "#2F5B84", "▶", "Video"],
-  reading: ["#EEE7F6", "#6B4E9E", "¶", "Reading"],
-  document: ["#F6E9E6", "#A44A33", "❐", "Document"],
+  video: ["#E4EEF4", "#1E4A73", "▶", "Video"],
+  reading: ["#EDE6F4", "#53387F", "¶", "Reading"],
+  document: ["#F6E8E4", "#8A341F", "❐", "Document"],
 };
 
 function KindChip({ kind }) {
@@ -1642,23 +1663,50 @@ function KindChip({ kind }) {
  * the section's own lessons, which is what stops `sequential` reaching across a section boundary
  * -- Day 2's first lesson should not be locked because Day 1's last one is unfinished when Day 2
  * has already opened. */
+function lessonHasVideo(lesson) {
+  return Boolean(lesson?.player && lesson.player.mode && lesson.player.mode !== "none");
+}
+
+function lessonHasBody(lesson) {
+  const text = String(lesson?.body_html || "").replace(/<[^>]+>/g, "").trim();
+  return Boolean(text) || Boolean(lesson?.excerpt);
+}
+
+/* The chip on a row, from what is actually there. An empty video slot is not "Video". */
+function contentKind(lesson) {
+  if ((lesson?.kind || "") === "document") return "document";
+  const video = lessonHasVideo(lesson);
+  const body = lessonHasBody(lesson) || lesson?.kind === "reading";
+  if (video) return "video";
+  if (body) return "reading";
+  return "";
+}
+
 function LessonRows({ course, lessons, state, toggle, sequentialFrom, locked }) {
   const scope = sequentialFrom || lessons;
-  const firstUndone = scope.findIndex((l) => !state.done?.[l.id]);
+  // An empty video does not have to be finished before the next lesson opens.
+  const firstUndone = scope.findIndex((l) => l.counts_progress !== false && !state.done?.[l.id]);
   return (
     <div className="ut-lesson-rows">
       {lessons.map((lesson) => {
         const at = scope.indexOf(lesson);
+        const counts = lesson.counts_progress !== false;
         const shut = locked
-          || (course.sequential && firstUndone !== -1 && at > firstUndone);
-        const isDone = Boolean(state.done?.[lesson.id]);
+          || (course.sequential && counts && firstUndone !== -1 && at > firstUndone);
+        const isDone = counts && Boolean(state.done?.[lesson.id]);
+        const preview = lessonPreview(lesson);
+        const kind = contentKind(lesson);
         return (
           <div key={lesson.id} className={`ut-lesson-row${shut ? " locked" : ""}`}>
-            <button type="button" className={`ut-tick${isDone ? " on" : ""}`}
-                    aria-label={isDone ? "Mark not complete" : "Mark complete"}
-                    disabled={shut} onClick={() => toggle(lesson.id)}>
-              {isDone ? "✓" : ""}
-            </button>
+            {counts ? (
+              <button type="button" className={`ut-tick${isDone ? " on" : ""}`}
+                      aria-label={isDone ? "Mark not complete" : "Mark complete"}
+                      disabled={shut} onClick={() => toggle(lesson.id)}>
+                {isDone ? "✓" : ""}
+              </button>
+            ) : (
+              <span className="ut-tick" aria-hidden="true" />
+            )}
             {shut ? (
               <span className="ut-lesson-link locked">
                 <strong>{lesson.title}</strong>
@@ -1668,15 +1716,17 @@ function LessonRows({ course, lessons, state, toggle, sequentialFrom, locked }) 
             ) : (
               <NavLink className="ut-lesson-link" to={`/training/${course.id}/${lesson.id}`}>
                 <strong>{lesson.title}</strong>
-                {lesson.taught_by || lesson.description
-                  ? <em>{[lesson.taught_by, lesson.description].filter(Boolean).join(" · ")}</em>
+                {lesson.taught_by || preview
+                  ? <em>{[lesson.taught_by, preview].filter(Boolean).join(" · ")}</em>
                   : null}
               </NavLink>
             )}
             <span className="ut-lesson-meta">
-              <KindChip kind={lesson.kind} />
+              {kind ? <KindChip kind={kind} /> : null}
               {lesson.required ? <span className="ut-req">Required</span> : null}
-              {lessonLength(lesson, true)}
+              {lessonHasVideo(lesson) || lesson.kind === "reading" || lesson.kind === "document"
+                ? lessonLength(lesson, true)
+                : ""}
             </span>
           </div>
         );
@@ -1846,7 +1896,7 @@ function LessonArticle({ html }) {
  * section that has not opened locks all of its lessons, and inside an open one `sequential` locks
  * only what follows the first unfinished lesson OF THAT SECTION. Working that out inline meant
  * three nested ternaries and got it wrong across the boundary. */
-function railRows(course, sections, lessons) {
+function railRows(course, sections, lessons, doneMap) {
   const rows = [];
   const loose = lessons.filter((l) => !l.section_id);
   const push = (group, sectionLocked) => {
@@ -1854,10 +1904,16 @@ function railRows(course, sections, lessons) {
     group.forEach((l, i) => rows.push({
       lesson: l.lesson,
       locked: sectionLocked
-        || (Boolean(course.sequential) && firstUndone !== -1 && i > firstUndone),
+        || (Boolean(course.sequential) && l.counts && firstUndone !== -1 && i > firstUndone),
     }));
   };
-  const mark = (list) => list.map((l) => ({ lesson: l, id: l.id, done: false }));
+  // An empty video is not unfinished work, so it does not lock the lesson after it.
+  const mark = (list) => list.map((l) => ({
+    lesson: l,
+    id: l.id,
+    counts: l.counts_progress !== false,
+    done: l.counts_progress === false || Boolean(doneMap?.[l.id]),
+  }));
 
   if (loose.length) push(mark(loose), false);
   sections.forEach((section) => {
@@ -1916,7 +1972,10 @@ function CourseDetail({ state, setState, config }) {
 
   const lessons = course.lessons || [];
   const sections = course.sections || [];
-  const done = lessons.filter((l) => state.done?.[l.id]).length;
+  const progress = progressOf(course, state.done);
+  const done = progress.complete;
+  const dayLabel = courseDayLabel(course);
+  const placeLabel = dayLabel || lessonPlaceLabel(course, state.done);
 
   return (
     <Page title={course.title}
@@ -1925,13 +1984,11 @@ function CourseDetail({ state, setState, config }) {
         <div>
           <span>
             {course.category || "Course"}
-            {course.day_number && sections.length
-              ? ` · Day ${course.day_number}${dayTotal(sections) ? ` of ${dayTotal(sections)}` : ""}`
-              : ""}
+            {placeLabel ? ` · ${placeLabel}` : ""}
           </span>
-          <strong>{done}/{lessons.length} complete</strong>
+          <strong>{done}/{progress.total} complete</strong>
         </div>
-        <Meter value={done} total={lessons.length} />
+        <Meter value={done} total={progress.total} />
       </section>
 
       {sections.length ? (
@@ -1948,7 +2005,7 @@ function CourseDetail({ state, setState, config }) {
                       sequentialFrom={lessons} />
         </Panel>
       )}
-      {course.issues_certificate && done === lessons.length && lessons.length ? (
+      {course.issues_certificate && progress.finished ? (
         <Panel title="Finished">
           <p className="ut-empty">
             You have completed every lesson. This course issues a certificate — your admin can
@@ -1981,15 +2038,26 @@ function CourseDetail({ state, setState, config }) {
    the element at the short-lived URL — a bucket URL when storage is configured, which is what
    answers Range and seek, or a ticketed stream on the API in local dev. One retry covers a URL
    that expired mid-lesson. */
-function HostedVideo({ stream }) {
+function VideoPoster({ title }) {
+  return (
+    <div className="ut-player-poster" role="status">
+      <span>Video</span>
+      <strong>{title}</strong>
+    </div>
+  );
+}
+
+function HostedVideo({ stream, title }) {
   const [src, setSrc] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setSrc("");
     setError("");
+    setReady(false);
     getJSON(stream)
       .then((body) => {
         if (!alive) return;
@@ -2009,34 +2077,51 @@ function HostedVideo({ stream }) {
   if (error) {
     return <div className="ut-player-link"><p>{error}</p></div>;
   }
-  if (!src) {
-    return <div className="ut-player-link"><p>Loading video…</p></div>;
-  }
   return (
-    <video
-      controls
-      playsInline
-      preload="metadata"
-      src={src}
-      referrerPolicy="no-referrer"
-      onError={() => {
-        if (attempt < 1) setAttempt(1);
-        else setError("This video could not be played.");
-      }}
-    />
+    <>
+      {!src || !ready ? <VideoPoster title={title} /> : null}
+      {src ? (
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          src={src}
+          referrerPolicy="no-referrer"
+          onLoadedMetadata={() => setReady(true)}
+          onError={() => {
+            if (attempt < 1) setAttempt(1);
+            else setError("This video could not be played.");
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
 function LessonPlayer({ state, setState, config }) {
   const { courseId, lessonId } = useParams();
+  const outlineRef = useRef(null);
+  const hereRef = useRef(null);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [fileReady, setFileReady] = useState(false);
   const courses = (config?.content?.courses) || [];
   const course = courses.find((c) => c.id === courseId);
   const lessons = course?.lessons || [];
   const index = lessons.findIndex((l) => l.id === lessonId);
   const lesson = index >= 0 ? lessons[index] : null;
 
+  useEffect(() => {
+    setFileReady(false);
+    setOutlineOpen(false);
+  }, [lessonId]);
+
+  useEffect(() => {
+    hereRef.current?.scrollIntoView({ block: "nearest" });
+  }, [lessonId, outlineOpen]);
+
   const doneMap = state.done || {};
-  const done = lessons.filter((l) => doneMap[l.id]).length;
+  const progress = progressOf(course || {}, doneMap);
+  const done = progress.complete;
   const sections = course?.sections || [];
   const section = sections.find((x) => x.id === lesson?.section_id) || null;
 
@@ -2046,9 +2131,10 @@ function LessonPlayer({ state, setState, config }) {
      dates are decoration. */
   const scope = section ? lessons.filter((l) => l.section_id === section.id) : lessons;
   const scopeIndex = scope.indexOf(lesson);
-  const firstUndone = scope.findIndex((l) => !doneMap[l.id]);
+  const counts = lesson?.counts_progress !== false;
+  const firstUndone = scope.findIndex((l) => l.counts_progress !== false && !doneMap[l.id]);
   const locked = Boolean(section && !section.released)
-    || (Boolean(course?.sequential) && firstUndone !== -1 && scopeIndex > firstUndone);
+    || (Boolean(course?.sequential) && counts && firstUndone !== -1 && scopeIndex > firstUndone);
 
   if (!course || !lesson) {
     return (
@@ -2083,61 +2169,63 @@ function LessonPlayer({ state, setState, config }) {
     ...s, done: { ...(s.done || {}), [lesson.id]: value },
   }));
   const next = lessons[index + 1];
+  const prev = index > 0 ? lessons[index - 1] : null;
   /* NEXT IS ONLY OFFERED IF IT OPENS. The lesson after this one can sit in a section that has
      not been released yet, and "Next: eXp Onboarding Checklist" leading to "Not yet" is the
      product walking somebody into a wall it built. `sequential` is not checked here: clicking
      Next marks this lesson complete, which is exactly what advances that frontier. */
-  const nextSection = next?.section_id
-    ? sections.find((x) => x.id === next.section_id)
-    : null;
-  const nextOpens = Boolean(next) && (!nextSection || nextSection.released);
+  const opens = (item) => {
+    if (!item) return false;
+    const gate = item.section_id ? sections.find((x) => x.id === item.section_id) : null;
+    return !gate || gate.released;
+  };
+  const nextOpens = opens(next);
+  const prevOpens = opens(prev);
   const player = lesson.player || { mode: "none" };
+  const showPlayer = lesson.kind !== "reading" && player.mode !== "none";
+  const kind = contentKind(lesson);
+  const dayLabel = courseDayLabel(course);
+  const place = `Lesson ${index + 1} of ${lessons.length}`;
 
   return (
-    <Page title={lesson.title}
-          subtitle={`${course.title} · Lesson ${index + 1} of ${lessons.length}`}>
+    <Page title={lesson.title} subtitle={course.title}>
       <p className="ut-crumb"><NavLink to={`/training/${course.id}`}>← {course.title}</NavLink></p>
+      <button type="button" className="ut-outline-toggle" aria-expanded={outlineOpen}
+              onClick={() => setOutlineOpen((open) => !open)}>
+        Course outline
+      </button>
 
       <div className="ut-lesson-grid">
         <div className="ut-lesson-main">
           {/* NO PLAYER AT ALL FOR A READING LESSON -- not an empty frame, not a placeholder, not
               "no source attached yet". The server sends `player: null` for exactly this, because
               an article has no source and rendering the none-state would apologise for a lesson
-              that is finished. */}
-          {lesson.kind === "reading" ? null : (
+              that is finished. An empty video slot also skips the frame: the sentence below
+              says the source is missing, without a black box pretending to be a player. */}
+          {showPlayer ? (
             <div className="ut-player">
               {player.mode === "video" && player.stream ? (
-                <HostedVideo stream={player.stream} />
+                <HostedVideo stream={player.stream} title={lesson.title} />
               ) : player.mode === "video" ? (
-                <video controls playsInline preload="metadata" src={player.url}
-                       referrerPolicy="no-referrer" />
-              ) : player.mode === "iframe" ? (
+                <>
+                  {!fileReady ? <VideoPoster title={lesson.title} /> : null}
+                  <video controls playsInline preload="metadata" src={player.url}
+                         referrerPolicy="no-referrer"
+                         onLoadedMetadata={() => setFileReady(true)} />
+                </>
+              ) : (
                 <iframe title={lesson.title} src={player.url} allowFullScreen
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" />
-              ) : (
-                /* Said plainly rather than framed and hoped for. */
-                <div className="ut-player-link">
-                  <p>{player.reason || "This lesson opens elsewhere."}</p>
-                  {player.url ? (
-                    <a className="ut-button" href={player.url}
-                       target="_blank" rel="noreferrer noopener">
-                      {/* The server's display name, not the stored enum -- this read "Open SKOOL"
-                          until the payload carried one. */}
-                      Open {lesson.source_label || player.label || "the lesson"} ↗
-                    </a>
-                  ) : null}
-                </div>
               )}
             </div>
-          )}
+          ) : null}
 
           <div className="ut-lesson-body">
             <span className="ut-kicker">
-              <KindChip kind={lesson.kind} />
+              {kind ? <KindChip kind={kind} /> : null}
               {section?.label ? `${section.label} · ` : ""}
-              Lesson {index + 1} of {lessons.length}
+              {place}
             </span>
-            <h2>{lesson.title}</h2>
 
             {/* The byline row: who to ask about this, how long it takes, when it last changed. */}
             <div className="ut-byline">
@@ -2162,9 +2250,11 @@ function LessonPlayer({ state, setState, config }) {
             </div>
 
             {lesson.description
-              ? <p>{lesson.description}</p>
-              : lesson.kind === "reading" || lesson.body_html ? null
-                : <p className="ut-note">No description has been written for this lesson yet.</p>}
+              ? <p>{plainPreview(lesson.description)}</p>
+              : null}
+            {!showPlayer && lesson.kind !== "reading" ? (
+              <p className="ut-note">{player.reason || "This lesson has no source attached yet."}</p>
+            ) : null}
           </div>
 
           {/* THE ARTICLE ITSELF. `body_html` was sanitized on write and again on read by
@@ -2189,40 +2279,42 @@ function LessonPlayer({ state, setState, config }) {
             </Panel>
           )}
 
-          <div className="ut-lesson-actions">
-            <button type="button"
-                    className={`ut-button primary${doneMap[lesson.id] ? " marked" : ""}`}
-                    onClick={() => { mark(!doneMap[lesson.id]); }}>
-              {/* An article is READ, not watched. The same button doing the same thing, named
-                  for what the person actually did. */}
-              {doneMap[lesson.id]
-                ? (lesson.kind === "reading" ? "✓ Marked as read" : "✓ Marked complete")
-                : (lesson.kind === "reading" ? "Mark as read" : "Mark complete")}
-            </button>
+          <div className="ut-lesson-pager">
+            {prevOpens ? (
+              <NavLink className="ut-button light" to={`/training/${course.id}/${prev.id}`}>
+                ← Previous
+              </NavLink>
+            ) : <span />}
+            {counts ? (
+              <button type="button"
+                      className={`ut-button light${doneMap[lesson.id] ? " marked" : ""}`}
+                      onClick={() => { mark(!doneMap[lesson.id]); }}>
+                {doneMap[lesson.id] ? "Marked complete" : "Mark complete"}
+              </button>
+            ) : null}
             {nextOpens ? (
-              <NavLink className="ut-button outline-dark"
+              <NavLink className="ut-button primary"
                        to={`/training/${course.id}/${next.id}`}
-                       onClick={() => mark(true)}>
+                       onClick={() => { if (counts) mark(true); }}>
                 {/* Moving on IS finishing this one -- asking for two clicks to express one
-                    intention is how progress bars end up wrong. */}
+                    intention is how progress bars end up wrong. An empty lesson is not finished
+                    by leaving it, and it is not marked complete. */}
                 Next: {next.title} →
               </NavLink>
             ) : (
-              <NavLink className="ut-button outline-dark" to={`/training/${course.id}`}>
+              <NavLink className="ut-button primary" to={`/training/${course.id}`}>
                 Back to the course
               </NavLink>
             )}
           </div>
         </div>
 
-        <Panel title={course.title}
-               kicker={`${done} of ${lessons.length} lessons`
-                 + (course.day_number && sections.length
-                   ? ` · Day ${course.day_number}${dayTotal(sections) ? ` of ${dayTotal(sections)}` : ""}`
-                   : " complete")}>
-          <Meter value={done} total={lessons.length} />
-          <div className="ut-lesson-side">
-            {railRows(course, sections, lessons).map((row) => {
+        <Panel className={outlineOpen ? "ut-outline open" : "ut-outline"}
+               title={course.title}
+               kicker={`${done} of ${progress.total} lessons${dayLabel ? ` · ${dayLabel}` : ""}`}>
+          <Meter value={done} total={progress.total} />
+          <div className="ut-lesson-side" ref={outlineRef}>
+            {railRows(course, sections, lessons, doneMap).map((row) => {
               if (row.heading) {
                 return (
                   <span key={`h-${row.id}`} className="ut-side-head">
@@ -2231,23 +2323,24 @@ function LessonPlayer({ state, setState, config }) {
                 );
               }
               const l = row.lesson;
-              const isDone = Boolean(doneMap[l.id]);
+              const isDone = l.counts_progress !== false && Boolean(doneMap[l.id]);
               const here = l.id === lesson.id;
               if (row.locked) {
                 return (
-                  <span key={l.id} className="ut-side-row locked">
+                  <span key={l.id} ref={here ? hereRef : null} className="ut-side-row locked">
                     <span className={`ut-tick${isDone ? " on" : ""}`}>{isDone ? "✓" : ""}</span>
                     <span>{l.title}</span>
-                    <em>{lessonLength(l, false)}</em>
+                    <em>{lessonHasVideo(l) || l.kind !== "video" ? lessonLength(l, false) : ""}</em>
                   </span>
                 );
               }
               return (
-                <NavLink key={l.id} className={`ut-side-row${here ? " here" : ""}`}
+                <NavLink key={l.id} ref={here ? hereRef : null}
+                         className={`ut-side-row${here ? " here" : ""}`}
                          to={`/training/${course.id}/${l.id}`}>
                   <span className={`ut-tick${isDone ? " on" : ""}`}>{isDone ? "✓" : ""}</span>
                   <span>{l.title}</span>
-                  <em>{lessonLength(l, false)}</em>
+                  <em>{lessonHasVideo(l) || l.kind !== "video" ? lessonLength(l, false) : ""}</em>
                 </NavLink>
               );
             })}
@@ -3037,6 +3130,39 @@ function SunburstPage({ config, me, canConfigure }) {
   );
 }
 
+function SearchResults({ config }) {
+  const [params] = useSearchParams();
+  const query = params.get("q") || "";
+  const groups = useMemo(
+    () => search_(config?.content, query, { limit: 0 }),
+    [config, query],
+  );
+  return (
+    <Page title="Search" subtitle={query ? `Results for “${query}”` : "Search the workspace"}>
+      {!query || query.trim().length < 2 ? (
+        <Panel title="Search">
+          <p className="ut-empty">Type at least two characters in the search box.</p>
+        </Panel>
+      ) : groups.length === 0 ? (
+        <Panel title="No results">
+          <p className="ut-empty">Nothing matches “{query.trim()}”.</p>
+        </Panel>
+      ) : groups.map((group) => (
+        <Panel key={group.type} title={group.type} kicker={`${group.total}`}>
+          <div className="ut-search-page">
+            {group.items.map((item) => (
+              <NavLink key={`${item.type}:${item.to}:${item.title}`} to={item.to}>
+                <strong>{item.title}</strong>
+                {item.detail ? <em>{item.detail}</em> : null}
+              </NavLink>
+            ))}
+          </div>
+        </Panel>
+      ))}
+    </Page>
+  );
+}
+
 function PlaceholderPage({ title, subtitle }) {
   return (
     <Page title={title} subtitle={subtitle}>
@@ -3099,7 +3225,8 @@ export default function IntranetApp() {
         <Route path="/training/:courseId" element={<CourseDetail state={training} setState={setTraining} config={boot.config} />} />
         <Route path="/training/:courseId/:lessonId" element={<LessonPlayer state={training} setState={setTraining} config={boot.config} />} />
         <Route path="/p/:pageKey" element={<AuthoredPage config={boot.config} />} />
-        <Route path="/onboarding" element={<Onboarding state={onboarding} setState={setOnboarding} />} />
+        <Route path="/onboarding" element={<Onboarding state={onboarding} setState={setOnboarding} config={boot.config} />} />
+        <Route path="/search" element={<SearchResults config={boot.config} />} />
         <Route path="/sops" element={<Sops config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/sops/:id" element={<Procedure config={boot.config} />} />
         <Route path="/numbers" element={<Numbers config={boot.config} me={boot.me} canConfigure={boot.canConfigure} />} />

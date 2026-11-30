@@ -307,6 +307,9 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
         <span className={`cb-pill${draft.required ? " req" : ""}`}>
           {draft.required ? "Required" : "Optional"}
         </span>
+        <span className={`cb-pill${lesson.published_at ? " req" : ""}`}>
+          {lesson.published_at ? "Published" : "Draft"}
+        </span>
         <span className="cb-att">{attachLabel}</span>
         <span className="cb-caret" aria-hidden="true">{open ? "▲" : "▼"}</span>
       </div>
@@ -414,13 +417,24 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
               </div>
 
               <div className="cb-span-12">
+                <button type="button"
+                        className={`cb-reqbtn${lesson.published_at ? " on" : ""}`}
+                        onClick={() => onSave(lesson.id, { published: !lesson.published_at })}>
+                  <span className={`cb-switch${lesson.published_at ? " on" : ""}`}><span /></span>
+                  {lesson.published_at
+                    ? "Published. Members can open it. Turn off to keep it a draft."
+                    : "Draft. Workspace publish will not make this lesson live."}
+                </button>
+              </div>
+
+              <div className="cb-span-12">
                 <div className="cb-label">Attachments</div>
                 <LessonAttachments courseId={courseId} lesson={lesson} />
               </div>
             </div>
 
             <div className="cb-foot">
-              <span>Saved automatically · draft until you publish</span>
+              <span>Saved automatically. Publish this lesson to make it live.</span>
               <Button tone="danger"
                       onClick={() => { bodyRef.current?.discard(); onRemove(lesson.id); }}>
                 Delete lesson
