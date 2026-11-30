@@ -229,6 +229,23 @@ class Settings(BaseSettings):
     R2_BUCKET: str = ""
     R2_ACCESS_KEY_ID: str = ""
     R2_SECRET_ACCESS_KEY: str = ""
+    # Lesson videos. A dedicated S3-compatible bucket (a Railway bucket, or any other) wins when
+    # all four VIDEO_S3_* values are set, so a classroom of multi-gigabyte files does not have to
+    # share the binder's bucket. Otherwise videos use the R2 settings above — the object storage
+    # the app already runs on. With neither, uploads land on the local filesystem, which is the
+    # dev and test path and is not durable across a deploy.
+    VIDEO_S3_ENDPOINT: str = ""
+    VIDEO_S3_BUCKET: str = ""
+    VIDEO_S3_ACCESS_KEY_ID: str = ""
+    VIDEO_S3_SECRET_ACCESS_KEY: str = ""
+    VIDEO_S3_REGION: str = "auto"
+    # path | virtual. Railway's `bucket credentials` reports which one that bucket uses.
+    VIDEO_S3_URL_STYLE: str = "path"
+    VIDEO_STORAGE_DIR: str = ""              # filesystem base when no bucket is configured
+    VIDEO_MAX_BYTES: int = 2_147_483_648     # 2 GiB. A single direct-to-bucket upload stays under
+                                             # S3's 5 GiB PUT limit; larger files use multipart.
+    VIDEO_PART_BYTES: int = 16_777_216       # multipart part size. Above this, uploads are resumable.
+    VIDEO_URL_TTL_SECONDS: int = 14_400      # signed playback URL lifetime (4 hours)
     # Shared secret the inbound-email webhook must present (X-Ingest-Secret). Empty = the
     # forwarding-address channel is DISABLED (the endpoint 404s). The email provider's
     # inbound-parse routing to the webhook is external infra to configure separately.

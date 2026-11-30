@@ -26,6 +26,8 @@ import {
   usePatchCourse,
   usePatchLesson,
   useRemoveLesson,
+  useUploadLessonVideo,
+  useDeleteLessonVideo,
   useRoles,
   useSaveCourseRoles,
 } from "../queries.js";
@@ -378,7 +380,7 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
                 <>
                   <Field span={8}
                          label={document_ ? "Document URL or storage key" : "Video URL or storage key"}
-                         hint="Paste a link or a storage key. Loom, YouTube, Vimeo and PDFs play inside the portal; Skool, PLACE and eXp open in a new tab.">
+                         hint="Loom, YouTube, Vimeo and PDFs play in the page. Skool, PLACE and eXp open in a new tab. An uploaded file, below, plays instead of this link.">
                     <input value={draft.source_ref} onBlur={flush}
                            onChange={(e) => update({ source_ref: e.target.value })} />
                   </Field>
@@ -386,6 +388,11 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
                     <Select value={draft.source_type} options={LESSON_SOURCE_OPTIONS}
                             onChange={(e) => update({ source_type: e.target.value })} />
                   </Field>
+                  {document_ ? null : (
+                    <div className="cb-span-12">
+                      <LessonVideoUpload courseId={courseId} lesson={lesson} />
+                    </div>
+                  )}
                 </>
               )}
 
@@ -423,6 +430,78 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/* The file members watch inside the lesson. A bucket upload goes straight to storage; without
+   one, the file is posted here. Progress is the bytes the browser has sent. */
+function LessonVideoUpload({ courseId, lesson }) {
+  const upload = useUploadLessonVideo();
+  const remove = useDeleteLessonVideo();
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState("");
+  const file = lesson.video_file;
+  const busy = upload.isPending || remove.isPending;
+
+  async function onFile(event) {
+    const picked = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!picked) return;
+    setError("");
+    setProgress(0);
+    try {
+      await upload.mutateAsync({
+        courseId,
+        lessonId: lesson.id,
+        file: picked,
+        onProgress: (loaded, total) => setProgress(total ? loaded / total : 0),
+      });
+      setProgress(1);
+    } catch (err) {
+      setError(err?.detail || err?.message || "Upload failed.");
+    }
+  }
+
+  async function onRemove() {
+    setError("");
+    try {
+      await remove.mutateAsync({ courseId, lessonId: lesson.id });
+    } catch (err) {
+      setError(err?.detail || err?.message || "Could not remove the video.");
+    }
+  }
+
+  const size = file && file.byte_size
+    ? (file.byte_size >= 1024 * 1024
+      ? `${(file.byte_size / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(file.byte_size / 1024))} KB`)
+    : "";
+
+  return (
+    <div className="cb-video">
+      <div className="cb-label">Video file</div>
+      {file ? (
+        <p className="cb-video-file">Uploaded · {file.filename}{size ? ` · ${size}` : ""}</p>
+      ) : (
+        <p className="cb-video-file">No file yet. Members see the link above until one is uploaded.</p>
+      )}
+      <div className="cb-video-actions">
+        <label className={`console-button console-button-default${busy ? " is-busy" : ""}`}>
+          {upload.isPending ? "Uploading…" : file ? "Replace video" : "Upload video"}
+          <input type="file" accept="video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.m4v,.mov,.webm,.ogv"
+                 disabled={busy} onChange={onFile} />
+        </label>
+        {file ? (
+          <Button tone="danger" disabled={busy} onClick={onRemove}>Remove video</Button>
+        ) : null}
+      </div>
+      {upload.isPending ? <progress max="1" value={progress} /> : null}
+      <span className="cb-hint">
+        MP4, MOV, WebM or Ogg. Large files upload directly to storage and can resume in this tab
+        if the connection drops. Phone and desktop play the file in the lesson.
+      </span>
+      {error ? <span className="cb-hint">{error}</span> : null}
     </div>
   );
 }

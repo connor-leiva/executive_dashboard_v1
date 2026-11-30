@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 import uuid
 from typing import Any
@@ -64,8 +65,8 @@ from ..security import enc
 from .. import plans
 from ..security import new_action_token
 from ..integrations import fub
-from ..services import (binder_storage, course_sections, follow_ups, google_auth, lesson_media,
-                        lesson_richtext, mail_templates,
+from ..services import (binder_storage, course_sections, follow_ups, google_auth,
+                        lesson_richtext, lesson_video, mail_templates,
                         mailer, member_identity, uploads,
                         marketing_delivery, member_numbers, sop_drafting, sop_library,
                         whos_who, wtd_playbook)
@@ -753,7 +754,14 @@ def _lesson(row: IntranetLesson, attachments: list | None = None) -> dict:
         # Resolved with the SAME function the portal payload uses, so the console can warn about
         # a source that will not play BEFORE a member finds out by opening it. None for a reading
         # lesson, which has no source and never will.
-        "player": lesson_media.resolve(row.source_type, row.source_ref, kind=kind),
+        "player": lesson_video.player_payload(row),
+        # The file the console uploaded, without the storage key. The key is an object name,
+        # not something the browser should be handed and then echoed back.
+        "video_file": None if not row.video_storage_key else {
+            "filename": row.video_filename,
+            "content_type": row.video_content_type,
+            "byte_size": row.video_byte_size,
+        },
         "attachments": [_lesson_attachment(a) for a in (attachments or [])],
         "published_at": _iso(row.published_at), "draft_dirty": bool(row.draft_dirty),
     }
@@ -3318,6 +3326,167 @@ def _apply_lesson_body(body: dict, row: IntranetLesson, tenant_id) -> None:
         # than merely left alone, so clearing an override genuinely returns to derived.
         override = _int(body, "read_minutes", min_value=0)
         row.read_minutes = override or lesson_richtext.read_minutes(row.body_html)
+
+
+def _reject_unless_video(row: IntranetLesson) -> None:
+    if (row.kind or "video") != "video":
+        _unprocessable("kind", "Only a video lesson can hold an uploaded video.")
+
+
+async def _attach_video(s: AsyncSession, p: ConsolePrincipal, course: IntranetCourse,
+                        lesson: IntranetLesson, *, key: str, filename: str,
+                        content_type: str, byte_size: int) -> dict:
+    lesson.video_storage_key = key
+    lesson.video_filename = binder_storage.safe_filename(filename)[:200]
+    lesson.video_content_type = content_type
+    lesson.video_byte_size = byte_size
+    # An uploaded file is hosted here. Leave source_ref alone so a Loom or YouTube link the
+    # author already pasted is still there if they remove the file.
+    if lesson.source_type in ("SKOOL", "PLACE", "EXP"):
+        lesson.source_type = "HERE"
+    lesson.draft_dirty = True
+    course.draft_dirty = True
+    pending = await _record_mutation(
+        s, p, action="content.lesson.video_uploaded", category="Training",
+        summary=f"Uploaded a video for {lesson.title}", target_type="lesson",
+        target_id=lesson.id, entity_type="lesson", entity_id=lesson.id)
+    return _with_pending(
+        _lesson(lesson, await _lesson_attachments(s, p.user.tenant_id, lesson.id)), pending)
+
+
+@router.post("/courses/{course_id}/lessons/{lesson_id}/video/uploads")
+async def begin_lesson_video_upload(course_id: uuid.UUID, lesson_id: uuid.UUID,
+                                    body: dict = Body(...),
+                                    p: ConsolePrincipal = Depends(require_console_access),
+                                    s: AsyncSession = Depends(get_session)):
+    """Start a direct-to-bucket upload, or tell the console to post the file here.
+
+    Large files go to the bucket in parts, and the part URLs can be asked for again with the
+    same ``resume`` block if the tab stays open and the multipart upload has not expired. With
+    no bucket configured (local dev, tests) the answer is ``mode: proxy`` and the bytes come
+    to ``.../video/file`` instead.
+    """
+    await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    lesson = await _lesson_of(s, p.user.tenant_id, course_id, lesson_id)
+    _reject_unless_video(lesson)
+    body = _body(body)
+    _unknown(body, {"filename", "content_type", "byte_size", "resume"})
+    resume = body.get("resume")
+    if resume is not None and not isinstance(resume, dict):
+        _unprocessable("resume", "Expected an upload id from a previous attempt.")
+    return lesson_video.begin_upload(
+        tenant_id=p.user.tenant_id, lesson_id=lesson.id,
+        filename=_text(body, "filename", required=True) or "video.mp4",
+        content_type=_text(body, "content_type", nullable=True),
+        byte_size=_int(body, "byte_size", min_value=1) or 0,
+        resume=resume,
+    )
+
+
+@router.post("/courses/{course_id}/lessons/{lesson_id}/video/uploads/complete")
+async def complete_lesson_video_upload(course_id: uuid.UUID, lesson_id: uuid.UUID,
+                                       body: dict = Body(...),
+                                       p: ConsolePrincipal = Depends(require_console_access),
+                                       s: AsyncSession = Depends(get_session)):
+    """The browser finished putting bytes in the bucket. Sniff them, then point the lesson at the key."""
+    course = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    lesson = await _lesson_of(s, p.user.tenant_id, course_id, lesson_id)
+    _reject_unless_video(lesson)
+    body = _body(body)
+    _unknown(body, {"key", "upload_id", "parts", "filename"})
+    parts = body.get("parts") or []
+    if parts and not isinstance(parts, list):
+        _unprocessable("parts", "Expected a list of uploaded parts.")
+    finished = lesson_video.finish_upload(
+        tenant_id=p.user.tenant_id, lesson_id=lesson.id,
+        key=_text(body, "key", required=True) or "",
+        upload_id=_text(body, "upload_id", nullable=True),
+        parts=parts or None,
+    )
+    return await _attach_video(
+        s, p, course, lesson,
+        key=_text(body, "key", required=True) or "",
+        filename=_text(body, "filename", nullable=True) or "video.mp4",
+        content_type=finished["content_type"], byte_size=finished["byte_size"],
+    )
+
+
+@router.post("/courses/{course_id}/lessons/{lesson_id}/video/file")
+async def upload_lesson_video_file(course_id: uuid.UUID, lesson_id: uuid.UUID,
+                                   file: UploadFile = File(...),
+                                   p: ConsolePrincipal = Depends(require_console_access),
+                                   s: AsyncSession = Depends(get_session)):
+    """The no-bucket path: the API accepts the file. Production uses the presigned upload."""
+    import tempfile
+    course = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    lesson = await _lesson_of(s, p.user.tenant_id, course_id, lesson_id)
+    _reject_unless_video(lesson)
+    limit = lesson_video.max_bytes()
+    sniffed = None
+    total = 0
+    fd, tmp = tempfile.mkstemp(prefix="lesson-video-")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                if sniffed is None:
+                    sniffed = lesson_video.sniff(chunk[:32])
+                    if sniffed is None:
+                        _unprocessable("file", "Upload an MP4, MOV, WebM or Ogg video.")
+                total += len(chunk)
+                if total > limit:
+                    _unprocessable("file", f"Larger than {max(1, limit // (1024 * 1024))} MB.")
+                out.write(chunk)
+        if total <= 0 or sniffed is None:
+            _unprocessable("file", "That file is empty.")
+        key = lesson_video.storage_key(p.user.tenant_id, lesson.id, file.filename or "video.mp4")
+        from ..services import object_store
+        object_store.put_file(key, tmp, sniffed)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    return await _attach_video(
+        s, p, course, lesson, key=key, filename=file.filename or "video.mp4",
+        content_type=sniffed, byte_size=total,
+    )
+
+
+@router.delete("/courses/{course_id}/lessons/{lesson_id}/video", status_code=200)
+async def delete_lesson_video(course_id: uuid.UUID, lesson_id: uuid.UUID,
+                              p: ConsolePrincipal = Depends(require_console_access),
+                              s: AsyncSession = Depends(get_session)):
+    """Forget the uploaded file. The object stays, the same way a removed handout's bytes stay."""
+    course = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    lesson = await _lesson_of(s, p.user.tenant_id, course_id, lesson_id)
+    lesson.video_storage_key = None
+    lesson.video_filename = None
+    lesson.video_content_type = None
+    lesson.video_byte_size = None
+    lesson.draft_dirty = True
+    course.draft_dirty = True
+    pending = await _record_mutation(
+        s, p, action="content.lesson.video_removed", category="Training",
+        summary=f"Removed the video from {lesson.title}", target_type="lesson",
+        target_id=lesson.id, entity_type="lesson", entity_id=lesson.id)
+    return _with_pending(
+        _lesson(lesson, await _lesson_attachments(s, p.user.tenant_id, lesson.id)), pending)
+
+
+@router.get("/courses/{course_id}/lessons/{lesson_id}/video")
+async def preview_lesson_video(course_id: uuid.UUID, lesson_id: uuid.UUID,
+                               p: ConsolePrincipal = Depends(require_console_access),
+                               s: AsyncSession = Depends(get_session)):
+    """A playback grant for the console, including a lesson that is not published yet."""
+    await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    lesson = await _lesson_of(s, p.user.tenant_id, course_id, lesson_id)
+    if not lesson.video_storage_key or not lesson_video.key_owned(
+            lesson.video_storage_key, p.user.tenant_id, lesson.id):
+        raise HTTPException(404, "Not found.")
+    return lesson_video.playback_grant(lesson)
 
 
 @router.post("/courses/{course_id}/lessons")

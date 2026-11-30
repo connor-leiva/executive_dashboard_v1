@@ -1974,6 +1974,59 @@ function CourseDetail({ state, setState, config }) {
  * broken, which is worse than the link it replaced. So those get a launch card that says where
  * the lesson lives. See services/lesson_media.
  */
+
+/* An uploaded video. The library payload names a grant route, not a file URL: a signature minted
+   when the course list loaded would expire while somebody was still choosing a lesson, and a
+   <video> cannot send the session header. This fetches the grant with the session, then points
+   the element at the short-lived URL — a bucket URL when storage is configured, which is what
+   answers Range and seek, or a ticketed stream on the API in local dev. One retry covers a URL
+   that expired mid-lesson. */
+function HostedVideo({ stream }) {
+  const [src, setSrc] = useState("");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setSrc("");
+    setError("");
+    getJSON(stream)
+      .then((body) => {
+        if (!alive) return;
+        const url = body && body.url;
+        if (!url) {
+          setError("This video is not available.");
+          return;
+        }
+        setSrc(url.startsWith("http") ? url : fileUrl(url));
+      })
+      .catch(() => {
+        if (alive) setError("This video could not be loaded.");
+      });
+    return () => { alive = false; };
+  }, [stream, attempt]);
+
+  if (error) {
+    return <div className="ut-player-link"><p>{error}</p></div>;
+  }
+  if (!src) {
+    return <div className="ut-player-link"><p>Loading video…</p></div>;
+  }
+  return (
+    <video
+      controls
+      playsInline
+      preload="metadata"
+      src={src}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (attempt < 1) setAttempt(1);
+        else setError("This video could not be played.");
+      }}
+    />
+  );
+}
+
 function LessonPlayer({ state, setState, config }) {
   const { courseId, lessonId } = useParams();
   const courses = (config?.content?.courses) || [];
@@ -2053,8 +2106,11 @@ function LessonPlayer({ state, setState, config }) {
               that is finished. */}
           {lesson.kind === "reading" ? null : (
             <div className="ut-player">
-              {player.mode === "video" ? (
-                <video controls preload="metadata" src={player.url} />
+              {player.mode === "video" && player.stream ? (
+                <HostedVideo stream={player.stream} />
+              ) : player.mode === "video" ? (
+                <video controls playsInline preload="metadata" src={player.url}
+                       referrerPolicy="no-referrer" />
               ) : player.mode === "iframe" ? (
                 <iframe title={lesson.title} src={player.url} allowFullScreen
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" />
@@ -2107,7 +2163,7 @@ function LessonPlayer({ state, setState, config }) {
 
             {lesson.description
               ? <p>{lesson.description}</p>
-              : lesson.kind === "reading" ? null
+              : lesson.kind === "reading" || lesson.body_html ? null
                 : <p className="ut-note">No description has been written for this lesson yet.</p>}
           </div>
 
@@ -2116,7 +2172,7 @@ function LessonPlayer({ state, setState, config }) {
               allowlist -- which is what makes this safe to render. Styled by ELEMENT inside
               `.ut-lesson-body-copy`: authored nodes carry no classes, and must not, or an author
               would have to mark up for the console and the portal separately. */}
-          {lesson.kind === "reading" && lesson.body_html ? (
+          {lesson.body_html ? (
             <LessonArticle html={lesson.body_html} />
           ) : null}
           {lesson.kind === "reading" && !lesson.body_html ? (
