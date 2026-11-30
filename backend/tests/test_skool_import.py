@@ -113,6 +113,19 @@ def test_markdown_keeps_the_tags_a_lesson_body_is_allowed_to_store():
     assert "<h3>" in markdown_to_html("#### Deep\n")
 
 
+def test_markdown_renders_images_links_quotes_and_bold_inside_links():
+    html = markdown_to_html(
+        "See [**the fee**](https://example.com/fee).\n\n"
+        "![](https://cdn.example.com/board.png)\n\n"
+        "> Bring the contract\n"
+        "> and a pen\n"
+    )
+    assert '<a href="https://example.com/fee"><strong>the fee</strong></a>' in html
+    assert '<img src="https://cdn.example.com/board.png"' in html
+    assert html.count("<blockquote>") == 1
+    assert "Bring the contract" in html and "and a pen" in html
+
+
 def test_the_plan_preserves_order_embeds_and_leaves_native_slots_empty():
     plan = build_plan(CLASSROOM, None, tenant_id="00000000-0000-0000-0000-000000000001")
     assert [course.title for course in plan.courses] == ["Flat Course", "Ordered Course"]

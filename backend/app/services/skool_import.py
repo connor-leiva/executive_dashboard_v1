@@ -63,6 +63,7 @@ _INLINE = re.compile(
     r"|\*\*([^*]+)\*\*"
     r"|(?<!\*)\*([^*]+)\*(?!\*)"
 )
+_EMPH = re.compile(r"\*\*([^*]+)\*\*|(?<!\*)\*([^*]+)\*(?!\*)")
 
 
 @dataclass
@@ -135,6 +136,21 @@ def slugify(value: str) -> str:
     return slug or "lesson"
 
 
+def _emphasis(text: str) -> str:
+    """Bold and italic only, so a link label can be formatted without re-matching links."""
+    parts: list[str] = []
+    pos = 0
+    for match in _EMPH.finditer(text or ""):
+        parts.append(escape(text[pos:match.start()]))
+        if match.group(1) is not None:
+            parts.append(f"<strong>{escape(match.group(1))}</strong>")
+        else:
+            parts.append(f"<em>{escape(match.group(2))}</em>")
+        pos = match.end()
+    parts.append(escape((text or "")[pos:]))
+    return "".join(parts)
+
+
 def _inline(text: str) -> str:
     parts: list[str] = []
     pos = 0
@@ -148,10 +164,12 @@ def _inline(text: str) -> str:
                 parts.append(escape(alt or url))
         elif match.group(4) is not None:
             label, url = match.group(3), match.group(4)
-            if url.startswith(("https://", "http://", "mailto:")):
-                parts.append(f'<a href="{escape(url)}">{escape(label)}</a>')
+            if url.startswith(("https://", "http://", "mailto:", "tel:")):
+                # The label is markdown too: [**fee**](url) is a link whose text is bold,
+                # not a link whose text is the characters star-star.
+                parts.append(f'<a href="{escape(url)}">{_emphasis(label)}</a>')
             else:
-                parts.append(escape(label))
+                parts.append(_emphasis(label))
         elif match.group(5) is not None:
             parts.append(f"<strong>{escape(match.group(5))}</strong>")
         elif match.group(6) is not None:
@@ -204,7 +222,12 @@ def markdown_to_html(markdown: str) -> str:
         if line.lstrip().startswith(">"):
             flush_paragraph()
             close_list()
-            html.append(f"<blockquote><p>{_inline(line.lstrip()[1:].strip())}</p></blockquote>")
+            quote = _inline(line.lstrip()[1:].strip())
+            # Consecutive quote lines are one block, not a stack of one-line quotes.
+            if html and html[-1].startswith("<blockquote>"):
+                html[-1] = html[-1][:-len("</p></blockquote>")] + " " + quote + "</p></blockquote>"
+            else:
+                html.append(f"<blockquote><p>{quote}</p></blockquote>")
             continue
         bullets = _UL.match(line)
         numbers = _OL.match(line)

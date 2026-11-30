@@ -313,6 +313,101 @@ def _src_of(tag_html: str) -> str:
     return found.group(1) if found else ""
 
 
+_MD_MARK = re.compile(
+    r"(?m)(^\s*>\s+\S|^\s*[-*]\s+\S|^\s*\d+[.)]\s+\S|"
+    r"!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\([^)\s]+\)|\*\*[^*\n]+\*\*)"
+)
+_REAL_HTML = re.compile(r"<(?:img|a|strong|em|ul|ol|blockquote|h2|h3)\b", re.I)
+_PHONE = re.compile(
+    r"(?<!\d)(?:\+?1[\s.\-]?)?(?:\(\d{3}\)|\d{3})[\s.\-]\d{3}[\s.\-]\d{4}\b"
+)
+
+
+def _markdown_source(html: str) -> str:
+    """Tags off a body that is markdown wearing a paragraph, keeping the line breaks."""
+    from html import unescape
+    text = re.sub(r"<br\s*/?>", "\n", html or "", flags=re.I)
+    text = re.sub(r"</p>\s*", "\n\n", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", "", text)
+    return unescape(text).strip()
+
+
+def _should_render_markdown(raw: str) -> bool:
+    """True when the stored body is markdown (or markdown stuffed into a paragraph).
+
+    A body the editor produced already has real tags -- strong, links, images, lists --
+    and must not be parsed again. A body that is only `<p>**bold**</p>` is markdown
+    that was escaped into a paragraph, which is what members were reading as stars.
+    """
+    if not raw or not raw.strip():
+        return False
+    if _REAL_HTML.search(raw):
+        return False
+    text = _markdown_source(raw) if "<" in raw else raw
+    return bool(_MD_MARK.search(text))
+
+
+def _phone_href(value: str) -> str:
+    digits = re.sub(r"\D", "", value)
+    if len(digits) == 10:
+        return "+1" + digits
+    if len(digits) == 11 and digits.startswith("1"):
+        return "+" + digits
+    return "+" + digits
+
+
+def linkify_phones(html: str | None) -> str:
+    """Turn phone numbers in the prose into tel: links. Leaves existing anchors alone.
+
+    Runs after the sanitizer. `tel:` is not in the sanitizer's schemes, so doing this
+    before nh3 would strip the link we just wrote.
+    """
+    if not html:
+        return ""
+    parts = re.split(r"(<a\b[^>]*>.*?</a>|<[^>]+>)", html, flags=re.I | re.S)
+
+    def one(match: re.Match) -> str:
+        shown = match.group(0)
+        return f'<a href="tel:{_phone_href(shown)}">{shown}</a>'
+
+    out = []
+    for part in parts:
+        if part.startswith("<"):
+            out.append(part)
+        else:
+            out.append(_PHONE.sub(one, part))
+    return "".join(out)
+
+
+def present(raw: str | None, *, tenant_id) -> str:
+    """The body a member is shown: markdown rendered, then sanitized, then phones linked."""
+    if not raw or not str(raw).strip():
+        return ""
+    source = raw
+    if _should_render_markdown(raw):
+        # Lazy: skool_import imports this module. Importing it back at load time cycles.
+        from .skool_import import markdown_to_html
+        source = markdown_to_html(_markdown_source(raw) if "<" in raw else raw)
+    return linkify_phones(sanitize(source, tenant_id=tenant_id))
+
+
+def plain_excerpt(raw: str | None, limit: int = 180) -> str:
+    """A one-line preview. Markdown and tags become words, images become nothing."""
+    text = raw or ""
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = text.replace("**", "").replace("__", "").replace("`", "")
+    text = re.sub(r"(?m)^\s*>\s?", "", text)
+    text = re.sub(r"(?m)^\s*[-*]\s+", "", text)
+    text = re.sub(r"(?m)^\s*\d+[.)]\s+", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0]
+    return (cut or text[:limit]).rstrip(".,;:") + "…"
+
+
 def to_text(html: str | None) -> str:
     """The body as prose, for search and for the assistant.
 

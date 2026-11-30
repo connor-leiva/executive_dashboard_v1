@@ -764,7 +764,7 @@ input {
   display: flex;
   overflow: hidden;
   border-radius: 999px;
-  background: #dedbd8;
+  background: color-mix(in srgb, var(--primary) 18%, #ffffff);
 }
 
 .ut-goal-meter span {
@@ -1823,7 +1823,7 @@ button.sun-prompt { text-align: left; width: 100%; }
   }
 
   .ut-page-frame {
-    padding: 28px 18px 80px;
+    padding: 28px 18px calc(132px + env(safe-area-inset-bottom, 0px));
   }
 
   .ut-hero,
@@ -2090,7 +2090,13 @@ button.sun-prompt { text-align: left; width: 100%; }
 /* Sticky at 78px -- clear of the portal's own top bar, so the course list stays in view while
    somebody reads down a long article. `align-items: start` above is what lets it stick; a
    stretched grid item is already as tall as the row and has nowhere to travel. */
-.ut-lesson-grid > :nth-child(2) { position: sticky; top: 78px; }
+.ut-lesson-grid > :nth-child(2) {
+  position: sticky;
+  top: 78px;
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  align-self: start;
+}
 
 @media (max-width: 1000px) {
   .ut-lesson-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2111,7 +2117,9 @@ button.sun-prompt { text-align: left; width: 100%; }
 }
 
 .ut-crumb a {
-  color: var(--muted);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -2452,15 +2460,36 @@ span.ut-tick { cursor: default; }
 
 .ut-course-card:hover { border-color: var(--rail); }
 
-/* The header block. It carries the badges rather than an image: no course has cover art, and a
-   grey rectangle that is WAITING for one looks broken in a way a deliberate block does not. */
+/* The header block. A cover image when the course has one; otherwise initials on a color
+   taken from the title, so a shelf of courses is not twenty copies of the same bar. */
 .ut-course-cover {
+  position: relative;
   display: flex;
   align-items: flex-end;
-  min-height: 92px;
+  min-height: 120px;
   padding: 10px 14px;
-  background: var(--accent);
-  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+  background: #395262;
+  overflow: hidden;
+}
+
+.ut-course-mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.ut-course-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .ut-course-tags {
@@ -2471,12 +2500,16 @@ span.ut-tick { cursor: default; }
 }
 
 .ut-course-tags em {
+  position: relative;
+  z-index: 1;
   font-style: normal;
   font-size: 12px;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--ink);
-  opacity: 0.72;
+  color: #ffffff;
+  background: rgba(12, 22, 20, 0.45);
+  border-radius: 999px;
+  padding: 2px 8px;
 }
 
 .ut-course-body {
@@ -2509,10 +2542,10 @@ span.ut-tick { cursor: default; }
 
 .ut-course-bar {
   display: block;
-  height: 4px;
+  height: 6px;
   margin-bottom: 8px;
   border-radius: 999px;
-  background: var(--soft-line);
+  background: color-mix(in srgb, var(--primary) 18%, #ffffff);
   overflow: hidden;
 }
 
@@ -2520,7 +2553,7 @@ span.ut-tick { cursor: default; }
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--primary);
 }
 
 /* ── Sunburst ─────────────────────────────────────────────────────────────────────────────
@@ -2766,7 +2799,7 @@ span.ut-tick { cursor: default; }
 
 .ut-section-pill.complete { background: #E6F0E9; color: #2F6444; border-color: #CFE2D5; }
 .ut-section-pill.current { background: #F4F7F8; color: #395262; border-color: #C6D8DF; }
-.ut-section-pill.locked { background: transparent; color: #9AA1A5; border-color: #DED9D7; }
+.ut-section-pill.locked { background: transparent; color: #4E5956; border-color: #C9D0CB; }
 
 .ut-section-caret { flex: 0 0 auto; font-size: 12px; color: #9AA1A5; }
 .ut-section-body { border-top: 1px solid #EFEBEA; padding: 4px 8px 8px; }
@@ -2843,7 +2876,12 @@ span.ut-tick { cursor: default; }
    strips `class` anyway. 660px is the measure -- roughly 65 characters at 17px, which is where
    prose stops being tiring to read. */
 
-.ut-lesson-body-copy { max-width: 660px; }
+.ut-lesson-body,
+.ut-lesson-body-copy {
+  max-width: 760px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ut-lesson-body-copy > :first-child { margin-top: 0; }
 
 .ut-lesson-body-copy p {
@@ -2906,7 +2944,8 @@ span.ut-tick { cursor: default; }
 
 .ut-lesson-body-copy img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
   margin: 30px 0 0;
   border-radius: 12px;
@@ -6200,5 +6239,195 @@ a.ut-wtd-tool-name:hover {
 
   .ut-set-card {
     padding: 18px 16px 20px;
+  }
+}
+
+/* Training library polish: lesson width, outline, pager, search, onboarding. */
+
+.ut-page:has(.ut-lesson-grid) {
+  width: min(1200px, 100%);
+}
+
+.ut-lesson-grid > * {
+  min-width: 0;
+}
+
+.ut-lesson-link strong,
+.ut-side-row > span,
+.ut-lesson-body p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ut-player-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: #1c2826;
+  color: #f4f7f6;
+  text-align: center;
+}
+
+.ut-player-poster span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c5ddd8;
+}
+
+.ut-player-poster strong {
+  max-width: 28ch;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.ut-lesson-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ut-lesson-pager .ut-button.primary {
+  margin-left: auto;
+}
+
+.ut-button.light.marked {
+  background: #e6f0e9;
+  color: #1f5a38;
+  border-color: #b7d4c4;
+}
+
+.ut-outline-toggle {
+  display: none;
+}
+
+.ut-search-more,
+.ut-search-page a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ut-search-more:hover,
+.ut-search-page a:hover {
+  background: var(--wash);
+}
+
+.ut-search-page a strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ut-search-page a em {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.ut-onboard-intro {
+  margin: 0 0 16px;
+  max-width: 62ch;
+  color: var(--body);
+  line-height: 1.5;
+}
+
+.ut-onboard-progress {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.ut-onboard-progress strong {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ut-step label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ut-step a,
+.ut-step > strong {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ut-step a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1000px) {
+  .ut-outline-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 0 0 12px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ut-outline {
+    display: none;
+  }
+
+  .ut-outline.open {
+    display: block;
+  }
+
+  .ut-lesson-grid > :nth-child(2) {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .ut-lesson-pager {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ut-lesson-pager .ut-button,
+  .ut-lesson-pager .ut-button.primary {
+    width: 100%;
+    margin-left: 0;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .ut-floating-ask {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    min-width: 0;
+    justify-content: center;
   }
 }

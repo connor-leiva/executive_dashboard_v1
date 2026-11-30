@@ -245,3 +245,56 @@ def test_another_lessons_url_is_still_this_tenants_key():
 def test_a_url_that_is_not_ours_is_not_folded():
     assert "<img" not in clean('<p><img src="/api/console/lessons/nope/images/x.png" alt="a"></p>')
     assert "<img" not in clean('<p><img src="/etc/passwd" alt="a"></p>')
+
+
+def test_markdown_stored_as_text_is_rendered_for_the_member():
+    """Imported lessons kept their markdown. Members were reading the stars."""
+    raw = (
+        "**Bring this**\n\n"
+        "![](https://cdn.example.com/map.png)\n\n"
+        "[**the form**](https://example.com/form)\n\n"
+        "> Call first\n\n"
+        "- Keys\n- Lockbox\n"
+    )
+    out = rt.present(raw, tenant_id=TENANT)
+    assert "<strong>Bring this</strong>" in out
+    assert 'src="https://cdn.example.com/map.png"' in out
+    assert "<strong>the form</strong>" in out
+    assert "<blockquote>" in out
+    assert "<li>Keys</li>" in out
+    assert "**" not in out
+    assert "![](" not in out
+
+
+def test_markdown_wrapped_in_a_paragraph_is_still_rendered():
+    """The sanitizer used to wrap the whole markdown blob in one <p>, and that is what got stored."""
+    raw = "<p>**Bold** and [**a link**](https://example.com/a)</p>"
+    out = rt.present(raw, tenant_id=TENANT)
+    assert "<strong>Bold</strong>" in out
+    assert "<strong>a link</strong>" in out
+    assert "**" not in out
+
+
+def test_authored_html_is_not_parsed_as_markdown():
+    out = rt.present("<p>Use **stars** when you mean <strong>this</strong>.</p>", tenant_id=TENANT)
+    assert "<strong>this</strong>" in out
+    assert "**stars**" in out
+
+
+def test_a_phone_number_in_the_body_becomes_a_tel_link():
+    out = rt.present("<p>Text the desk at (801) 555-0142 today.</p>", tenant_id=TENANT)
+    assert 'href="tel:+18015550142"' in out
+    assert "(801) 555-0142" in out
+
+
+def test_a_phone_number_already_inside_a_link_is_left_alone():
+    out = rt.present('<p><a href="https://example.com">(801) 555-0142</a></p>', tenant_id=TENANT)
+    assert out.count("<a ") == 1
+    assert "tel:" not in out
+
+
+def test_the_row_excerpt_is_plain_text():
+    raw = "**Hello**\n\n![](https://cdn.example.com/very-long-image-name.png)\n\n> A quote"
+    text = rt.plain_excerpt(raw)
+    assert "**" not in text and "![](" not in text and "http" not in text
+    assert "Hello" in text and "A quote" in text

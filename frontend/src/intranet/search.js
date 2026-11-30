@@ -40,20 +40,23 @@ function corpus(content) {
   const c = content || {};
 
   (c.courses || []).forEach((course) => {
+    // Courses are their own group. Folding them into lessons meant a search for the
+    // course title filled the cap with that course's lessons and the course itself
+    // never appeared.
     out.push({
-      type: "Training", title: course.title,
+      type: "Courses", title: course.title,
       detail: course.category || "Course", to: `/training/${course.id}`,
       text: [course.title, course.category, course.description].join(" "),
     });
     (course.lessons || []).forEach((lesson) => {
       out.push({
-        type: "Training", title: lesson.title,
+        type: "Lessons", title: lesson.title,
         detail: `Lesson · ${course.title}`, to: `/training/${course.id}/${lesson.id}`,
         // A READING LESSON'S WORDS ARE ITS CONTENT. Indexing the title alone would make an
         // article the one thing in the portal you cannot find by searching for what it says --
         // the body is stripped to text on the server, so this is a plain string, not markup.
         text: [lesson.title, lesson.source_label, course.title,
-               lesson.description, stripTags(lesson.body_html)].join(" "),
+               lesson.description, lesson.excerpt, stripTags(lesson.body_html)].join(" "),
       });
     });
   });
@@ -140,17 +143,32 @@ function corpus(content) {
   return out;
 }
 
-/** Grouped results for a query, or [] for a query too short to mean anything. */
-export function search(content, query) {
+/** Grouped results for a query, or [] for a query too short to mean anything.
+ *
+ * `limit` caps each group (the top-bar dropdown). Pass 0 for the see-all page, which
+ * shows every hit. `total` is the uncapped count so the dropdown can offer "see all".
+ */
+export function search(content, query, options) {
   const needle = (query || "").trim().toLowerCase();
   if (needle.length < 2) return [];
+  const limit = options && Object.prototype.hasOwnProperty.call(options, "limit")
+    ? options.limit
+    : MAX_PER_GROUP;
 
   const hits = corpus(content).filter((item) => matches(item.text, needle));
 
   // Grouped in a fixed order so the list does not reshuffle as somebody types, and capped per
-  // group so one type with many matches cannot bury the others.
-  const order = ["People", "SOPs", "Training", "Tools", "Pages", "Win the Day"];
+  // group so one type with many matches cannot bury the others. Courses come before lessons
+  // so the course itself is not the thing the cap drops.
+  const order = ["People", "Courses", "Lessons", "SOPs", "Tools", "Pages", "Win the Day"];
   return order
-    .map((type) => ({ type, items: hits.filter((h) => h.type === type).slice(0, MAX_PER_GROUP) }))
-    .filter((group) => group.items.length);
+    .map((type) => {
+      const items = hits.filter((hit) => hit.type === type);
+      return {
+        type,
+        total: items.length,
+        items: limit ? items.slice(0, limit) : items,
+      };
+    })
+    .filter((group) => group.total);
 }

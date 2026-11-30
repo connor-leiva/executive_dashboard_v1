@@ -48,7 +48,9 @@ def test_search_reads_only_the_content_it_is_given():
     code = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     code = re.sub(r"(?<!:)//[^\n]*", "", code)
 
-    assert "export function search(content, query)" in code, (
+    # An optional third argument (the see-all limit) is fine. The payload is still
+    # the first argument, which is what keeps search from fetching anything else.
+    assert re.search(r"export function search\(\s*content\s*,\s*query\b", code), (
         "the entry point no longer takes the payload as an argument")
     assert "window." not in code, "search.js reads a global instead of its argument"
     assert not re.search(r"^\s*import\s", code, re.M), (

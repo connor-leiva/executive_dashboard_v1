@@ -166,11 +166,20 @@ def due_on(section, started_on: dt.date | None) -> dt.date | None:
     return None
 
 
-def day_number(started_on: dt.date | None, today: dt.date) -> int | None:
-    """"Day 2 of 5" -- which day of the course the member is on. 1-based, never below 1."""
+def day_number(started_on: dt.date | None, today: dt.date, *,
+               day_count: int | None = None) -> int | None:
+    """Which day of a day-paced course the member is on. 1-based, never below 1.
+
+    `day_count` caps it at the number of day sections. Without the cap, a member who
+    enrolled eighty days ago on a five-day course is told "Day 82 of 5". The calendar
+    still advances; the label does not count past the course.
+    """
     if started_on is None:
         return None
-    return max(1, (today - started_on).days + 1)
+    number = max(1, (today - started_on).days + 1)
+    if day_count:
+        return min(number, int(day_count))
+    return number
 
 
 def _note(released: bool, opens: dt.date | None, due: dt.date | None, today: dt.date,
