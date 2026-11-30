@@ -207,7 +207,9 @@ def markdown_to_html(markdown: str) -> str:
             flush_paragraph()
             close_list()
             continue
-        if line.strip() in {"---", "***"}:
+        # Three or more -, * or _ on their own line. A rule of four dashes, or one
+        # with trailing spaces, is the same rule -- not a paragraph of hyphens.
+        if re.match(r"^(\s*)([-*_])\2{2,}\s*$", line):
             flush_paragraph()
             close_list()
             html.append("<hr>")

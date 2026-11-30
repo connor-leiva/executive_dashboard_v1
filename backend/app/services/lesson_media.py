@@ -119,8 +119,7 @@ def content_badge(lessons) -> str:
         parts.append("PDF")
     if not parts:
         return "Course"
-    if len(parts) > 2:
-        return f"{parts[0]} + {len(parts) - 1} more"
+    # Three kinds still name themselves. "Video + 2 more" does not say what the two are.
     return " + ".join(parts)
 
 

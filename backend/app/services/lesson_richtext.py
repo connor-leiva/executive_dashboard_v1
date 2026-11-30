@@ -313,11 +313,19 @@ def _src_of(tag_html: str) -> str:
     return found.group(1) if found else ""
 
 
-_MD_MARK = re.compile(
-    r"(?m)(^\s*>\s+\S|^\s*[-*]\s+\S|^\s*\d+[.)]\s+\S|"
-    r"!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\([^)\s]+\)|\*\*[^*\n]+\*\*)"
+# Block markdown: a rule, a list item, or a quote, at the start of a line. These are
+# what still showed up as literal text when a list sat on the next line after a
+# paragraph, or when the line lived inside a <p> / <br>.
+_BLOCK_MD = re.compile(
+    r"(?m)^[ \t]*([-*_])\1{2,}[ \t]*$"
+    r"|^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S"
+    r"|^[ \t]*>[ \t]?\S"
+)
+_INLINE_MD = re.compile(
+    r"\*\*[^*\n]+\*\*|!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\([^)\s]+\)"
 )
 _REAL_HTML = re.compile(r"<(?:img|a|strong|em|ul|ol|blockquote|h2|h3)\b", re.I)
+_STRUCTURAL_HTML = re.compile(r"<(?:ul|ol|li|h2|h3|blockquote|hr|img|figure)\b", re.I)
 _PHONE = re.compile(
     r"(?<!\d)(?:\+?1[\s.\-]?)?(?:\(\d{3}\)|\d{3})[\s.\-]\d{3}[\s.\-]\d{4}\b"
 )
@@ -332,19 +340,62 @@ def _markdown_source(html: str) -> str:
     return unescape(text).strip()
 
 
-def _should_render_markdown(raw: str) -> bool:
-    """True when the stored body is markdown (or markdown stuffed into a paragraph).
+def _as_lines(raw: str) -> str:
+    """<br> becomes a line break before we look for lists and rules."""
+    return re.sub(r"<br\s*/?>", "\n", raw or "", flags=re.I)
 
-    A body the editor produced already has real tags -- strong, links, images, lists --
-    and must not be parsed again. A body that is only `<p>**bold**</p>` is markdown
-    that was escaped into a paragraph, which is what members were reading as stars.
+
+def _paragraph_text(fragment: str) -> str:
+    """The words of one paragraph, with <br> already turned into newlines."""
+    from html import unescape
+    return unescape(re.sub(r"<[^>]+>", "", fragment or "")).strip()
+
+
+def _block_markdown_in(raw: str) -> bool:
+    """A rule, list or quote on its own line, including inside a <p>."""
+    normalized = _as_lines(raw or "")
+    paragraphs = re.findall(r"<p\b[^>]*>(.*?)</p>", normalized, flags=re.I | re.S)
+    if paragraphs:
+        return any(_BLOCK_MD.search(_paragraph_text(part)) for part in paragraphs)
+    return bool(_BLOCK_MD.search(_markdown_source(normalized) if "<" in normalized else normalized))
+
+
+def _promote_markdown(raw: str) -> str:
+    """Turn leftover markdown into HTML, including markdown sitting inside <p> or <br>.
+
+    A body the editor built -- real lists, headings, links -- is left alone. A body
+    that is markdown, or markdown wrapped in paragraphs, is not: a `<p>` or a `<strong>`
+    elsewhere must not hide a list or a rule on the next line. A list does not need a
+    blank line before it.
     """
     if not raw or not raw.strip():
-        return False
-    if _REAL_HTML.search(raw):
-        return False
-    text = _markdown_source(raw) if "<" in raw else raw
-    return bool(_MD_MARK.search(text))
+        return raw or ""
+    normalized = _as_lines(raw)
+    has_blocks = _block_markdown_in(normalized)
+    plain = _markdown_source(normalized) if "<" in normalized else normalized
+    has_inline = bool(_INLINE_MD.search(plain)) and not _REAL_HTML.search(raw)
+    if not has_blocks and not has_inline:
+        return raw
+    from .skool_import import markdown_to_html
+    # Already a real document that also has a markdown paragraph. Convert only the
+    # paragraphs that still contain a rule, a list or a quote, and keep the rest.
+    if has_blocks and _STRUCTURAL_HTML.search(normalized):
+        def one(match: re.Match) -> str:
+            text = _paragraph_text(_as_lines(match.group(1)))
+            if _BLOCK_MD.search(text):
+                return markdown_to_html(text)
+            return match.group(0)
+        return re.sub(r"<p\b[^>]*>(.*?)</p>", one, normalized, flags=re.I | re.S)
+    if not has_blocks and _STRUCTURAL_HTML.search(normalized):
+        return raw
+    # Separate <p> blocks become single newlines, so "- one" and "- two" in neighbouring
+    # paragraphs stay one list instead of two.
+    if "<p" in normalized.lower():
+        text = re.sub(r"</p>\s*<p\b[^>]*>", "\n", normalized, flags=re.I)
+        text = re.sub(r"</?p\b[^>]*>", "", text, flags=re.I)
+        text = _paragraph_text(text) if "<" in text else text.strip()
+        return markdown_to_html(text)
+    return markdown_to_html(plain)
 
 
 def _phone_href(value: str) -> str:
@@ -383,12 +434,7 @@ def present(raw: str | None, *, tenant_id) -> str:
     """The body a member is shown: markdown rendered, then sanitized, then phones linked."""
     if not raw or not str(raw).strip():
         return ""
-    source = raw
-    if _should_render_markdown(raw):
-        # Lazy: skool_import imports this module. Importing it back at load time cycles.
-        from .skool_import import markdown_to_html
-        source = markdown_to_html(_markdown_source(raw) if "<" in raw else raw)
-    return linkify_phones(sanitize(source, tenant_id=tenant_id))
+    return linkify_phones(sanitize(_promote_markdown(raw), tenant_id=tenant_id))
 
 
 def plain_excerpt(raw: str | None, limit: int = 180) -> str:

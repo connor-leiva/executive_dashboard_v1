@@ -20,6 +20,8 @@ import {
   lessonPreview,
   plainPreview,
   progressOf,
+  restoreRoleView,
+  roleViewStorageKey,
 } from "./training.js";
 import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
 import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
@@ -391,12 +393,44 @@ function Shell({ me, config, children }) {
   // under an agent's name read "Owner" -- and in a support view of an agent's portal it named a
   // role they do not have. Their own role when they have one, the list's first otherwise.
   const myRoleName = (config?.content?.roles || []).find((r) => r.key === config?.content?.my_role)?.name || null;
+  // More than one role, and not a support view of somebody else's portal. A member who
+  // cannot switch must not have a stored "Owner" applied on the next load.
+  const canToggleRoles = roleOptions.length > 1 && !viewingAs();
+  const roleKey = roleViewStorageKey(typeof window !== "undefined" ? window.location.host : "");
   const [roleView, setRoleView] = useState(null);
   // Settle once the workspace's own roles arrive. Not a default in useState: the config is
-  // fetched, so at first render there are no roles to choose from yet.
+  // fetched, so at first render there are no roles to choose from yet. A saved choice wins
+  // over their own role, so a reload does not snap the preview back to Owner.
   useEffect(() => {
-    setRoleView((prev) => (prev && roleOptions.includes(prev) ? prev : myRoleName || roleOptions[0] || null));
-  }, [roleOptions.join("|"), myRoleName]);
+    let saved = null;
+    if (canToggleRoles) {
+      try { saved = window.localStorage.getItem(roleKey); } catch { saved = null; }
+    }
+    setRoleView((prev) => (
+      prev && roleOptions.includes(prev)
+        ? prev
+        : restoreRoleView(saved, roleOptions, myRoleName, canToggleRoles)
+    ));
+  }, [roleOptions.join("|"), myRoleName, canToggleRoles, roleKey]);
+  const chooseRole = (role) => {
+    setRoleView(role);
+    if (!canToggleRoles) return;
+    try { window.localStorage.setItem(roleKey, role); } catch { /* private mode */ }
+  };
+  // The outline sticks below the real header. The bar wraps when the role switcher
+  // is wide, so a fixed 78px leaves the course title under it.
+  useEffect(() => {
+    const bar = document.querySelector(".ut-topbar");
+    if (!bar || typeof ResizeObserver === "undefined") return undefined;
+    const apply = () => {
+      const height = Math.ceil(bar.getBoundingClientRect().height);
+      document.documentElement.style.setProperty("--ut-topbar-h", `${height}px`);
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   // Empty, not "buyer consultation". That was the mockup's sample query sitting in the box as a
   // real value, so every user opened the intranet with somebody else's search already typed in --
   // and pressing enter would have run it. The mockup's text belongs in the placeholder.
@@ -533,7 +567,7 @@ function Shell({ me, config, children }) {
                   key={role}
                   type="button"
                   className={role === roleView ? "active" : ""}
-                  onClick={() => setRoleView(role)}
+                  onClick={() => chooseRole(role)}
                 >
                   {role}
                 </button>
@@ -1668,8 +1702,19 @@ function lessonHasVideo(lesson) {
 }
 
 function lessonHasBody(lesson) {
-  const text = String(lesson?.body_html || "").replace(/<[^>]+>/g, "").trim();
-  return Boolean(text) || Boolean(lesson?.excerpt);
+  const html = String(lesson?.body_html || "");
+  if (/<img\b/i.test(html)) return true;
+  const text = html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").trim();
+  return Boolean(text);
+}
+
+/* A word count without a time reads as unfinished. At least one minute when there are words. */
+function readingLabel(lesson) {
+  const words = Number(lesson?.word_count) || 0;
+  if (!words || !lessonHasBody(lesson)) return "";
+  const stored = Number(lesson.read_minutes);
+  const minutes = Math.max(1, stored || Math.round(words / 220) || 1);
+  return `${minutes} min read · ${words.toLocaleString()} words`;
 }
 
 /* The chip on a row, from what is actually there. An empty video slot is not "Video". */
@@ -2182,7 +2227,11 @@ function LessonPlayer({ state, setState, config }) {
   const nextOpens = opens(next);
   const prevOpens = opens(prev);
   const player = lesson.player || { mode: "none" };
-  const showPlayer = lesson.kind !== "reading" && player.mode !== "none";
+  const hasSource = lessonHasVideo(lesson);
+  const hasBody = lessonHasBody(lesson);
+  // A written lesson is not an empty player, whatever its kind says. The note is only
+  // for a lesson with no video, no source URL, no file, and no body.
+  const showPlayer = hasSource && lesson.kind !== "reading";
   const kind = contentKind(lesson);
   const dayLabel = courseDayLabel(course);
   const place = `Lesson ${index + 1} of ${lessons.length}`;
@@ -2239,10 +2288,10 @@ function LessonPlayer({ state, setState, config }) {
                 </>
               ) : null}
               <span className="ut-byline-meta">
-                {lessonLength(lesson, true)}
-                {lesson.word_count
-                  ? ` · ${lesson.word_count.toLocaleString()} words`
-                  : ""}
+                {[
+                  (hasSource || lesson.kind === "document") ? lessonLength(lesson, true) : "",
+                  readingLabel(lesson),
+                ].filter(Boolean).join(" · ")}
               </span>
               {section?.note ? (
                 <span className={`ut-section-pill ${section.state}`}>{section.note}</span>
@@ -2252,8 +2301,12 @@ function LessonPlayer({ state, setState, config }) {
             {lesson.description
               ? <p>{plainPreview(lesson.description)}</p>
               : null}
-            {!showPlayer && lesson.kind !== "reading" ? (
-              <p className="ut-note">{player.reason || "This lesson has no source attached yet."}</p>
+            {!hasSource && !hasBody ? (
+              <p className="ut-note">
+                {lesson.kind === "reading"
+                  ? "This lesson has not been written yet."
+                  : (player.reason || "This lesson has no source attached yet.")}
+              </p>
             ) : null}
           </div>
 
@@ -2264,9 +2317,6 @@ function LessonPlayer({ state, setState, config }) {
               would have to mark up for the console and the portal separately. */}
           {lesson.body_html ? (
             <LessonArticle html={lesson.body_html} />
-          ) : null}
-          {lesson.kind === "reading" && !lesson.body_html ? (
-            <p className="ut-note">This lesson has not been written yet.</p>
           ) : null}
 
           {lesson.attachments?.length > 0 && (

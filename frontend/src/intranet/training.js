@@ -78,6 +78,23 @@ export function coverFor(title) {
   };
 }
 
+/** localStorage key for the role preview. One choice per workspace host. */
+export function roleViewStorageKey(tenantKey) {
+  return `ut-role-view:${tenantKey || "workspace"}`;
+}
+
+/**
+ * The role to show after a reload. A saved choice is used only when this person
+ * is allowed to toggle and the saved name is still one of the workspace's roles.
+ * Otherwise they see their own role.
+ */
+export function restoreRoleView(saved, roles, ownRole, allowed) {
+  const list = roles || [];
+  if (allowed && saved && list.includes(saved)) return saved;
+  if (ownRole && list.includes(ownRole)) return ownRole;
+  return list[0] || null;
+}
+
 export function categoriesUniform(courses) {
   const names = (courses || []).map((course) => (course.category || "").trim());
   return names.length > 0 && names.every((name) => name === names[0]);

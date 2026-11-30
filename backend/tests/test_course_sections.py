@@ -95,6 +95,9 @@ def test_an_empty_video_does_not_count_and_a_body_is_reading():
     assert lesson_media.counts_toward_progress(written) is True
     assert lesson_media.content_badge([empty, written]) == "Reading"
     assert lesson_media.content_badge([filmed]) == "Video + Reading"
+    doc = NS(kind="document", video_storage_key=None, source_ref=None, source_type="PDF",
+             body_html=None, duration_minutes=None)
+    assert lesson_media.content_badge([filmed, doc]) == "Video + Reading + PDF"
     assert lesson_media.content_badge([loom]) == "Video"
     # loom has no stored length, so the card must hide the total rather than invent one.
     assert lesson_media.known_video_minutes([filmed, loom]) is None
