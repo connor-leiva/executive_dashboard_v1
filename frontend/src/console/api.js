@@ -223,6 +223,130 @@ export const addLessonAttachment = (courseId, lessonId, fields) =>
 export const deleteLessonAttachment = (courseId, lessonId, attachmentId) =>
   consoleSend("DELETE", `/courses/${courseId}/lessons/${lessonId}/attachments/${attachmentId}`);
 export const deleteLesson = (courseId, lessonId) => consoleSend("DELETE", `/courses/${courseId}/lessons/${lessonId}`);
+export const deleteLessonVideo = (courseId, lessonId) =>
+  consoleSend("DELETE", `/courses/${courseId}/lessons/${lessonId}/video`);
+
+/* Direct-to-bucket when the API says so, through the API when it doesn't (local dev, no bucket).
+   Multipart uploads remember completed part ETags in sessionStorage so a refresh of this tab
+   can ask for the remaining part URLs instead of starting over. A 409 means that upload id
+   expired; start clean. */
+function putBytes(url, body, headers, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    Object.entries(headers || {}).forEach(([key, value]) => {
+      if (value) xhr.setRequestHeader(key, value);
+    });
+    xhr.upload.onprogress = (event) => {
+      if (onProgress && event.lengthComputable) onProgress(event.loaded, event.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.getResponseHeader("ETag") || "");
+        return;
+      }
+      reject(new Error(`Upload failed (${xhr.status}).`));
+    };
+    xhr.onerror = () => reject(new Error(
+      "Upload failed. A direct-to-bucket upload needs the bucket to allow PUT from this site and to expose the ETag header."));
+    xhr.send(body);
+  });
+}
+
+function proxyLessonVideo(path, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", consolePath(path));
+    const headers = authHeaders();
+    Object.entries(headers).forEach(([key, value]) => {
+      if (value) xhr.setRequestHeader(key, value);
+    });
+    xhr.upload.onprogress = (event) => {
+      if (onProgress && event.lengthComputable) onProgress(event.loaded, event.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { resolve(JSON.parse(xhr.responseText)); } catch { resolve(null); }
+        return;
+      }
+      reject(new Error(`Upload failed (${xhr.status}).`));
+    };
+    xhr.onerror = () => reject(new Error("Upload failed."));
+    const form = new FormData();
+    form.append("file", file);
+    xhr.send(form);
+  });
+}
+
+function videoResume(lessonId, file) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(`axcion-lesson-video:${lessonId}`) || "null");
+    if (saved && saved.filename === file.name && saved.byteSize === file.size
+        && saved.key && saved.uploadId) return saved;
+  } catch { /* a bad resume record is the same as no resume */ }
+  return null;
+}
+
+export async function uploadLessonVideo(courseId, lessonId, file, onProgress) {
+  const base = `/courses/${courseId}/lessons/${lessonId}/video`;
+  const saved = videoResume(lessonId, file);
+  const start = (resume) => consoleSend("POST", `${base}/uploads`, {
+    filename: file.name,
+    content_type: file.type || "application/octet-stream",
+    byte_size: file.size,
+    ...(resume ? { resume: { key: resume.key, upload_id: resume.uploadId } } : {}),
+  });
+  let init;
+  try {
+    init = await start(saved);
+  } catch (err) {
+    if (saved && err.status === 409) {
+      sessionStorage.removeItem(`axcion-lesson-video:${lessonId}`);
+      init = await start(null);
+    } else {
+      throw err;
+    }
+  }
+  if (init.mode === "proxy") {
+    return proxyLessonVideo(`${base}/file`, file, onProgress);
+  }
+  if (init.mode === "put") {
+    await putBytes(init.url, file, init.headers, onProgress);
+    return consoleSend("POST", `${base}/uploads/complete`, { key: init.key, filename: file.name });
+  }
+  const record = {
+    filename: file.name,
+    byteSize: file.size,
+    key: init.key,
+    uploadId: init.upload_id,
+    etags: (saved && saved.key === init.key && saved.etags) || {},
+  };
+  sessionStorage.setItem(`axcion-lesson-video:${lessonId}`, JSON.stringify(record));
+  const parts = [];
+  let sent = 0;
+  for (const part of init.parts || []) {
+    let etag = record.etags[part.number];
+    if (!etag) {
+      const blob = file.slice(part.start, part.end);
+      etag = await putBytes(part.url, blob, {}, (loaded) => {
+        if (onProgress) onProgress(sent + loaded, file.size);
+      });
+      if (!etag) {
+        throw new Error("The bucket did not return an ETag. Its CORS policy must expose ETag.");
+      }
+      record.etags[part.number] = etag;
+      sessionStorage.setItem(`axcion-lesson-video:${lessonId}`, JSON.stringify(record));
+    }
+    sent += part.end - part.start;
+    if (onProgress) onProgress(Math.min(sent, file.size), file.size);
+    parts.push({ number: part.number, etag });
+  }
+  const done = await consoleSend("POST", `${base}/uploads/complete`, {
+    key: init.key, upload_id: init.upload_id, parts, filename: file.name,
+  });
+  sessionStorage.removeItem(`axcion-lesson-video:${lessonId}`);
+  return done;
+}
 export const createSection = (courseId, body) => consoleSend("POST", `/courses/${courseId}/sections`, body);
 export const patchSection = (courseId, sectionId, body) => consoleSend("PATCH", `/courses/${courseId}/sections/${sectionId}`, body);
 export const deleteSection = (courseId, sectionId) => consoleSend("DELETE", `/courses/${courseId}/sections/${sectionId}`);

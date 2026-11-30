@@ -38,11 +38,13 @@ def _run(conn, fn):
         fn()
 
 
-def test_it_chains_onto_the_single_head():
+def test_it_chains_onto_zoom_attendance():
+    """0109 sits on 0108. Which revision is the live head moves every time a migration is added;
+    the single-head check lives on the newest migration and in test_operator_console."""
     mod = _module()
     assert mod.down_revision == "0108_zoom_attendance" and len(mod.revision) <= 30
-    heads = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_heads()
-    assert heads == [mod.revision]
+    script = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
+    assert "0109_lead_source_ingest" in {r.revision for r in script.walk_revisions()}
 
 
 def test_it_matches_the_models_and_round_trips(tmp_path):

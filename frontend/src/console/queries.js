@@ -15,6 +15,7 @@ import {
   deleteCourse,
   deleteLesson,
   deleteLessonAttachment,
+  deleteLessonVideo,
   deleteMember,
   deletePage,
   deletePageSection,
@@ -84,6 +85,7 @@ import {
   patchGoogleSignin,
   patchIntegration,
   patchLesson,
+  uploadLessonVideo,
   patchMarketing,
   patchMarketingRequest,
   patchMember,
@@ -1008,6 +1010,29 @@ export function useDeleteLessonAttachment() {
   return useMutation({
     mutationFn: ({ courseId, lessonId, attachmentId }) =>
       deleteLessonAttachment(courseId, lessonId, attachmentId),
+    onSuccess: (_data, { courseId }) => {
+      queryClient.invalidateQueries({ queryKey: keys.course(courseId) });
+      invalidateOverview(queryClient);
+    },
+  });
+}
+
+export function useUploadLessonVideo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ courseId, lessonId, file, onProgress }) =>
+      uploadLessonVideo(courseId, lessonId, file, onProgress),
+    onSuccess: (_data, { courseId }) => {
+      queryClient.invalidateQueries({ queryKey: keys.course(courseId) });
+      invalidateOverview(queryClient);
+    },
+  });
+}
+
+export function useDeleteLessonVideo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ courseId, lessonId }) => deleteLessonVideo(courseId, lessonId),
     onSuccess: (_data, { courseId }) => {
       queryClient.invalidateQueries({ queryKey: keys.course(courseId) });
       invalidateOverview(queryClient);

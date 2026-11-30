@@ -2135,7 +2135,13 @@ button.sun-prompt { text-align: left; width: 100%; }
   height: 100%;
   border: 0;
   display: block;
+  background: #000;
 }
+
+/* contain, not cover: a vertical phone recording and a 16:9 lesson share this frame, and
+   cropping the picture to fill it cuts off the thing the lesson is. playsInline is set on the
+   element so iOS plays it in the page. */
+.ut-player video { object-fit: contain; }
 
 .ut-player-link {
   height: 100%;

@@ -624,6 +624,14 @@ class IntranetLesson(Base):
     # an author who knows their own audience beats a constant.
     read_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A file in Axcion's own object storage. Set, this is what plays — ahead of source_ref — so a
+    # lesson can keep its Loom link as a fallback note while members watch the uploaded file.
+    # Nullable and unused by every lesson that still embeds a URL. The key is never sent to the
+    # browser; playback is a short-lived signed URL or an authenticated stream.
+    video_storage_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_filename: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_content_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_byte_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     sort: Mapped[int] = mapped_column(SmallInteger)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

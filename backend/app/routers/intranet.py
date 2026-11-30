@@ -6,8 +6,8 @@ import json
 import re
 import uuid
 
-from fastapi import (APIRouter, Body, Depends, File, Form, HTTPException, Query, Response,
-                     UploadFile)
+from fastapi import (APIRouter, Body, Depends, File, Form, HTTPException, Query, Request,
+                     Response, UploadFile)
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -31,8 +31,8 @@ from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTi
                       IntranetDirectorySetting, Tenant, User,
                       Agent)
 from ..services import (binder_storage, course_sections, follow_ups, intranet_assistant,
-                        lesson_media, lesson_richtext, mailer, member_numbers, sop_library,
-                        sunburst, uploads, whos_who, wtd_playbook)
+                        lesson_media, lesson_richtext, lesson_video, mailer, member_numbers,
+                        sop_library, sunburst, uploads, whos_who, wtd_playbook)
 from ..services.inheritance import dashboard_connections
 from ..services.intranet_permissions import DENIED, allows, capability_levels
 from ..services.users import primary_host
@@ -635,11 +635,14 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                   # Sanitized on the way out as well as on the way in: the
                                   # allowlist can change, and a body stored under yesterday's
                                   # rules must not keep whatever yesterday allowed.
+                                  # The article under a video as well as a reading lesson. Imported
+                                  # classroom pages are a video with the written lesson beneath it,
+                                  # and hiding the body whenever kind wasn't "reading" dropped that
+                                  # text. Still sanitized on the way out.
                                   "body_html": (lesson_richtext.image_urls(
                                       lesson_richtext.sanitize(
                                           le.body_html, tenant_id=tenant_id),
-                                      lesson_richtext.PORTAL_IMAGE_ROUTE) or None
-                                      if (le.kind or "video") == "reading" else None),
+                                      lesson_richtext.PORTAL_IMAGE_ROUTE) or None),
                                   "word_count": le.word_count,
                                   "read_minutes": le.read_minutes,
                                   "page_count": le.page_count,
@@ -654,8 +657,7 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                   # which has no source -- without that guard the empty
                                   # `source_ref` resolves to a "no source attached yet" card on
                                   # a finished article.
-                                  "player": lesson_media.resolve(le.source_type, le.source_ref,
-                                                                 kind=le.kind),
+                                  "player": lesson_video.player_payload(le),
                                   "attachments": [
                                       {"id": str(a.id), "title": a.title, "kind": a.kind,
                                        "note": a.note,
@@ -1645,6 +1647,134 @@ async def download_lesson_attachment(lesson_id: uuid.UUID, attachment_id: uuid.U
         media_type=row.content_type or "application/octet-stream",
         headers={"Content-Disposition": 'attachment; filename="' + safe + '"'},
     )
+
+
+async def _lesson_watchable(s: AsyncSession, user: User, lesson_id: uuid.UUID) -> IntranetLesson:
+    """The lesson, if this member may watch its video. 404 for every no, including 'not yours'.
+
+    Same gates as a handout: a session, a roster entry, the training library not set to None,
+    a published lesson in a published live course, and the course's role audience. Then the
+    section's release rule and, when the course is sequential, the lessons before this one in
+    the same section. A locked lesson's id is still in a payload the member used to be allowed,
+    so filtering the player and leaving the file route open would only hide the button.
+    """
+    await _enabled_tenant(s, user)
+    member = await _member_for(s, user)
+    if member is None:
+        raise HTTPException(404, "Not found")
+    if not allows(await capability_levels(s, user.tenant_id, member.role_id), "training_library"):
+        raise HTTPException(404, "Not found")
+
+    lesson = (await s.execute(
+        select(IntranetLesson).where(IntranetLesson.tenant_id == user.tenant_id,
+                                     IntranetLesson.id == lesson_id,
+                                     published(IntranetLesson))
+    )).scalars().first()
+    if lesson is None or not lesson.video_storage_key:
+        raise HTTPException(404, "Not found")
+    if not lesson_video.key_owned(lesson.video_storage_key, user.tenant_id, lesson.id):
+        raise HTTPException(404, "Not found")
+
+    course = (await s.execute(
+        select(IntranetCourse).where(IntranetCourse.tenant_id == user.tenant_id,
+                                     IntranetCourse.id == lesson.course_id,
+                                     IntranetCourse.state == "Live",
+                                     published(IntranetCourse))
+    )).scalars().first()
+    if course is None:
+        raise HTTPException(404, "Not found")
+    audience = await _course_audience(s, user.tenant_id, [course.id])
+    if not _audience_allows(audience, course.id, member.role_id):
+        raise HTTPException(404, "Not found")
+
+    sections = (await s.execute(
+        select(IntranetCourseSection).where(
+            IntranetCourseSection.tenant_id == user.tenant_id,
+            IntranetCourseSection.course_id == course.id,
+            published(IntranetCourseSection),
+        ).order_by(IntranetCourseSection.sort)
+    )).scalars().all()
+    lessons = (await s.execute(
+        select(IntranetLesson).where(
+            IntranetLesson.tenant_id == user.tenant_id,
+            IntranetLesson.course_id == course.id,
+            published(IntranetLesson),
+        ).order_by(IntranetLesson.sort)
+    )).scalars().all()
+    ordered = course_sections.order_lessons(lessons, sections)
+    if lesson.section_id:
+        scope = [item for item in ordered if item.section_id == lesson.section_id]
+    else:
+        scope = [item for item in ordered if item.section_id is None]
+
+    state_row = (await s.execute(select(IntranetUserState).where(
+        IntranetUserState.tenant_id == user.tenant_id,
+        IntranetUserState.user_id == user.id,
+        IntranetUserState.scope == "training",
+    ))).scalars().first()
+    marked = ((state_row.value if state_row else None) or {}).get("done") or {}
+    done = {str(key) for key, value in marked.items() if value}
+
+    enrolment = (await s.execute(select(IntranetCourseEnrolment).where(
+        IntranetCourseEnrolment.tenant_id == user.tenant_id,
+        IntranetCourseEnrolment.user_id == user.id,
+        IntranetCourseEnrolment.course_id == course.id,
+    ))).scalars().first()
+    started = enrolment.started_at.date() if enrolment is not None and enrolment.started_at else None
+    ws_row = (await s.execute(select(IntranetWorkspace).where(
+        IntranetWorkspace.tenant_id == user.tenant_id))).scalars().first()
+    today = course_sections.workspace_today(ws_row.timezone if ws_row else None)
+    resolved = course_sections.resolve(
+        sections, scheme=course.grouping_scheme, lock_sections=bool(course.lock_sections),
+        started_on=started, today=today)
+    if not lesson_video.lesson_is_open(
+            lesson, resolved, scope, done, sequential=bool(course.sequential)):
+        raise HTTPException(404, "Not found")
+    return lesson
+
+
+@router.get("/lessons/{lesson_id}/video")
+async def lesson_video_grant(lesson_id: uuid.UUID,
+                             user: User = Depends(current_user),
+                             s: AsyncSession = Depends(get_session)):
+    """A short-lived playback URL for one lesson's uploaded video.
+
+    The library payload carries the path of this route, not a signed URL: the library is cached
+    and a signature from when it loaded would die while the member was still on the course list.
+    The video element cannot send Authorization, so this returns a URL it can use as ``src`` —
+    a bucket signature when object storage is configured, or a ticketed stream on this API.
+    """
+    lesson = await _lesson_watchable(s, user, lesson_id)
+    return lesson_video.playback_grant(lesson)
+
+
+@router.api_route("/lessons/{lesson_id}/video/file", methods=["GET", "HEAD"])
+async def lesson_video_file(lesson_id: uuid.UUID, request: Request, ticket: str = Query(""),
+                            s: AsyncSession = Depends(get_session)):
+    """Byte-range stream for the filesystem backend. The ticket is the credential.
+
+    A ``<video>`` request carries no Authorization header and no tenant host — it is aimed at
+    the API origin, which is not a workspace host. The grant minted the ticket after the member
+    checks above; this route trusts the ticket and nothing else. It is bound to this lesson id,
+    so it cannot be replayed against a neighbour's lesson, and it expires.
+    """
+    lesson = (await s.execute(
+        select(IntranetLesson).where(IntranetLesson.id == lesson_id)
+    )).scalars().first()
+    if lesson is None or not lesson.video_storage_key:
+        raise HTTPException(404, "Not found")
+    if not lesson_video.ticket_ok(ticket, lesson.tenant_id, lesson.id):
+        # A missing or expired ticket is 401. A well-formed ticket for a different lesson never
+        # reaches here: the signature covers this lesson id, so it simply does not verify.
+        raise HTTPException(401, "Authentication required")
+    if not lesson_video.key_owned(lesson.video_storage_key, lesson.tenant_id, lesson.id):
+        raise HTTPException(404, "Not found")
+    content_type = lesson.video_content_type or "video/mp4"
+    filename = binder_storage.safe_filename(lesson.video_filename or "lesson.mp4")
+    range_header = request.headers.get("range") if request is not None else None
+    return lesson_video.file_response(
+        lesson.video_storage_key, range_header=range_header, content_type=content_type,
+        filename=filename, head=request is not None and request.method == "HEAD")
 
 
 @router.get("/sops/{sop_id}/file")
