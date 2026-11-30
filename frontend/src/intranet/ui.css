@@ -23,6 +23,9 @@
   --accent: #bdd5d0;       /* x43  - the light blue: active bar, dots, pending segment */
 
   /* Surfaces */
+  /* Measured from the top bar. Shell updates this when the bar wraps, so a sticky
+     outline does not tuck its title under the header. 88px covers the unwrapped bar. */
+  --ut-topbar-h: 88px;
   --page: #f5f6f3;         /* x41  - the warm canvas */
   --panel: #ffffff;        /* x201 - cards sit flatly white on the canvas */
   --wash: #fafaf8;         /* x20  - the one step off white, for nested fills */
@@ -2092,8 +2095,8 @@ button.sun-prompt { text-align: left; width: 100%; }
    stretched grid item is already as tall as the row and has nowhere to travel. */
 .ut-lesson-grid > :nth-child(2) {
   position: sticky;
-  top: 78px;
-  max-height: calc(100vh - 96px);
+  top: calc(var(--ut-topbar-h) + 12px);
+  max-height: calc(100vh - var(--ut-topbar-h) - 24px);
   overflow: auto;
   align-self: start;
 }

@@ -247,6 +247,35 @@ def test_a_url_that_is_not_ours_is_not_folded():
     assert "<img" not in clean('<p><img src="/etc/passwd" alt="a"></p>')
 
 
+def test_a_rule_and_a_tight_list_are_rendered():
+    """Base Camp stored these as the characters, including a list with no blank line
+    before it and a rule of more than three dashes."""
+    out = rt.present("Confirm it.\n- Show up\n- Stay\n----\n1. Call\n", tenant_id=TENANT)
+    assert "<ul>" in out and "<li>Show up</li>" in out and "<li>Stay</li>" in out
+    assert "<hr>" in out
+    assert "<ol>" in out and "<li>Call</li>" in out
+    assert "- Show" not in out and "----" not in out
+
+
+def test_markdown_inside_paragraphs_and_breaks_is_rendered():
+    wrapped = "<p>Confirm it.<br>- Show up<br>- Stay<br>---</p>"
+    out = rt.present(wrapped, tenant_id=TENANT)
+    assert "<ul>" in out and "<li>Show up</li>" in out
+    assert "<hr>" in out
+    assert "- Show" not in out
+    split = "<p>Confirm it.</p><p>- Show up</p><p>- Stay</p><p>---</p>"
+    out = rt.present(split, tenant_id=TENANT)
+    assert "<li>Show up</li>" in out and "<li>Stay</li>" in out and "<hr>" in out
+
+
+def test_a_real_list_is_kept_and_a_markdown_paragraph_beside_it_is_still_rendered():
+    raw = "<ul><li>Already a list</li></ul><p>- One more</p><p><strong>Keep</strong></p>"
+    out = rt.present(raw, tenant_id=TENANT)
+    assert "Already a list" in out
+    assert "<li>One more</li>" in out
+    assert "<strong>Keep</strong>" in out
+
+
 def test_markdown_stored_as_text_is_rendered_for_the_member():
     """Imported lessons kept their markdown. Members were reading the stars."""
     raw = (

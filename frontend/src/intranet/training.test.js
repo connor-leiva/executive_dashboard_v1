@@ -9,6 +9,7 @@ import {
   lessonPlaceLabel,
   lessonPreview,
   progressOf,
+  restoreRoleView,
 } from "./training.js";
 
 test("a course is found even when its lessons would fill the cap", () => {
@@ -84,6 +85,14 @@ test("covers differ by title", () => {
   assert.notEqual(a.background, b.background);
   assert.equal(a.initials, "S");
   assert.equal(b.initials, "BC");
+});
+
+test("a saved role survives reload only when toggling is allowed", () => {
+  const roles = ["Owner", "Member"];
+  assert.equal(restoreRoleView("Member", roles, "Owner", true), "Member");
+  assert.equal(restoreRoleView("Member", roles, "Owner", false), "Owner");
+  assert.equal(restoreRoleView("Guest", roles, "Member", true), "Member");
+  assert.equal(restoreRoleView(null, roles, null, true), "Owner");
 });
 
 test("a shared category is uniform", () => {
