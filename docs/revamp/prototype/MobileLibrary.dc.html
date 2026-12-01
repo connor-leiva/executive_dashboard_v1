@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mobile training library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1180px; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45; display: flex; flex-direction: column">
+
+<div style="height: 60px; padding: 0 12px 0 8px; background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px">
+<button type="button" aria-label="Open menu" style="width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+<img src="/_blob/a2f4a8cfc7766680a78ee7aa6659bd85" alt="Utah Life, powered by PLACE" style="height: 30px; width: auto; max-width: 150px; object-fit: contain; object-position: left center">
+<span style="flex: 1"></span>
+<button type="button" aria-label="Search" style="width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4"></path></svg></button>
+<span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 999px; background: var(--brand); color: var(--onbrand); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">CL</span>
+</div>
+
+<div style="padding: 24px 16px 32px; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 6px">
+<span class="eb">Learn</span>
+<h1 class="h" style="font-size: 28px; line-height: 1.1">Training library</h1>
+</header>
+
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 112px; background: var(--c1); position: relative; overflow: hidden">
+<span class="h" aria-hidden="true" style="position: absolute; left: 14px; bottom: -18px; font-size: 84px; line-height: 1; white-space: nowrap; color: var(--c1w)">BASE CAMP</span>
+<span style="position: absolute; left: 14px; top: 14px; background: var(--card); color: var(--ink); border-radius: var(--rb); padding: 4px 10px; font-size: 11.5px; font-weight: 600">Hello Week</span>
+</div>
+<div style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<span class="eb">Pick up where you left off</span>
+<h2 class="h" style="font-size: 22px; line-height: 1.2">Base Camp</h2>
+<span style="color: var(--mute)">Up next · Win Your Day with Follow Up Boss (FUB)</span>
+<div style="display: flex; align-items: center; gap: 12px"><div style="flex: 1; height: 8px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div style="height: 100%; width: 42%; background: var(--bar)"></div></div><span style="font-size: 13px; color: var(--mute)">22 of 53</span></div>
+<a href="MobileLesson.dc.html" style="margin-top: 4px; display: flex; align-items: center; justify-content: center; height: 48px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Resume lesson →</a>
+</div>
+</section>
+
+<div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px">
+<button type="button" style="flex: 0 0 auto; height: 44px; padding: 0 16px; border-radius: var(--rb); border: 1px solid var(--ink); background: var(--ink); color: #fff; font-weight: 600; font-size: 13.5px">All 8</button>
+<button type="button" style="flex: 0 0 auto; height: 44px; padding: 0 16px; border-radius: var(--rb); border: 1px solid var(--line); background: var(--card); color: var(--body); font-weight: 500; font-size: 13.5px">In progress 4</button>
+<button type="button" style="flex: 0 0 auto; height: 44px; padding: 0 16px; border-radius: var(--rb); border: 1px solid var(--line); background: var(--card); color: var(--body); font-weight: 500; font-size: 13.5px">Not started 4</button>
+<button type="button" style="flex: 0 0 auto; height: 44px; padding: 0 16px; border-radius: var(--rb); border: 1px solid var(--line); background: var(--card); color: var(--body); font-weight: 500; font-size: 13.5px">Completed 0</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{courses}}" as="c" hint-placeholder-count="5">
+<a href="MobileCourse.dc.html" style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex">
+<span aria-hidden="true" style="flex: 0 0 92px; background: {{c.bg}}; position: relative; overflow: hidden"><span class="h" style="position: absolute; left: 8px; bottom: -10px; font-size: 52px; line-height: 1; white-space: nowrap; color: {{c.wm}}">{{c.mark}}</span></span>
+<span style="flex: 1; min-width: 0; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 4px">
+<span class="eb" style="font-size: 10px">{{c.cat}}</span>
+<strong class="h" style="font-size: 16px; line-height: 1.25">{{c.title}}</strong>
+<span style="font-size: 12.5px; color: var(--mute)">{{c.meta}}</span>
+<span style="margin-top: 6px; display: flex; align-items: center; gap: 10px"><span style="flex: 1; height: 6px; background: var(--soft); border-radius: var(--rb); overflow: hidden; display: block"><span style="display: block; height: 100%; width: {{c.pct}}; background: var(--bar)"></span></span><span style="font-size: 12px; color: var(--mute); white-space: nowrap">{{c.state}}</span></span>
+</span>
+</a>
+</sc-for>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+const rows = [['Base Camp','Hello Week','53 lessons · 2h 41m','42%','42%',1,'BC'],['Welcome to Utah Life','Training','10 lessons · 12m','60%','60%',3,'WE'],['Join eXp','Training','10 lessons · 10m','0%','Not started',2,'JO'],
+['Onboarding','Training','47 lessons · 43m','15%','15%',4,'ON'],['Lead Flow + CRM Mastery','Training','4 lessons','25%','25%',2,'LE']];
+return { courses: rows.map((r) => ({ title: r[0], cat: r[1], meta: r[2], pct: r[3], state: r[4], bg: 'var(--c' + r[5] + ')', wm: 'var(--c' + r[5] + 'w)', mark: r[6] })) };
+}
+}
+</script>
+</body>
+</html>
