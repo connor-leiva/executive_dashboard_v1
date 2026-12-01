@@ -14,7 +14,7 @@ import { NavLink, useParams } from "react-router-dom";
 import { postJSON } from "../../api.js";
 import { Icon } from "../shell/icons.jsx";
 import {
-  courseDayLabel, courseLength, courseNumber, courseShape, coverIndex, hasVideo, kindCounts, kindOf, lessonLength,
+  KINDS, courseDayLabel, courseLength, courseNumber, courseShape, coverIndex, hasVideo, kindCounts, kindOf, lessonLength,
   lessonStates, orderNote, progressOf, requirementMixed, sectionMinutes, sectionPill,
 } from "../training.js";
 import { useLabel } from "../useAppearance.js";
@@ -41,6 +41,10 @@ function LessonRow({ course, lesson, st }) {
       <span className="ut-crs-ltext">
         <strong>{lesson.title}</strong>
         {sub ? <span>{sub}</span> : null}
+        {/* On a phone the chips give way to one line: "Document · 2 pages · Up next". */}
+        <span className="ut-crs-lmeta">
+          {[optional ? "Optional" : "", KINDS[kind]?.label, rowLength(lesson), sub].filter(Boolean).join(" · ")}
+        </span>
       </span>
       {optional ? <span className="ut-crs-optional">Optional</span> : null}
       {kind ? <KindChip kind={kind} /> : null}
@@ -87,7 +91,7 @@ function SectionCard({ course, section, lessons, states, expanded, onToggle }) {
   );
 }
 
-export default function Course({ state, loaded = true, config }) {
+export default function Course({ state, loaded = true, config, onStarted }) {
   const { courseId } = useParams();
   const library = useLabel("training");
   const courses = (config?.content?.courses) || [];
@@ -96,7 +100,9 @@ export default function Course({ state, loaded = true, config }) {
 
   useEffect(() => {
     if (!courseId || !course || started) return;
-    postJSON(`/intranet/courses/${courseId}/start`, {}).catch(() => {});
+    // Started, the course's day-released sections are dated from today: read the payload again so
+    // tomorrow's day shows as "Opens tomorrow" on this first visit, not only on the next one.
+    postJSON(`/intranet/courses/${courseId}/start`, {}).then(() => onStarted?.()).catch(() => {});
   }, [courseId, course, started]);
 
   const done = state.done || {};
@@ -206,7 +212,7 @@ export default function Course({ state, loaded = true, config }) {
         </div>
 
         <aside className="ut-crs-aside">
-          <section className="ut-crs-card">
+          <section className="ut-crs-card ut-crs-progress">
             <span className="ut-eb">Your progress</span>
             <div className="ut-crs-pct">
               <strong>{loaded ? `${p.pct}%` : "–"}</strong>
@@ -223,7 +229,7 @@ export default function Course({ state, loaded = true, config }) {
             </NavLink>
           </section>
           {mix.length ? (
-            <section className="ut-crs-card">
+            <section className="ut-crs-card ut-crs-mixcard">
               <span className="ut-eb">In this course</span>
               {mix.map((m) => (
                 <div className="ut-crs-mix" key={m.kind}>

@@ -27,27 +27,35 @@ def test_mark_complete_is_primary_and_next_is_secondary():
     page = _page()
     assert "outline-dark" not in page
     actions = page[page.index('className="ut-les-actions"'):]
-    mark = actions[:actions.index("{opens(next) ?")]
+    # Phase 7: the bar names the next lesson first on a phone; the buttons follow, in this order.
+    button = actions.index("{opens(next) ? (")
+    mark = actions[:button]
     assert '`ut-button ${isDone ? "marked" : "primary"}`' in mark
-    nxt = actions[actions.index("{opens(next) ?"):actions.index("Next: {next.title}")]
+    nxt = actions[button:actions.index("Next: {next.title}")]
     assert 'className="ut-button secondary"' in nxt
 
 
 def test_the_player_frame_is_drawn_only_when_there_is_something_to_play():
     page = _page()
     # Phase 4: a live session or a task is never a player either; it is a link on its own card.
-    assert ('const showPlayer = source && lesson.kind !== "reading" '
-            '&& !["live", "task"].includes(lesson.kind);') in page
+    # Phase 7: nor is a source that must be opened where it lives (a link); it gets its own card.
+    assert re.search(r'const showPlayer = source && lesson\.kind !== "reading" '
+                     r'&& !\["live", "task"\]\.includes\(lesson\.kind\)\s*&& player\.mode !== "link";', page)
     assert re.search(r"showPlayer \? \(\s*<div className=\"ut-player\">", page)
 
 
 def test_the_empty_note_is_only_for_an_empty_lesson_and_its_link_only_for_owners():
     page = _page()
-    # Phase 4: a live session or a task needs no source, so it never gets the note.
-    note = page[page.index("{!source && !body && !live && !task ? ("):]
+    # Phase 4: a live session or a task needs no source, so it never gets the note. Phase 7 (board
+    # StateNoMedia): a lesson with a written body but no file says the written version is below.
+    assert "const missing = noMediaNote(lesson, body);" in page
+    note = page[page.index('{missing || (lesson.kind === "reading" && !body) ? ('):]
     note = note[:note.index(") : null}")]
     assert "ut-note-empty" in note
     assert "{canConfigure ? (" in note and 'href="/console/training"' in note
+    rules = (LESSON.parent.parent / "training.js").read_text(encoding="utf-8")
+    helper = rules[rules.index("export function noMediaNote"):]
+    assert 'if (kind === "reading" || kind === "live" || kind === "task" || hasVideo(lesson)) return null;' in helper
 
 
 def test_the_lesson_title_renders_once_as_the_only_h1():

@@ -112,7 +112,7 @@ function CourseCard({ item, loaded, fields }) {
   const lead = fields.led_by ? course.led_by?.name : "";
   return (
     <NavLink className="ut-lib-card" to={`/training/${course.id}`}>
-      <Cover n={cover} mark={course.title} number={item.number} imageUrl={course.cover_url}
+      <Cover n={cover} mark={course.title} number={item.number} imageUrl={course.cover_url} compact
              className="ut-lib-card-cover">
         <span className="ut-cover-chips">
           <span className="ut-cover-chip">{course.media || "Course"}</span>

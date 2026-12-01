@@ -247,10 +247,12 @@ async def test_a_save_is_in_the_portals_next_payload_with_no_publish(ctx):
         row = (await s.execute(select(IntranetWorkspace).where(
             IntranetWorkspace.tenant_id == ctx["tenant_id"]))).scalar_one()
         assert row.appearance["shape"] == {"corners": "soft", "buttons": "pill"}
-        entry = (await s.execute(select(AuditLog).where(
-            AuditLog.tenant_id == ctx["tenant_id"], AuditLog.action == "config.brand.updated")
-            .order_by(AuditLog.created_at.desc()).limit(1))).scalar_one()
-        assert "portal appearance" in entry.summary
+        # The audit entry is written. Looked up by what it says, not as "the newest": timestamps are
+        # to the second, so the newest of two same-second writes is not defined.
+        entries = (await s.execute(select(AuditLog).where(
+            AuditLog.tenant_id == ctx["tenant_id"], AuditLog.action == "config.brand.updated",
+            AuditLog.summary.like("%portal appearance%")))).scalars().all()
+        assert entries
     # Reverted in the same test, the way a production check reverts in the same session.
     async with _client() as c:
         r = await c.patch("/api/console/workspace",
@@ -299,22 +301,28 @@ async def test_an_appearance_only_save_waits_for_no_publish(ctx):
     """Live on save, so nothing for the publish strip: no pending change, the row not marked
     dirty, and the audit entry still written. A save that also changes another field keeps the
     old path."""
+    async def audits() -> int:
+        # Counted, not "the newest": the audit's timestamp is to the second, so two writes in the
+        # same second have no order to pick the newest by.
+        async with SessionLocal() as s:
+            return len((await s.execute(select(AuditLog).where(
+                AuditLog.tenant_id == ctx["tenant_id"], AuditLog.action == "config.brand.updated",
+                AuditLog.summary.like("%portal appearance%")))).scalars().all())
+
     async with _client() as c:
         await c.post("/api/console/publish", headers=_H(ctx), json={})
         before = await _pending_rows(ctx)
+        logged = await audits()
         r = await c.patch("/api/console/workspace", headers=_H(ctx),
                           json={"appearance": {"shape": {"corners": "round"}}})
         assert r.status_code == 200, r.text
         assert r.json()["pending_changes"] == before
         assert await _pending_rows(ctx) == before
+        assert await audits() == logged + 1
         async with SessionLocal() as s:
             row = (await s.execute(select(IntranetWorkspace).where(
                 IntranetWorkspace.tenant_id == ctx["tenant_id"]))).scalar_one()
             assert row.draft_dirty is False
-            entry = (await s.execute(select(AuditLog).where(
-                AuditLog.tenant_id == ctx["tenant_id"], AuditLog.action == "config.brand.updated")
-                .order_by(AuditLog.created_at.desc()).limit(1))).scalar_one()
-            assert "portal appearance" in entry.summary
         r = await c.patch("/api/console/workspace", headers=_H(ctx),
                           json={"tagline": "Mixed", "appearance": {"shape": None}})
         assert r.status_code == 200, r.text
