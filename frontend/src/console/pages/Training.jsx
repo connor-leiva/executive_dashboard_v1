@@ -234,6 +234,8 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
       kind: values.kind,
       source_type: values.source_type,
       source_ref: (values.source_ref || "").trim() || null,
+      // A task's button label ("Follow Up Boss" reads "Open Follow Up Boss ↗" on the lesson).
+      source_label: (values.source_label || "").trim() || null,
       taught_by: (values.taught_by || "").trim() || null,
       description: (values.description || "").trim() || null,
       duration_minutes: values.duration_minutes === "" ? null : Number(values.duration_minutes),
@@ -249,6 +251,7 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
     kind: lesson.kind || "video",
     source_type: lesson.source_type || "HERE",
     source_ref: lesson.source_ref || "",
+    source_label: lesson.source_label || "",
     taught_by: lesson.taught_by || "",
     description: lesson.description || "",
     duration_minutes: lesson.duration_minutes ?? "",
@@ -305,8 +308,9 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
           {kindLabel(kind)}
         </span>
         {/* The source chip is dropped for a reading lesson: it has no host, and "Hosted" beside
-            an article is a statement about nothing. */}
-        {reading ? null : (
+            an article is a statement about nothing. Nor for a task, which has no source picker:
+            its link is where the task is done, not a host. */}
+        {reading || task ? null : (
           <span className="cb-tag" style={chip(SOURCE_CHIP, draft.source_type)}>
             {sourceLabel(draft.source_type)}
           </span>
@@ -408,6 +412,25 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
                     onCounts={setCounts}
                   />
                 </FieldBlock>
+              ) : task ? (
+                /* A TASK'S LINK AND ITS BUTTON (board LessonTask). Where the task is done, if
+                   anywhere: the lesson page shows it as an outlined button that opens in a new
+                   tab, and shows no button without a link. No source picker and no upload: a
+                   task never plays anything. */
+                <>
+                  <Field span={7} label="Link"
+                         hint="Optional. Where the task is done. Opens in a new tab from the lesson page; no link, no button.">
+                    <input value={draft.source_ref} onBlur={flush} placeholder="https://app.followupboss.com"
+                           onChange={(e) => update({ source_ref: e.target.value })} />
+                  </Field>
+                  <Field span={5} label="Button label"
+                         hint={draft.source_label.trim()
+                           ? `Shown as “${/^open\b/i.test(draft.source_label.trim()) ? draft.source_label.trim() : `Open ${draft.source_label.trim()}`} ↗”.`
+                           : "The place, as members know it. Left empty, the button reads “Open the link ↗”."}>
+                    <input value={draft.source_label} onBlur={flush} placeholder="Follow Up Boss" maxLength={60}
+                           onChange={(e) => update({ source_label: e.target.value })} />
+                  </Field>
+                </>
               ) : (
                 <>
                   <Field span={8}
@@ -428,10 +451,12 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
                 </>
               )}
 
-              <Field span={12} label={reading ? "Summary" : "Description"}
+              <Field span={12} label={reading ? "Summary" : task ? "The task" : "Description"}
                      hint={reading
                        ? "One or two sentences for the course list. The body above is the lesson itself."
-                       : "What the lesson is for and when to watch it. Appears under the title in the portal and feeds the AI assistant."}>
+                       : task
+                         ? "The first line is the task, in bold on the lesson's card. A second line (press Enter) shows under it as a grey note. The lesson body follows the card."
+                         : "What the lesson is for and when to watch it. Appears under the title in the portal and feeds the AI assistant."}>
                 <textarea rows="3" value={draft.description} onBlur={flush}
                           onChange={(e) => update({ description: e.target.value })} />
               </Field>

@@ -190,6 +190,30 @@ export function lessonStates(course, done) {
 
 /* The generated cover a course wears when it has no image (spec 4.3): one of four brand grounds,
    by its place in the library, so neighbouring cards differ and a course keeps its colour. */
+/* A TASK LESSON'S CARD (board LessonTask), from fields a lesson already has. No column of its own:
+   - the HEADLINE is the first line of the lesson's description, or a plain instruction when the
+     author wrote none;
+   - the NOTE, the grey line under it, is whatever the description says after its first line break;
+   - the BUTTON is the lesson's link (source_ref), labelled from source_label ("Follow Up Boss"
+     reads "Open Follow Up Boss"), and only when there is a link. */
+export const TASK_FALLBACK = "Do this, then mark it done.";
+
+export function taskCard(lesson, player) {
+  const lines = String(lesson?.description || "")
+    .split(/\r?\n/)
+    .map((line) => plainPreview(line))
+    .filter(Boolean);
+  const url = player?.mode === "link" && player.url ? player.url : (lesson?.source_ref || "").trim();
+  const label = String(lesson?.source_label || "").replace(/\s*↗\s*$/, "").trim();
+  return {
+    headline: lines[0] || TASK_FALLBACK,
+    note: lines.slice(1).join(" "),
+    button: url
+      ? { url, label: label ? (/^open\b/i.test(label) ? label : `Open ${label}`) : "Open the link" }
+      : null,
+  };
+}
+
 /* A course's number in the library, from 1, for a cover whose watermark is its number. */
 export function courseNumber(courses, courseId) {
   return (courses || []).findIndex((c) => c.id === courseId) + 1;

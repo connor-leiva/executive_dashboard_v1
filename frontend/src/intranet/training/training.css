@@ -671,4 +671,8 @@
   letter-spacing: -.02em;
   color: var(--ink);
 }
+.ut-les-task-note { color: var(--muted); }
+/* Outlined as on the board: a hairline, not the ink border the lesson's Next button wears. */
 .ut-les-task .ut-button { font-weight: 600; }
+.ut-les-task .ut-button.secondary { height: 46px; padding: 0 22px; border-color: var(--line); }
+.ut-les-task .ut-button.secondary:hover { border-color: var(--ink); }
