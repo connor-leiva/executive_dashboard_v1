@@ -35,13 +35,16 @@ def test_mark_complete_is_primary_and_next_is_secondary():
 
 def test_the_player_frame_is_drawn_only_when_there_is_something_to_play():
     page = _page()
-    assert "const showPlayer = source && lesson.kind !== \"reading\";" in page
+    # Phase 4: a live session or a task is never a player either; it is a link on its own card.
+    assert ('const showPlayer = source && lesson.kind !== "reading" '
+            '&& !["live", "task"].includes(lesson.kind);') in page
     assert re.search(r"showPlayer \? \(\s*<div className=\"ut-player\">", page)
 
 
 def test_the_empty_note_is_only_for_an_empty_lesson_and_its_link_only_for_owners():
     page = _page()
-    note = page[page.index("{!source && !body ? ("):]
+    # Phase 4: a live session or a task needs no source, so it never gets the note.
+    note = page[page.index("{!source && !body && !live && !task ? ("):]
     note = note[:note.index(") : null}")]
     assert "ut-note-empty" in note
     assert "{canConfigure ? (" in note and 'href="/console/training"' in note

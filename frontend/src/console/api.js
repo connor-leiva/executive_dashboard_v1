@@ -192,6 +192,13 @@ export const getOverview = () => consoleGet("/overview");
 export const getWorkspace = () => consoleGet("/workspace");
 export const patchWorkspace = (body) => consoleSend("PATCH", "/workspace", body);
 export const uploadWorkspaceLogo = (kind, file) => consoleUpload("/workspace/logo", { kind, file });
+export const uploadCourseCover = (courseId, file) => consoleUpload(`/courses/${courseId}/cover`, { file });
+export const deleteCourseCover = (courseId) => consoleSend("DELETE", `/courses/${courseId}/cover`);
+export async function getCourseCover(courseId) {
+  const res = await fetch(consolePath(`/courses/${courseId}/cover`), { headers: authHeaders() });
+  if (!res.ok) await throwFor(res);
+  return res.blob();
+}
 export const getMarketing = () => consoleGet("/marketing");
 export const getMarketingRequests = (params) => consoleGet(query("/marketing/requests", params));
 export const patchMarketingRequest = (id, body) => consoleSend("PATCH", `/marketing/requests/${id}`, body);

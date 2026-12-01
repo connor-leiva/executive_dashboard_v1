@@ -87,7 +87,11 @@ AUTH_SOURCES = {"SSO", "Guest", "Manual"}
 LESSON_SOURCE_TYPES = {"LOOM", "SKOOL", "HERE", "PDF", "EXP", "PLACE"}
 # WHAT a lesson is, as against LESSON_SOURCE_TYPES, which is WHERE it lives. Kept apart on
 # purpose: a reading lesson has no host, and a PDF-hosted video is not a document.
-LESSON_KINDS = {"video", "reading", "document"}
+# `live` and `task` arrived with migration 0111 (spec section 6): a session somebody attends and a
+# thing somebody does. Neither is a video, whatever URL it carries.
+LESSON_KINDS = {"video", "reading", "document", "live", "task"}
+COVER_CONTENT_TYPES = {"image/png", "image/jpeg", "image/webp"}
+MAX_COVER_BYTES = 5 * 1024 * 1024
 GROUPING_SCHEMES = set(course_sections.SCHEMES)
 SECTION_RELEASE_RULES = set(course_sections.RELEASE_RULES)
 SECTION_DUE_RULES = set(course_sections.DUE_RULES)
@@ -717,6 +721,12 @@ def _course(row: IntranetCourse, roles: dict[uuid.UUID, list[str]] | None = None
         # every section. The labels themselves are generated in `sections` below.
         "grouping_scheme": row.grouping_scheme or "none",
         "lock_sections": bool(row.lock_sections),
+        # The revamp's card and hero (migration 0111). The cover's key is never sent: the
+        # builder fetches the image through /console/courses/{id}/cover.
+        "summary": row.summary,
+        "has_cover": bool(row.cover_storage_key),
+        "cover_content_type": row.cover_content_type,
+        "led_by_member_id": _id(row.led_by_member_id),
         # Always a list, never null. The course LIST does not load sections (it does not need
         # them), and a payload where one endpoint says `null` and another says `[]` is a
         # `.length` crash waiting for whichever frontend forgets the guard.
@@ -787,6 +797,11 @@ def _lesson(row: IntranetLesson, attachments: list | None = None) -> dict:
             kind, duration_minutes=row.duration_minutes, read_minutes=row.read_minutes,
             page_count=row.page_count),
         "required": bool(row.required), "sort": row.sort,
+        # `live` only: when and where, one line (migration 0111).
+        "meets": row.meets,
+        # A kind staged by scripts/retype_lessons.py, waiting for Publish. The builder shows it;
+        # the portal never sees it.
+        "draft_kind": row.draft_kind,
         # Resolved with the SAME function the portal payload uses, so the console can warn about
         # a source that will not play BEFORE a member finds out by opening it. None for a reading
         # lesson, which has no source and never will.
@@ -2736,13 +2751,32 @@ async def get_course(course_id: uuid.UUID, p: ConsolePrincipal = Depends(require
                    [_section(sec, scheme, i, per_section) for i, sec in enumerate(sections)])
 
 
+COURSE_SUMMARY_MAX = 200
+
+
+async def _course_lead(s: AsyncSession, tenant_id, body: dict) -> uuid.UUID | None:
+    """The course lead: a person on THIS workspace's roster who is active, or nobody.
+
+    Spec 6: "Course lead: roster link". A member of another workspace, or somebody removed from
+    this one, is refused rather than stored; the portal would hide them anyway.
+    """
+    member_id = _uuid_value(body, "led_by_member_id", nullable=True)
+    if member_id is None:
+        return None
+    member = (await s.execute(select(IntranetMember).where(
+        IntranetMember.tenant_id == tenant_id, IntranetMember.id == member_id))).scalars().first()
+    if member is None or member.status != "Active":
+        _unprocessable("led_by_member_id", "Pick an active person from this workspace's roster.")
+    return member.id
+
+
 @router.post("/courses")
 async def create_course(body: dict = Body(...), p: ConsolePrincipal = Depends(require_console_access),
                         s: AsyncSession = Depends(get_session)):
     body = _body(body)
     _unknown(body, {"title", "category", "description", "state", "track_progress",
                     "required_for_onboarding", "issues_certificate", "sequential", "sort",
-                    "grouping_scheme", "lock_sections"})
+                    "grouping_scheme", "lock_sections", "summary", "led_by_member_id"})
     row = IntranetCourse(
         tenant_id=p.user.tenant_id,
         title=_text(body, "title", required=True) or "",
@@ -2760,6 +2794,8 @@ async def create_course(body: dict = Body(...), p: ConsolePrincipal = Depends(re
         sequential=_bool(body, "sequential", False),
         grouping_scheme=_enum(body, "grouping_scheme", GROUPING_SCHEMES, "none") or "none",
         lock_sections=_bool(body, "lock_sections", False),
+        summary=_text(body, "summary", nullable=True, max_len=COURSE_SUMMARY_MAX),
+        led_by_member_id=await _course_lead(s, p.user.tenant_id, body),
         sort=_int(body, "sort", default=await _count(s, IntranetCourse, p.user.tenant_id), min_value=0) or 0,
     )
     s.add(row)
@@ -2782,7 +2818,7 @@ async def patch_course(course_id: uuid.UUID, body: dict = Body(...),
     body = _body(body)
     _unknown(body, {"title", "category", "description", "state", "track_progress",
                     "required_for_onboarding", "issues_certificate", "sequential", "sort",
-                    "grouping_scheme", "lock_sections"})
+                    "grouping_scheme", "lock_sections", "summary", "led_by_member_id"})
     row = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
     if "title" in body:
         row.title = _text(body, "title", required=True) or row.title
@@ -2804,6 +2840,10 @@ async def patch_course(course_id: uuid.UUID, body: dict = Body(...),
             setattr(row, field, bool(_bool(body, field)))
     if "sort" in body:
         row.sort = _int(body, "sort", min_value=0) or 0
+    if "summary" in body:
+        row.summary = _text(body, "summary", nullable=True, max_len=COURSE_SUMMARY_MAX)
+    if "led_by_member_id" in body:
+        row.led_by_member_id = await _course_lead(s, p.user.tenant_id, body)
     row.draft_dirty = True
     pending = await _record_mutation(
         s, p, action="content.course.updated", category="Training",
@@ -2813,6 +2853,65 @@ async def patch_course(course_id: uuid.UUID, body: dict = Body(...),
     # the ORM expires it, and the next attribute read would lazy-load outside the async greenlet --
     # a 500, not a warning. Same fix and same reason as patch_marketing_request; it only started
     # biting courses when the header began showing when they were last edited.
+    await s.refresh(row)
+    return _with_pending(_course(row), pending)
+
+
+@router.post("/courses/{course_id}/cover")
+async def upload_course_cover(course_id: uuid.UUID, file: UploadFile = File(...),
+                              p: ConsolePrincipal = Depends(require_console_access),
+                              s: AsyncSession = Depends(get_session)):
+    """A course's cover image (spec 6). Same pattern as the workspace logo: checked, stored under
+    the tenant's own prefix, and served back only through an authenticated route. Without one,
+    the portal generates a cover from the palette."""
+    row = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    data = await file.read()
+    if not data:
+        _unprocessable("file", "The cover file is empty.")
+    if len(data) > MAX_COVER_BYTES:
+        _unprocessable("file", "A cover must be 5 MB or smaller.")
+    content_type = file.content_type or "application/octet-stream"
+    if content_type not in COVER_CONTENT_TYPES:
+        _unprocessable("file", "A cover must be PNG, JPEG or WebP.")
+    name = binder_storage.safe_filename(file.filename or "cover.bin")
+    key = f"intranet/{p.user.tenant_id}/courses/{row.id}/cover-{uuid.uuid4()}-{name}"
+    binder_storage.put(key, data, content_type)
+    row.cover_storage_key = key
+    row.cover_content_type = content_type
+    row.draft_dirty = True
+    pending = await _record_mutation(
+        s, p, action="content.course.cover_uploaded", category="Training",
+        summary=f"Uploaded a cover for {row.title}", target_type="course", target_id=row.id,
+        detail={"filename": name, "bytes": len(data)}, entity_type="course", entity_id=row.id)
+    await s.refresh(row)
+    return _with_pending(_course(row), pending)
+
+
+@router.get("/courses/{course_id}/cover")
+async def get_course_cover(course_id: uuid.UUID,
+                           p: ConsolePrincipal = Depends(require_console_access),
+                           s: AsyncSession = Depends(get_session)):
+    row = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    if not row.cover_storage_key or not binder_storage.exists(row.cover_storage_key):
+        raise HTTPException(404, "Not found")
+    return Response(content=binder_storage.read(row.cover_storage_key),
+                    media_type=row.cover_content_type or "application/octet-stream",
+                    headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.delete("/courses/{course_id}/cover")
+async def delete_course_cover(course_id: uuid.UUID,
+                              p: ConsolePrincipal = Depends(require_console_access),
+                              s: AsyncSession = Depends(get_session)):
+    """Back to the generated cover. The stored file is left in place, as every other upload is."""
+    row = await _one(s, IntranetCourse, p.user.tenant_id, course_id)
+    row.cover_storage_key = None
+    row.cover_content_type = None
+    row.draft_dirty = True
+    pending = await _record_mutation(
+        s, p, action="content.course.cover_removed", category="Training",
+        summary=f"Removed the cover from {row.title}", target_type="course", target_id=row.id,
+        entity_type="course", entity_id=row.id)
     await s.refresh(row)
     return _with_pending(_course(row), pending)
 
@@ -3533,7 +3632,7 @@ async def create_lesson(course_id: uuid.UUID, body: dict = Body(...),
     body = _body(body)
     _unknown(body, {"title", "source_type", "source_ref", "source_label", "description",
                     "taught_by", "duration_minutes", "required", "sort",
-                    "section_id", "kind", "body_html", "read_minutes", "page_count"})
+                    "section_id", "kind", "body_html", "read_minutes", "page_count", "meets"})
     row = IntranetLesson(
         tenant_id=p.user.tenant_id,
         course_id=course.id,
@@ -3546,6 +3645,7 @@ async def create_lesson(course_id: uuid.UUID, body: dict = Body(...),
         duration_minutes=_int(body, "duration_minutes", min_value=0),
         kind=_enum(body, "kind", LESSON_KINDS, "video") or "video",
         page_count=_int(body, "page_count", min_value=0),
+        meets=_text(body, "meets", nullable=True, max_len=200),
         required=_bool(body, "required", False),
         sort=_int(body, "sort", default=await _count(s, IntranetLesson, p.user.tenant_id,
                                                      IntranetLesson.course_id == course_id), min_value=0) or 0,
@@ -3578,7 +3678,7 @@ async def patch_lesson(course_id: uuid.UUID, lesson_id: uuid.UUID, body: dict = 
     _unknown(body, {"title", "source_type", "source_ref", "source_label", "description",
                     "taught_by", "duration_minutes", "required", "sort",
                     "section_id", "kind", "body_html", "read_minutes", "page_count",
-                    "published"})
+                    "published", "meets"})
     if "title" in body:
         row.title = _text(body, "title", required=True) or row.title
     if "source_type" in body:
@@ -3597,7 +3697,15 @@ async def patch_lesson(course_id: uuid.UUID, lesson_id: uuid.UUID, body: dict = 
         # SWITCHING KIND CLEARS NOTHING. An author who flips Reading -> Video to check something
         # and flips back must find their article still there; purging on switch would destroy a
         # document to answer a question. Only a hard delete removes a body.
-        row.kind = _enum(body, "kind", LESSON_KINDS) or row.kind
+        chosen = _enum(body, "kind", LESSON_KINDS) or row.kind
+        # An author who CHANGES the kind has made the call, and it replaces anything the
+        # re-typing script staged. The builder sends `kind` with every save, so an edit that
+        # leaves it as it was (a typo fixed in the title) keeps the staged kind waiting.
+        if chosen != row.kind:
+            row.draft_kind = None
+        row.kind = chosen
+    if "meets" in body:
+        row.meets = _text(body, "meets", nullable=True, max_len=200)
     if "page_count" in body:
         row.page_count = _int(body, "page_count", min_value=0)
     if "required" in body:
@@ -5515,6 +5623,21 @@ def _publishable_models() -> tuple:
     return tuple(sorted(found, key=lambda m: m.__name__))
 
 
+async def _stage_lesson_kinds(s: AsyncSession, tenant_id, *, revert: bool) -> None:
+    """Kinds staged by scripts/retype_lessons.py go live with Publish (spec 6.1).
+
+    A published lesson's columns are what members see, so the script writes `draft_kind` rather
+    than `kind`. Publishing copies it across; discarding drops it, so Discard means "keep the
+    kinds members have now".
+    """
+    rows = (await s.execute(select(IntranetLesson).where(
+        IntranetLesson.tenant_id == tenant_id, IntranetLesson.draft_kind.is_not(None)))).scalars().all()
+    for row in rows:
+        if not revert and row.draft_kind in LESSON_KINDS:
+            row.kind = row.draft_kind
+        row.draft_kind = None
+
+
 async def _stage_sop_bodies(s: AsyncSession, tenant_id, *, revert: bool) -> None:
     """The one piece of content that waits for Publish (D2, services/sop_library).
 
@@ -5578,6 +5701,7 @@ async def publish_changes(body: dict = Body(default_factory=dict),
     for row in pending_rows:
         row.publish_batch_id = batch.id
     await _stage_sop_bodies(s, p.user.tenant_id, revert=False)
+    await _stage_lesson_kinds(s, p.user.tenant_id, revert=False)
     await _set_publish_state(s, p.user.tenant_id, when, False)
     pending = await _record_mutation(
         s, p, action="console.publish", category="Publish",
@@ -5596,6 +5720,7 @@ async def discard_changes(p: ConsolePrincipal = Depends(require_console_access),
         IntranetPendingChange.publish_batch_id.is_(None),
     ))
     await _stage_sop_bodies(s, p.user.tenant_id, revert=True)
+    await _stage_lesson_kinds(s, p.user.tenant_id, revert=True)
     await _set_publish_state(s, p.user.tenant_id, _now(), False)
     pending = await _record_mutation(
         s, p, action="console.discard", category="Publish",

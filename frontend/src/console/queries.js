@@ -124,6 +124,8 @@ import {
   setCurrentSopVersion,
   uploadSopVersion,
   uploadWorkspaceLogo,
+  uploadCourseCover,
+  deleteCourseCover,
 } from "./api.js";
 
 export const keys = {
@@ -955,6 +957,14 @@ export function usePatchCourse() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ courseId, body }) => patchCourse(courseId, body),
+    onSuccess: (_data, vars) => invalidateTraining(queryClient, vars.courseId),
+  });
+}
+
+export function useCourseCover() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ courseId, file }) => (file ? uploadCourseCover(courseId, file) : deleteCourseCover(courseId)),
     onSuccess: (_data, vars) => invalidateTraining(queryClient, vars.courseId),
   });
 }

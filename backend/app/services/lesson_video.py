@@ -141,7 +141,9 @@ def player_payload(lesson) -> dict | None:
     if kind == "reading":
         return None
     key = getattr(lesson, "video_storage_key", None)
-    if key:
+    # A live session or a task is a link or nothing (lesson_media.resolve), even if a file was
+    # uploaded while it was still a video; re-typing it back to video brings the file back.
+    if key and kind not in lesson_media.NOT_VIDEO:
         return {
             "mode": "video",
             "url": None,

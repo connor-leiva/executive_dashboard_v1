@@ -620,3 +620,54 @@
   .ut-crs-hero .ut-cover-mark { font-size: 140px; bottom: -30px; }
   .ut-lib-resume-body { padding: 22px; }
 }
+
+/* Live session and task cards (boards LessonLive, LessonTask). */
+.ut-les-live {
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.ut-les-live-facts {
+  flex: 2 1 320px;
+  padding: 24px 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 18px 24px;
+}
+.ut-les-live-facts > div { display: flex; flex-direction: column; gap: 4px; }
+.ut-les-live-facts strong { color: var(--ink); font-weight: 600; }
+.ut-les-live-facts span:not(.ut-eb) { font-size: 13px; color: var(--muted); }
+.ut-les-live-join {
+  flex: 1 1 220px;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  background: var(--wash);
+}
+.ut-les-live-join .ut-button { width: 100%; font-weight: 600; }
+.ut-les-live-join span { font-size: 12.5px; color: var(--muted); text-align: center; }
+.ut-les-task {
+  padding: 24px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.ut-les-task > div { flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; }
+.ut-les-task strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-les-task .ut-button { font-weight: 600; }
