@@ -6,6 +6,7 @@ import { adoptViewAs } from "../api.js";
 import "./tokens.css";
 import "./ui.css";
 import "./shell/shell.css";
+import "./training/training.css";
 
 // Before the first request: an Axcion support view arrives as `#view-as=` from the operator
 // console, and every call this tab makes must carry it (see api.js).

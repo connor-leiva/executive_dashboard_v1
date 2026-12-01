@@ -45,9 +45,9 @@ def test_a_tab_that_comes_back_reads_again_unless_a_save_is_pending():
 
 def test_the_library_waits_for_progress_before_saying_not_started():
     source = APP.read_text(encoding="utf-8")
-    assert "<Training state={training} loaded={trainingLoaded}" in source
-    library = source[source.index("function Training("):]
-    library = library[:library.index("\nfunction ")]
+    assert "<Library state={training} loaded={trainingLoaded}" in source
+    # Moved to intranet/training/ in phase 3.
+    library = (APP.parent / "training" / "Library.jsx").read_text(encoding="utf-8")
     assert "courseStatus(p, loaded)" in library
     # The label comes from courseStatus(), never a literal in the card (comments aside).
     assert not re.search(r'[?:]\s*"Not started"', library)
