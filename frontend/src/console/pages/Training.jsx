@@ -1101,12 +1101,10 @@ function SettingsTab({ detail, onSave, onArchive }) {
         </Field>
         <Field span={6} label="Course lead"
                hint="Someone on the roster. Shown as Led by on the course page while they are active.">
-          <select value={draft.led_by_member_id}
-                  onChange={(e) => { update({ led_by_member_id: e.target.value }); }}
-                  onBlur={flush}>
-            <option value="">Nobody</option>
-            {people.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-          </select>
+          <Select value={draft.led_by_member_id}
+                  options={[{ key: "", label: "Nobody" },
+                            ...people.map((m) => ({ key: m.id, label: m.full_name }))]}
+                  onChange={(e) => update({ led_by_member_id: e.target.value })} />
         </Field>
         <FieldBlock span={6} label="Cover">
           <CourseCover detail={detail} />
