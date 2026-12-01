@@ -30,7 +30,9 @@ export function plainPreview(value) {
   const text = String(value || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<br\s*\/?>|<\/(?:p|li|h2|h3|blockquote)>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
+    .replace(/^\s*([-*_])(?:\s*\1){2,}\s*$/gm, " ")
     .replace(/\*\*|__|`/g, "")
     .replace(/^\s*>\s?/gm, "")
     .replace(/^\s*[-*]\s+/gm, "")
@@ -53,6 +55,21 @@ export function courseDayLabel(course) {
   const day = Number(course?.day_number);
   if (!total || !day) return "";
   return `Day ${Math.min(day, total)} of ${total}`;
+}
+
+/* The section's pill. The server's states are complete, current and locked; a current section
+   with nothing done yet has not been started, and "In progress" at 0 of 9 says otherwise. */
+export function sectionPill(section) {
+  if (section?.state === "complete") return { label: "Complete", tone: "complete" };
+  if (section?.state === "locked") return { label: "Locked", tone: "locked" };
+  if (!Number(section?.done_count)) return { label: "Not started", tone: "not-started" };
+  return { label: "In progress", tone: "current" };
+}
+
+/* Whether this course has both required and optional lessons. */
+export function requirementMixed(course) {
+  const lessons = course?.lessons || [];
+  return lessons.some((l) => l.required) && lessons.some((l) => !l.required);
 }
 
 /* "Lesson 2 of 8" among lessons that count, for a course that is not day-paced. */

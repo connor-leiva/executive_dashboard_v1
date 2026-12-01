@@ -23,6 +23,22 @@ import skyslope from "./assets/logos/skyslope.png";
 import slack from "./assets/logos/slack.png";
 import sunburst from "./assets/logos/sunburst.png";
 import sympliMortgage from "./assets/logos/sympli-mortgage.png";
+import { VENDOR_LOGOS } from "./constants.js";
+
+// The logo files by the name VENDOR_LOGOS uses for them.
+const FILES = {
+  brivity,
+  canva,
+  "exp-enterprise": expEnterprise,
+  "exp-world-campus": expWorldCampus,
+  "follow-up-boss": followUpBoss,
+  sisu,
+  skool,
+  skyslope,
+  slack,
+  sunburst,
+  "sympli-mortgage": sympliMortgage,
+};
 
 /* Keyed by the product's words, because SUBSTRINGS ARE NOT NAMES. The first version matched
    `squash(name).includes(key)`, which handed Canva's logo to a tool called "Canvas" -- an LMS a
@@ -31,20 +47,8 @@ import sympliMortgage from "./assets/logos/sympli-mortgage.png";
    A logo matches when its words are a PREFIX of the tool's words, so "Sisu Dashboard" is Sisu and
    "Canvas" is not Canva. The squashed whole name is tried first, which catches "SkySlope" written
    as "Sky Slope" and vice versa. */
-const LOGOS = [
-  { words: ["brivity"], src: brivity },
-  { words: ["canva"], src: canva },
-  { words: ["exp", "world", "campus"], src: expWorldCampus },
-  { words: ["exp", "enterprise"], src: expEnterprise },
-  { words: ["follow", "up", "boss"], src: followUpBoss },
-  { words: ["sisu"], src: sisu },
-  { words: ["skool"], src: skool },
-  { words: ["skyslope"], src: skyslope },
-  { words: ["slack"], src: slack },
-  { words: ["sunburst"], src: sunburst },
-  { words: ["sympli", "mortgage"], src: sympliMortgage },
-  { words: ["sympli"], src: sympliMortgage },
-]
+const LOGOS = VENDOR_LOGOS
+  .map((entry) => ({ words: entry.words, src: FILES[entry.logo] }))
   // Longest first, so "eXp World Campus" is never claimed by the shorter "eXp Enterprise" key and
   // "Sympli Mortgage" beats the bare "Sympli".
   .sort((a, b) => b.words.length - a.words.length);

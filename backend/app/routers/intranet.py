@@ -636,11 +636,13 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                     if started.get(c.id) else None,
                      # Day labels are only for a course grouped by day. Anywhere else the
                      # number is "how long since they opened it", which reads as Day 1 on
-                     # a course that has no days. Capped at the section count so a member
-                     # who started months ago is not on "Day 82 of 5".
+                     # a course that has no days. None once the member is past the last
+                     # day-released section, so a member who started months ago is not
+                     # told "Day 82 of 5", or "Day 5 of 5" either.
                      "day_number": (course_sections.day_number(
                          started.get(c.id), today,
-                         day_count=len(sections_by_course.get(c.id) or []))
+                         day_count=len(sections_by_course.get(c.id) or []),
+                         last=course_sections.last_day(sections_by_course.get(c.id)))
                          if (c.grouping_scheme or "none").lower() == "day"
                          and sections_by_course.get(c.id) else None),
                      "lessons": [{"id": str(le.id), "title": le.title,

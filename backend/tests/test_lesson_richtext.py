@@ -327,3 +327,12 @@ def test_the_row_excerpt_is_plain_text():
     text = rt.plain_excerpt(raw)
     assert "**" not in text and "![](" not in text and "http" not in text
     assert "Hello" in text and "A quote" in text
+
+
+def test_a_rule_never_reaches_the_row_excerpt():
+    """Spec 8, fix 4 on the course page: the row preview printed "required. --- On time"."""
+    for raw in ("Required.\n\n---\n\n**On time.**\n- Ready\n---\n",
+                "<p>Required.<br>---<br>On time.</p><p>***</p>"):
+        text = rt.plain_excerpt(raw)
+        assert "---" not in text and "***" not in text and "**" not in text
+        assert text.startswith("Required.") and "On time." in text

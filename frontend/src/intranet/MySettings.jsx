@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { API_BASE, delJSON, getBlob, getJSON, patchJSON, postJSON, replaceToken, uploadFile } from "../api.js";
 import { useAuthedImage } from "../useAuthedImage.js";
+import { FOCUS, LONG, PRONOUNS, SHORT } from "./constants.js";
 
 /* MY SETTINGS: the things a person may change about themselves.
  *
@@ -15,39 +16,6 @@ import { useAuthedImage } from "../useAuthedImage.js";
  *
  * Every route is scoped to the member the SESSION resolves to -- no id is sent -- so this page
  * cannot be pointed at anybody else, and an Axcion support view cannot write through it at all. */
-
-const PRONOUNS = [
-  { value: "they", label: "they / them" },
-  { value: "she", label: "she / her" },
-  { value: "he", label: "he / him" },
-];
-
-// The mockup's crop positions, as words rather than percentages. `photo_focus` takes two
-// percentages; nobody should have to know that to move their own face out of the crop.
-const FOCUS = [
-  { value: "", label: "Centred" },
-  { value: "50% 25%", label: "Higher" },
-  { value: "50% 12%", label: "Highest" },
-  { value: "50% 75%", label: "Lower" },
-];
-
-const SHORT = [
-  { key: "full_name", label: "Name", hint: "How you appear in Who's Who and on anything you own." },
-  { key: "headline", label: "Headline", hint: "The line under your name." },
-  { key: "title", label: "Title" },
-  { key: "tag", label: "Tag", hint: "A short chip on your card." },
-  { key: "office", label: "Office" },
-  { key: "phone", label: "Phone" },
-  { key: "help_line", label: "Ask me about", hint: "What a colleague should come to you for." },
-  { key: "message_url", label: "Message link",
-    hint: "A web, mailto:, sms:, tel: or slack:// address. Left blank, colleagues email you." },
-];
-
-const LONG = [
-  { key: "quote", label: "Quote", rows: 2 },
-  { key: "owns", label: "What you own", rows: 2 },
-  { key: "bio", label: "About you", rows: 5 },
-];
 
 const EDITABLE = [...SHORT, ...LONG].map((f) => f.key);
 

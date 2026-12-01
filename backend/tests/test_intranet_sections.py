@@ -194,8 +194,24 @@ async def test_a_day_rule_opens_against_this_members_own_start_date(ctx):
     assert course["sections"][2]["state"] == "locked"
     # Enrolled 3 days ago is calendar day 4, and this course only has 3 day sections.
     # The label caps there. It used to report 4, and on a short course that is how
-    # "Day 82 of 5" happens.
+    # "Day 82 of 5" happens. Day 5 still has a section to release, so the course has not
+    # ended for this member and a day is still reported.
     assert course["day_number"] == 3
+    assert course["enrolled_on"] == started.isoformat()
+
+
+async def test_no_day_is_reported_once_the_course_is_behind_the_member(ctx):
+    """Spec 8, fix 1. Enrolled eighty days ago on a five-day course: no "Day 82 of 5", and
+    no "Day 5 of 5" either. The sections are still all there, all open."""
+    started = dt.date.today() - dt.timedelta(days=80)
+    course_id, _, _ = await _build(
+        ctx, scheme="day", started=started,
+        sections=[{"name": f"D{n}", "release_rule": "day_n", "release_day": n}
+                  for n in range(1, 6)],
+        lessons=[{"title": f"l{n}", "section": n} for n in range(5)])
+    course = await _course_payload(ctx, course_id)
+    assert course["day_number"] is None
+    assert all(x["released"] for x in course["sections"])
     assert course["enrolled_on"] == started.isoformat()
 
 

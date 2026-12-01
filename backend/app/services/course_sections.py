@@ -166,17 +166,32 @@ def due_on(section, started_on: dt.date | None) -> dt.date | None:
     return None
 
 
+def last_day(sections) -> int:
+    """The last calendar day a day-paced course still has something to say about.
+
+    The later of the section count (the "of 5" in "Day 3 of 5") and the latest `day_n` release
+    day. A section released on day 7 of a five-section course is still ahead of the member on
+    day 6, so the course has not ended for them yet.
+    """
+    days = [int(getattr(s, "release_day", 0) or 0) for s in sections or []
+            if (getattr(s, "release_rule", None) or "").lower() == "day_n"]
+    return max([len(sections or [])] + days)
+
+
 def day_number(started_on: dt.date | None, today: dt.date, *,
-               day_count: int | None = None) -> int | None:
+               day_count: int | None = None, last: int | None = None) -> int | None:
     """Which day of a day-paced course the member is on. 1-based, never below 1.
 
-    `day_count` caps it at the number of day sections. Without the cap, a member who
-    enrolled eighty days ago on a five-day course is told "Day 82 of 5". The calendar
-    still advances; the label does not count past the course.
+    `last` is the course's final day (see `last_day`). Once the member is past it, this is
+    None and no day is reported at all: "Day 5 of 5" eighty days later is no truer than the
+    "Day 82 of 5" it replaced. Inside the course, `day_count` keeps the number within the
+    section count, so the label never reads "Day 6 of 5" while a late section is pending.
     """
     if started_on is None:
         return None
     number = max(1, (today - started_on).days + 1)
+    if last and number > int(last):
+        return None
     if day_count:
         return min(number, int(day_count))
     return number
