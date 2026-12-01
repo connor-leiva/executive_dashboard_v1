@@ -38,8 +38,9 @@ def test_it_is_the_single_head_and_only_adds_columns():
     for name in names:
         column = IntranetLesson.__table__.c[name]
         assert column.nullable
+    # Still a single head. 0111_portal_revamp now follows this one (test_portal_revamp_phase4).
     heads = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_heads()
-    assert heads == [mod.revision]
+    assert len(heads) == 1
 
 
 def test_upgrade_is_additive_and_repeatable(tmp_path):

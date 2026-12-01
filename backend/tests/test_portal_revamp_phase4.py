@@ -315,6 +315,10 @@ def test_the_revision_id_fits_the_column_alembic_stamps_it_into():
     """0046 reached production broken by a revision id longer than alembic_version's 32."""
     mod = _migration()
     assert len(mod.revision) <= 32 and mod.down_revision == "0110_lesson_video"
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    root = Path(__file__).resolve().parents[1]
+    assert ScriptDirectory.from_config(Config(str(root / "alembic.ini"))).get_heads() == [mod.revision]
 
 
 def test_the_migration_strips_only_gold_from_a_palette():
