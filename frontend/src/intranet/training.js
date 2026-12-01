@@ -25,6 +25,18 @@ export function progressOf(course, done) {
   };
 }
 
+/* What a library card says about one member's progress. Nothing at all until their progress has
+   loaded: "Not started" is a claim about them, and saying it before their ticks arrive was how
+   every card in the library could read "Not started" beside a course page reading "23/53". */
+export function courseStatus(progress, loaded) {
+  if (!loaded) return { tag: "", foot: "" };
+  if (progress?.finished) return { tag: "Complete", foot: "Complete" };
+  if (progress?.started) {
+    return { tag: `${progress.complete} of ${progress.total}`, foot: `${progress.pct}% complete` };
+  }
+  return { tag: "Not started", foot: "Not started" };
+}
+
 /* Markdown and tags off a lesson-row preview. Images become nothing, not a URL. */
 export function plainPreview(value) {
   const text = String(value || "")

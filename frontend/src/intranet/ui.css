@@ -137,403 +137,12 @@ input {
   background: var(--page);
 }
 
-.ut-rail {
-  /* 266px is the mockup's rail. It was 293, which is enough wider that the canvas beside it
-     loses most of a grid column at 1440. */
-  width: 266px;
-  flex: 0 0 266px;
-  height: 100vh;
-  position: sticky;
-  top: 0;
-  overflow-y: auto;
-  padding: 30px 26px 28px;
-  background: var(--rail);
-  color: var(--rail-text);
-  /* Column flex so the footer's margin-top:auto pins it to the bottom of a short rail, which is
-     how the mockup holds it there. The children stacked vertically as blocks already, so this
-     changes the layout algorithm without changing the layout. */
-  display: flex;
-  flex-direction: column;
-}
-
-.ut-logo-lockup {
-  /* Never shrink: the rail is a column flex at viewport height, and a tall nav would otherwise
-     squeeze the lockup until the first section label sat on top of it. */
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-
-/* An uploaded wordmark, sized to the rail rather than the file. Height-capped and
-   width-constrained so a wide logo cannot push the rail out or a huge one dominate it, and
-   object-fit keeps whatever aspect ratio the workspace actually uploaded. */
-.ut-logo-img {
-  display: block;
-  max-width: 100%;
-  max-height: 56px;
-  width: auto;
-  object-fit: contain;
-}
-
-.ut-logo-text {
-  font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: #ffffff;
-  letter-spacing: 0;
-}
-
-.ut-logo-powered {
-  margin-top: 4px;
-  color: rgba(238, 244, 244, .76);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ut-logo-kicker {
-  margin-top: 4px;
-  color: var(--rail-dim);
-  font-family: var(--font-text);
-  font-size: 13px;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ut-nav {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding-top: 24px;
-}
-
-.ut-nav-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ut-nav-label {
-  margin: 0 0 8px;
-  /* 12 padding + 3 tick + 10 gap: the label starts where the item text starts */
-  padding: 0 12px 0 25px;
-  color: var(--rail-label);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ut-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-radius: 8px;
-  min-height: 36px;
-  padding: 8px 12px;
-  color: var(--rail-text);
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-/* The active marker is a 3px x 16px tick, and EVERY item carries one -- transparent when the
-   item is not active. That is the mockup's own construction and it is not decoration: it is what
-   keeps the labels on one vertical line instead of shifting by the width of the marker when a
-   nav item becomes active. The previous `inset 3px 0 0` box-shadow drew a full-height rule down
-   the item's edge, which reads as a different device and moved nothing into alignment. */
-.ut-nav-item::before {
-  content: "";
-  flex: 0 0 3px;
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: transparent;
-}
-
-.ut-nav-item:hover {
-  background: var(--rail-hover);
-  color: #ffffff;
-}
-
-.ut-nav-item.active {
-  background: var(--rail-active);
-  color: #ffffff;
-  font-weight: 500;
-}
-
-.ut-nav-item.active::before {
-  background: var(--accent);
-}
-
-/* Rail footer — pinned to the bottom by margin-top:auto, above the nav's natural end. */
-.ut-rail-footer {
-  margin-top: auto;
-  padding: 16px 12px 4px 25px;
-  border-top: 1px solid var(--rail-line);
-}
-
-.ut-rail-footer-label {
-  color: var(--rail-label);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ut-rail-footer p {
-  margin: 8px 0 0;
-  color: var(--rail-text);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.ut-rail-footer b {
-  color: var(--accent);
-  font-weight: 500;
-}
-
 .ut-main {
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   background: var(--page);
-}
-
-.ut-topbar {
-  min-height: 66px;
-  display: flex;
-  align-items: center;
-  /* WRAPS, because the contents are tenant data. A workspace names its own roles and there can
-     be six of them, with a long workspace name in the assistant button beside them -- at which
-     point a nowrap header pushes the role switcher off the right edge and it is simply gone.
-     The mockup's header wraps for the same reason. */
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  padding: 7px 28px 7px 48px;
-  border-bottom: 1px solid var(--line);
-  background: var(--page);
-  position: sticky;
-  top: 0;
-  z-index: 20;
-}
-
-.ut-search {
-  width: min(462px, 32vw);
-  height: 44px;
-  flex: 0 1 462px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0 16px;
-  background: var(--panel);
-}
-
-.ut-search > span {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  border: 2px solid var(--faint);
-  border-radius: 50%;
-  position: relative;
-}
-
-.ut-search > span::after {
-  content: "";
-  width: 6px;
-  height: 2px;
-  position: absolute;
-  right: -5px;
-  bottom: -2px;
-  border-radius: 2px;
-  background: var(--faint);
-  transform: rotate(45deg);
-}
-
-.ut-search input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 14px;
-}
-
-.ut-ask-top,
-.ut-floating-ask {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: 1px solid rgba(255, 255, 255, .08);
-  border-radius: 10px;
-  background: var(--rail);
-  color: #ffffff;
-  text-decoration: none;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.ut-ask-top {
-  height: 42px;
-  padding: 0 14px;
-  font-size: 14px;
-}
-
-.ut-ask-icon {
-  flex: 0 0 16px;
-  color: var(--accent);
-}
-
-.ut-ask-top kbd {
-  min-width: 34px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(255, 255, 255, .18);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, .05);
-  color: rgba(255, 255, 255, .72);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.ut-role-control {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  /* The pills themselves wrap too: five roles already reach the edge at 1440. */
-  flex-wrap: wrap;
-}
-
-.ut-role-control > div {
-  flex-wrap: wrap;
-}
-
-.ut-role-control > span {
-  color: var(--faint);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ut-role-control > div {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 4px;
-  background: var(--panel);
-}
-
-.ut-role-control button {
-  height: 32px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  padding: 0 13px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.ut-role-control button.active {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-.ut-profile {
-  min-width: 158px;
-  height: 46px;
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  grid-template-rows: 1fr 1fr;
-  column-gap: 10px;
-  align-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  padding: 0;
-  cursor: pointer;
-  text-align: left;
-}
-
-.ut-profile span {
-  grid-row: 1 / 3;
-  width: 38px;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--primary);
-  color: #ffffff;
-  font-family: var(--font-ui);
-  font-weight: 600;
-}
-
-.ut-profile strong {
-  align-self: end;
-  font-size: 15px;
-  line-height: 1;
-}
-
-/* No role line (the preview, or a person without one): centre the name on the avatar. */
-.ut-profile:not(:has(em:not(:empty))) strong {
-  grid-row: 1 / 3;
-  align-self: center;
-}
-
-.ut-profile em {
-  align-self: start;
-  color: var(--faint);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ut-menu {
-  width: 42px;
-  height: 42px;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  cursor: pointer;
-}
-
-.ut-menu span {
-  width: 17px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--primary);
 }
 
 .ut-page-frame {
@@ -605,12 +214,18 @@ input {
   padding-bottom: 1px;
 }
 
+/* THE BUTTON SET (spec phase 2). Shape from --rb, colour from tokens:
+     primary    Brand fill, text in --onbrand (checked at 4.5:1 on save)
+     secondary  for light surfaces: card fill, ink outline and text
+     light      the quiet one: card fill, hairline border
+     inverse    white, for dark grounds
+     outline-dark  for dark grounds only (white on transparent) */
 .ut-button {
   min-height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--rb);
   padding: 0 24px;
   font-size: 14px;
   font-weight: 500;
@@ -633,9 +248,21 @@ input {
 }
 
 .ut-button.primary {
-  background: var(--primary);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--onbrand);
 }
+
+.ut-button.primary:hover { box-shadow: inset 0 0 0 999px rgba(0, 0, 0, .08); }
+
+.ut-button.secondary {
+  border-color: var(--ink);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.ut-button.secondary:hover { background: var(--soft); }
+
+.ut-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .ut-button.inverse {
   background: #ffffff;
@@ -1735,36 +1362,6 @@ button.sun-prompt { text-align: left; width: 100%; }
   margin-top: 20px;
 }
 
-.ut-floating-ask {
-  position: fixed;
-  right: 23px;
-  bottom: 23px;
-  z-index: 30;
-  min-width: 218px;
-  height: 54px;
-  padding: 0 20px;
-  box-shadow: 0 18px 44px rgba(16, 25, 30, .26);
-}
-
-.ut-scrim {
-  display: none;
-}
-
-@media (max-width: 1360px) {
-  .ut-topbar {
-    gap: 12px;
-    padding-left: 28px;
-  }
-
-  .ut-search {
-    width: min(380px, 30vw);
-  }
-
-  .ut-role-control button {
-    padding: 0 9px;
-  }
-}
-
 @media (max-width: 1160px) {
   .ut-stat-grid,
   .ut-tool-grid,
@@ -1787,58 +1384,9 @@ button.sun-prompt { text-align: left; width: 100%; }
     align-self: stretch;
   }
 
-  .ut-role-control > span,
-  .ut-profile strong,
-  .ut-profile em {
-    display: none;
-  }
-
-  .ut-profile {
-    min-width: 40px;
-    grid-template-columns: 40px;
-  }
 }
 
 @media (max-width: 900px) {
-  .ut-rail {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 60;
-    transform: translateX(-100%);
-    transition: transform .2s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .ut-rail.open {
-    transform: none;
-  }
-
-  .ut-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    border: 0;
-    background: rgba(16, 25, 30, .42);
-  }
-
-  .ut-menu {
-    display: inline-flex;
-  }
-
-  .ut-topbar {
-    padding: 10px 14px;
-  }
-
-  .ut-search {
-    flex: 1;
-    width: auto;
-  }
-
-  .ut-ask-top,
-  .ut-role-control {
-    display: none;
-  }
-
   .ut-page-frame {
     padding: 28px 18px calc(132px + env(safe-area-inset-bottom, 0px));
   }
@@ -1881,11 +1429,6 @@ button.sun-prompt { text-align: left; width: 100%; }
     gap: 6px;
   }
 
-  .ut-floating-ask {
-    right: 16px;
-    bottom: 16px;
-    min-width: 0;
-  }
 }
 
 @media (max-width: 620px) {
@@ -1902,12 +1445,6 @@ button.sun-prompt { text-align: left; width: 100%; }
 
   .ut-sunburst-actions {
     flex-direction: column;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ut-rail {
-    transition: none;
   }
 }
 
@@ -3452,7 +2989,7 @@ a.ut-fu-row:focus-visible {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 .ut-wtd-rule-text {
@@ -4225,7 +3762,7 @@ a.ut-wtd-script-chip:hover {
 .ut-wtd-pond {
   font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--accent);
+  color: var(--rail-text);
   border: 1px solid var(--rail-line);
   padding: 6px 11px;
   border-radius: 99px;
@@ -4234,7 +3771,7 @@ a.ut-wtd-script-chip:hover {
 
 a.ut-wtd-pond:hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--onink);
 }
 
 /* ── The Call ── */
@@ -4626,7 +4163,7 @@ a.ut-wtd-tool-name:hover {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 .ut-who-band-name {
@@ -4846,7 +4383,7 @@ a.ut-wtd-tool-name:hover {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 .ut-who-leader-name {
@@ -4877,7 +4414,7 @@ a.ut-wtd-tool-name:hover {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 /* Agents. */
@@ -5003,7 +4540,7 @@ a.ut-wtd-tool-name:hover {
   align-items: center;
   justify-content: center;
   font-size: 32px;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 .ut-who-profile-id {
@@ -5016,7 +4553,7 @@ a.ut-wtd-tool-name:hover {
   font-size: 12px;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 .ut-who-profile-name {
@@ -5424,7 +4961,7 @@ a.ut-wtd-tool-name:hover {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--accent);
+  color: var(--rail-text);
 }
 
 .ut-sop-changed-list {
@@ -5454,7 +4991,7 @@ a.ut-wtd-tool-name:hover {
 .ut-sop-changed-v {
   font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--accent);
+  color: var(--rail-text);
   width: 52px;
   flex: 0 0 52px;
 }
@@ -6441,11 +5978,4 @@ a.ut-wtd-tool-name:hover {
     text-align: center;
   }
 
-  .ut-floating-ask {
-    left: 16px;
-    right: 16px;
-    width: auto;
-    min-width: 0;
-    justify-content: center;
-  }
 }

@@ -22,8 +22,10 @@ import { Button, ErrorState, Field, LoadingState, Panel } from "../ui.jsx";
 
 /* The rail's own group names. Offered as suggestions rather than enforced as a list: the server
    accepts any group and the portal renders one it has not seen before as a group of its own, so
-   a workspace inventing "Partners & Vendors" gets it. */
-const NAV_GROUPS = ["Workspace", "Learn", "Team", "Marketing", "Partners"];
+   a workspace inventing "Partners & Vendors" gets it. "Workspace" is the rail's unheaded top
+   group (spec 5.3); a page already filed under "Marketing" shows under Team, where Brand kit and
+   Requests now live, and keeps its stored value. */
+const NAV_GROUPS = ["Workspace", "Learn", "Work", "Team", "Partners"];
 
 function slugify(title) {
   return title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);

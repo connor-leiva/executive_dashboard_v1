@@ -415,7 +415,6 @@ async def seed_intranet(tenant_slug: str) -> dict[str, int]:
                 "brand": "#395262",
                 "accent": "#AECBD4",
                 "canvas": "#EAE7E6",
-                "gold": "#C9A227",
             },
             logo_light_key="utah-life/logo/wordmark-light.png",
             logo_dark_key="utah-life/logo/wordmark-dark.png",

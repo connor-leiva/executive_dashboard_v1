@@ -35,6 +35,7 @@ from ..services import (binder_storage, course_sections, download_names, follow_
                         mailer, member_numbers, sop_library, sunburst, uploads, whos_who,
                         wtd_playbook)
 from ..services.inheritance import dashboard_connections
+from ..services.portal_palette import public_palette
 from ..services.intranet_permissions import DENIED, allows, capability_levels
 from ..services.users import primary_host
 from ..services.audit import audit
@@ -68,7 +69,9 @@ def published(model):
         clause = and_(clause, archived.is_(None))
     return clause
 
-STATE_SCOPES = {"wtd", "training", "onboarding", "sops"}
+# `shell` holds the portal chrome a person sets for themselves: today, whether their rail is
+# collapsed (spec 7, Shell: "Rail collapsed state, per user").
+STATE_SCOPES = {"wtd", "training", "onboarding", "sops", "shell"}
 MAX_STATE_BYTES = 50_000
 GOOGLE_CALENDAR_PREFIX = "https://calendar.google.com/"
 URL_RE = re.compile(r"^https?://", re.I)
@@ -801,7 +804,7 @@ def _config_out(tenant: Tenant, user: User,
         # The five swatches the console authors. Sent as-is; the portal decides which of its
         # variables each one drives, because that mapping is a property of the portal's design
         # and not of the workspace's choice.
-        "palette": (workspace.palette or {}) if workspace is not None else {},
+        "palette": public_palette(workspace.palette) if workspace is not None else {},
     }
     config["content"] = content or {}
     return {

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import os
 import re
 import uuid
@@ -97,7 +98,8 @@ INTEGRATION_STATUSES = {"Connected", "Action Needed", "Not Connected"}
 GAP_STATUSES = {"Open", "Assigned", "Resolved", "No Action"}
 LOGO_KINDS = {"light": "logo_light_key", "dark": "logo_dark_key", "mark": "logo_mark_key"}
 LOGO_CONTENT_TYPES = {"image/png", "image/jpeg", "image/webp", "image/svg+xml"}
-PALETTE_KEYS = {"ink", "brand", "accent", "canvas", "gold"}
+from ..services.portal_palette import (  # noqa: E402  (shared with the portal payload)
+    DEFAULT_PALETTE, PALETTE_KEYS, RETIRED_PALETTE_KEYS, public_palette)
 SECRET_CONFIG_PARTS = ("token", "secret", "password", "credential", "api_key", "apikey", "access_key", "private_key")
 MAX_LOGO_BYTES = 2 * 1024 * 1024
 
@@ -245,15 +247,34 @@ def _contrast(a: str, b: str) -> float:
     return (la + 0.05) / (lb + 0.05)
 
 
-# The portal's default canvas, for judging an ink the caller sends without one.
-DEFAULT_CANVAS = "#EAE7E6"
+# The product default canvas (services/portal_palette), for judging an ink sent without one.
+DEFAULT_CANVAS = DEFAULT_PALETTE["canvas"]
 MIN_INK_CONTRAST = 4.5          # WCAG AA for body text
+MIN_BUTTON_CONTRAST = 4.5       # WCAG AA for the text on a filled Brand button
+
+
+def on_brand(brand: str, ink: str) -> tuple[str | None, float]:
+    """Button text on a Brand fill: white when it reads at 4.5:1, else the ink, else None.
+
+    The portal picks the same way (frontend/src/color.js onBrand). Returns the better ratio
+    alongside, for the message when neither colour reads.
+    """
+    best = 0.0
+    for candidate in ("#FFFFFF", ink):
+        ratio = _contrast(candidate, brand)
+        if ratio >= MIN_BUTTON_CONTRAST:
+            return candidate, ratio
+        best = max(best, ratio)
+    return None, best
+
 
 
 def _palette(body: dict) -> dict:
     palette = _json_object(body, "palette") or {}
     clean = {}
     for key, value in palette.items():
+        if key in RETIRED_PALETTE_KEYS:
+            continue
         if key not in PALETTE_KEYS:
             _unprocessable("palette", f"Unknown swatch {key}.")
         if not _hex_color(value):
@@ -276,9 +297,24 @@ def _palette(body: dict) -> dict:
         if ratio < MIN_INK_CONTRAST:
             _unprocessable(
                 "palette.ink",
-                f"This ink is too light to read on the canvas ({ratio:.1f}:1; needs "
+                f"This ink is too light to read on the canvas ({math.floor(ratio * 10) / 10:.1f}:1; needs "
                 f"{MIN_INK_CONTRAST:.1f}:1). Ink is the body text colour as well as the "
                 f"navigation background, so a pale one makes the portal unreadable.")
+
+    # BUTTON TEXT ON BRAND (spec 4.3). Every primary button is Brand with text on it, white when
+    # white reads and the ink when it does not. A Brand neither can be read on is refused, not
+    # rescued: the alternative is a button whose label nobody can see.
+    brand = clean.get("brand")
+    if brand:
+        ink_for_button = clean.get("ink") or DEFAULT_PALETTE["ink"]
+        text, ratio = on_brand(brand, ink_for_button)
+        if text is None:
+            _unprocessable(
+                "palette.brand",
+                f"Button text cannot be read on this Brand colour (best "
+                f"{math.floor(ratio * 100) / 100:.2f}:1; needs "
+                f"{MIN_BUTTON_CONTRAST:.1f}:1). Brand fills every primary button, so pick a "
+                f"darker or a lighter shade.")
     return clean
 
 
@@ -504,7 +540,7 @@ def _workspace(row: IntranetWorkspace) -> dict:
         "subdomain": row.subdomain,
         "custom_domain": row.custom_domain,
         "custom_domain_verified_at": _iso(row.custom_domain_verified_at),
-        "palette": row.palette or {},
+        "palette": public_palette(row.palette),
         "logo_light_key": row.logo_light_key,
         "logo_dark_key": row.logo_dark_key,
         "logo_mark_key": row.logo_mark_key,
