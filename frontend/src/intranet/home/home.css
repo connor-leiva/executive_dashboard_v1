@@ -301,3 +301,18 @@ a.ut-hm-tool:hover { border-color: var(--ink); }
   color: var(--ink);
 }
 .ut-f30-ask > span { color: var(--muted); }
+
+/* Phones: every link a finger touches is at least 44px tall (spec 7, Mobile). */
+@media (max-width: 720px) {
+  .ut-hm-link,
+  .ut-f30-text a { display: inline-flex; align-items: center; min-height: 44px; }
+  .ut-hm-header h1,
+  .ut-f30-header h1 { font-size: 28px; }
+  .ut-hm-actions { width: 100%; }
+  .ut-hm-actions .ut-button { flex: 1 1 0; justify-content: center; }
+  .ut-f30-step { padding: 12px 16px; gap: 12px; }
+  .ut-f30-step .ut-button { padding: 0 14px; }
+  .ut-f30-aside { max-width: none; }
+  .ut-f30-progress { flex: 1 1 100%; }
+  .ut-hm-lead { padding: 10px 18px; }
+}

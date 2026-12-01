@@ -14,7 +14,7 @@ import { initials } from "../people.js";
 import { Icon } from "../shell/icons.jsx";
 import {
   hasBody, hasVideo, kindOf, lessonLength, lessonStates, markVerbs, plainPreview, progressOf,
-  readingLabel, taskCard,
+  externalCard, noMediaNote, readingLabel, taskCard,
 } from "../training.js";
 import { HostedVideo, LessonArticle, LessonAttachment, VideoPoster } from "./media.jsx";
 import { useLabel } from "../useAppearance.js";
@@ -73,6 +73,22 @@ function TaskCard({ lesson, player }) {
           {button.label} ↗
         </a>
       ) : null}
+    </section>
+  );
+}
+
+/* A LESSON THAT LIVES SOMEWHERE ELSE (board StateExternal): Skool, PLACE or eXp, which need their
+   own sign-in and refuse to be framed. A card and a button to open it in a new tab, not a frame. */
+function ExternalCard({ card }) {
+  return (
+    <section className="ut-les-external">
+      <div>
+        <strong>{card.title}</strong>
+        <span>{card.text}</span>
+      </div>
+      <a className="ut-button primary" href={card.url} target="_blank" rel="noopener noreferrer">
+        {card.button} ↗
+      </a>
     </section>
   );
 }
@@ -213,7 +229,11 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   const body = hasBody(lesson);
   // A written lesson is not an empty player, whatever its kind says, and a live session or a task
   // is never a player at all: the server sends it as a link, shown on its own card.
-  const showPlayer = source && lesson.kind !== "reading" && !["live", "task"].includes(lesson.kind);
+  const showPlayer = source && lesson.kind !== "reading" && !["live", "task"].includes(lesson.kind)
+    && player.mode !== "link";
+  // A link that is not a live session or a task: a source that must be opened where it lives.
+  const external = !["live", "task"].includes(lesson.kind) ? externalCard(player) : null;
+  const missing = noMediaNote(lesson, body);
   const eyebrow = [section?.label, `Lesson ${index + 1} of ${lessons.length}`].filter(Boolean).join(" · ");
   const live = kind === "live";
   const task = kind === "task";
@@ -296,17 +316,15 @@ export default function Lesson({ state, setState, config, canConfigure }) {
             <>
               {live ? <LiveCard lesson={lesson} player={lesson.player} /> : null}
               {task ? <TaskCard lesson={lesson} player={lesson.player} /> : null}
+              {external ? <ExternalCard card={external} /> : null}
 
-              {/* A quiet notice, never a frame, and only for a lesson with nothing in it at all.
-                  The way to fix it is shown only to somebody who can. A live session or a task
-                  needs no source, so it never gets one. */}
-              {!source && !body && !live && !task ? (
+              {/* A quiet notice, never a frame (board StateNoMedia): the video or document is not
+                  attached yet, so the written version below is the one to read, or there is
+                  nothing at all. The way to fix it is shown only to somebody who can. A live
+                  session or a task needs no source, so it never gets one. */}
+              {missing || (lesson.kind === "reading" && !body) ? (
                 <p className="ut-note ut-note-empty">
-                  <span>
-                    {lesson.kind === "reading"
-                      ? "This lesson has not been written yet."
-                      : (player.reason || "This lesson has no source attached yet.")}
-                  </span>
+                  <span>{lesson.kind === "reading" ? "This lesson has not been written yet." : missing}</span>
                   {canConfigure ? (
                     <a href="/console/training">
                       {lesson.kind === "reading" ? "Write it in the console →" : "Attach it in the console →"}
@@ -327,7 +345,10 @@ export default function Lesson({ state, setState, config, canConfigure }) {
                 </section>
               ) : null}
 
+              {/* On a phone this bar stays at the bottom of the screen, with the next lesson named
+                  above the buttons (board MobileLesson). */}
               <div className="ut-les-actions">
+                {opens(next) ? <span className="ut-les-nextline">Next · {next.title}</span> : null}
                 {counts ? (
                   <button type="button" aria-pressed={isDone}
                           className={`ut-button ${isDone ? "marked" : "primary"}`}
@@ -339,7 +360,8 @@ export default function Lesson({ state, setState, config, canConfigure }) {
                 {opens(next) ? (
                   <NavLink className="ut-button secondary" to={`/training/${course.id}/${next.id}`}
                            onClick={() => { if (counts) mark(true); }}>
-                    Next: {next.title} →
+                    <span className="ut-les-next-long">Next: {next.title}</span>
+                    <span className="ut-les-next-short">Next lesson</span> →
                   </NavLink>
                 ) : (
                   <NavLink className="ut-button secondary" to={`/training/${course.id}`}>Back to the course</NavLink>

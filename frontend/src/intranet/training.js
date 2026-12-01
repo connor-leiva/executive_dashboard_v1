@@ -190,6 +190,37 @@ export function lessonStates(course, done) {
 
 /* The generated cover a course wears when it has no image (spec 4.3): one of four brand grounds,
    by its place in the library, so neighbouring cards differ and a course keeps its colour. */
+/* A LESSON THAT LIVES SOMEWHERE ELSE (board StateExternal). The server sends a walled source --
+   Skool, PLACE, eXp, which need their own sign-in and refuse to be framed -- as a link with a reason
+   saying so, and any other unplayable source as a plain link. Either way the page offers a card and
+   a button that opens it in a new tab, never an embedded frame the source would refuse. */
+export function externalCard(player) {
+  if (player?.mode !== "link" || !player.url) return null;
+  const name = String(player.label || "").trim();
+  const walled = /has to be opened there/i.test(player.reason || "") && name && !/^the\b/i.test(name);
+  return walled
+    ? { title: `This one happens in ${name}`,
+        text: `${name} needs its own sign-in, so it opens in a new tab. Come back here and mark it done.`,
+        button: `Open ${name}`, url: player.url }
+    : { title: "This lesson opens in a new tab",
+        text: "Come back here and mark it done once you have been through it.",
+        button: "Open the lesson", url: player.url };
+}
+
+/* A LESSON WITH NOTHING ATTACHED YET (board StateNoMedia): a quiet line where the player would be,
+   never an empty frame. With a written body it says the body is the version to read; with nothing
+   at all, the server's own reason. None for a reading lesson, a live session or a task, which are
+   not players, or for anything that has a source. */
+export function noMediaNote(lesson, hasBodyText) {
+  const kind = kindOf(lesson);
+  if (kind === "reading" || kind === "live" || kind === "task" || hasVideo(lesson)) return null;
+  if (hasBodyText) {
+    const noun = kind === "document" ? "document" : "video";
+    return `The ${noun} for this lesson has not been attached yet. The written version is below.`;
+  }
+  return lesson?.player?.reason || "This lesson has no source attached yet.";
+}
+
 /* A TASK LESSON'S CARD (board LessonTask), from fields a lesson already has. No column of its own:
    - the HEADLINE is the first line of the lesson's description, or a plain instruction when the
      author wrote none;

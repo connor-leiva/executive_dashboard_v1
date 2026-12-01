@@ -39,7 +39,8 @@ function LogoSlot({ slot, workspace, palette, upload }) {
   };
   return (
     <div className="pa-logo">
-      <div className="pa-logo-ground" style={{ background: hexValue(palette[slot.ground], DEFAULT_BRAND_PALETTE[slot.ground]) }}>
+      <div className={`pa-logo-ground${slot.ground === "ink" ? " dark" : ""}`}
+           style={{ background: hexValue(palette[slot.ground], DEFAULT_BRAND_PALETTE[slot.ground]) }}>
         {url && broken !== url
           ? <img src={url} alt={`${slot.label} logo`} className={slot.kind === "mark" ? "mark" : ""}
                  onError={() => setBroken(url)} />
@@ -100,7 +101,7 @@ function Preview({ draft, workspace, courses }) {
         <span className="pa-pv-label">Learn</span>
         <strong className="pa-pv-title">{navLabel(a, "training")}</strong>
         <div className="pa-pv-card">
-          <div className="pa-pv-cover"><span>{title}</span></div>
+          <div className="pa-pv-cover"><span className="pa-mark" data-mark={title} aria-hidden="true" /></div>
           <div className="pa-pv-body">
             <strong>{title}</strong>
             <div className="pa-pv-bar"><span /></div>

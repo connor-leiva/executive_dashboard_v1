@@ -166,6 +166,17 @@ function useBootstrap() {
     return () => window.removeEventListener("cc:session-expired", onExpired);
   }, []);
 
+  /* THE PAYLOAD AGAIN, WITHOUT THE LOADING SCREEN. Opening a course is starting it, and the start
+     dates the course's day-released sections: until the payload is read again they would show the
+     unenrolled state, in which every day is open. Read quietly, so nothing on screen blanks. */
+  const reload = useCallback(async () => {
+    if (!API_BASE) return;
+    try {
+      const intranet = await getJSON("/intranet/config");
+      setConfig(mergeDeep(DEFAULT_CONFIG, intranet.config || {}));
+    } catch { /* the next full load has it */ }
+  }, []);
+
   const saveConfig = useCallback(async (patch) => {
     if (!API_BASE) {
       setConfig((prev) => mergeDeep(prev, patch));
@@ -184,6 +195,7 @@ function useBootstrap() {
     error,
     canConfigure: me?.role === "owner" || me?.role === "admin",
     refresh,
+    reload,
     saveConfig,
   };
 }
@@ -378,7 +390,8 @@ function GoalSnapshot({ numbers }) {
         </div>
         {goal ? (
           <>
-            <div className="ut-goal-meter" aria-label="Goal progress">
+            <div className="ut-goal-meter" role="img"
+                 aria-label={`Goal progress: ${formatNumber(closed)} closed and ${formatNumber(pending)} pending of ${formatNumber(goal)}`}>
               <span className="closed" style={{ width: `${Math.min(100, (closed / goal) * 100)}%` }} />
               <span className="pending" style={{ width: `${Math.min(100, (pending / goal) * 100)}%` }} />
             </div>
@@ -701,8 +714,9 @@ function TeamProduction({ team, numbers }) {
     <>
       <FigureCards figures={team} numbers={numbers} team={team} />
       <Panel title="By agent" kicker={`${formatNumber(team.by_agent.length)} with activity`}>
+        {/* The table scrolls sideways on a phone, so its box takes keyboard focus too. */}
         {team.by_agent.length ? (
-          <div className="ut-numbers-scroll">
+          <div className="ut-numbers-scroll" tabIndex={0} role="region" aria-label="Production by agent">
             <table className="ut-numbers-table">
               <thead>
                 <tr>
@@ -1348,7 +1362,7 @@ export default function IntranetApp() {
         <Route path="/wtd/:tab" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/follow-ups" element={<FollowUpsPage me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/training" element={<Library state={training} loaded={trainingLoaded} config={boot.config} canConfigure={boot.canConfigure} />} />
-        <Route path="/training/:courseId" element={<Course state={training} loaded={trainingLoaded} config={boot.config} />} />
+        <Route path="/training/:courseId" element={<Course state={training} loaded={trainingLoaded} config={boot.config} onStarted={boot.reload} />} />
         <Route path="/training/:courseId/:lessonId" element={<Lesson state={training} setState={setTraining} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/p/:pageKey" element={<AuthoredPage config={boot.config} />} />
         <Route path="/onboarding" element={<First30 state={onboarding} setState={setOnboarding} loaded={onboardingLoaded} training={training} trainingLoaded={trainingLoaded} config={boot.config} me={boot.me} />} />

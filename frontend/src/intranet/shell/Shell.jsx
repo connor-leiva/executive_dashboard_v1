@@ -287,6 +287,9 @@ export default function Shell({ me, config, children }) {
   // The workspace's own name for its assistant (the console's Wording tab), else "Ask <name>".
   const askLabel = assistantName(appearance, workspaceName);
   const [navOpen, setNavOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [topLogoBroken, setTopLogoBroken] = useState(false);
+  const topLogo = fileUrl(config?.workspace?.logo_dark_url || "") || "";
   const [collapsed, toggleRail] = useRailState(railStartsCollapsed(appearance));
   const { roleOptions, myRoleName, roleView, chooseRole } = useRoleView(config);
   const navigate = useNavigate();
@@ -321,15 +324,31 @@ export default function Shell({ me, config, children }) {
 
   return (
     <div className={`ut-shell${collapsed ? " rail-collapsed" : ""}`}>
+      {/* The first stop for a keyboard, ahead of the rail: straight to the page itself. */}
+      <a className="ut-skip" href="#ut-content"
+         onClick={(event) => { event.preventDefault(); document.getElementById("ut-content")?.focus(); }}>
+        Skip to content
+      </a>
       {navOpen && <button className="ut-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
       <Rail config={config} workspaceName={workspaceName} askLabel={askLabel}
             open={navOpen} onClose={() => setNavOpen(false)}
             collapsed={collapsed} onToggle={toggleRail} />
       <main className="ut-main">
         <ViewAsBanner me={me} />
-        <header className="ut-topbar">
+        <header className={`ut-topbar${searchOpen ? " search-open" : ""}`}>
           <button className="ut-menu" type="button" onClick={() => setNavOpen(true)} aria-label="Open navigation">
             <span /><span /><span />
+          </button>
+          {/* On a phone the rail is a drawer, so the workspace's mark sits in the bar (board
+              MobileLibrary): the dark logo, which is the one drawn for a light surface. */}
+          <NavLink to="/" className="ut-topbar-brand" aria-label={`${workspaceName}, home`}>
+            {topLogo && !topLogoBroken
+              ? <img src={topLogo} alt="" onError={() => setTopLogoBroken(true)} />
+              : <span>{workspaceName}</span>}
+          </NavLink>
+          <button type="button" className="ut-search-toggle" aria-label={searchOpen ? "Close search" : "Search"}
+                  aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
+            <Icon name={searchOpen ? "close" : "search"} size={20} stroke={1.8} />
           </button>
           <SearchBox config={config} />
           <NavLink className="ut-ask-top" to="/ask" title={`${askLabel} (Ctrl K)`} aria-keyshortcuts="Control+K">
@@ -349,7 +368,7 @@ export default function Shell({ me, config, children }) {
           ) : null}
           <AccountMenu name={name} role={myRoleName || roleView || ""} />
         </header>
-        <div className="ut-page-frame" data-page={activeIdForPath(location.pathname)}>
+        <div className="ut-page-frame" id="ut-content" tabIndex={-1} data-page={activeIdForPath(location.pathname)}>
           {children}
         </div>
       </main>

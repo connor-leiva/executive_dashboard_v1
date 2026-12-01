@@ -485,6 +485,7 @@ input {
 .ut-numbers-scroll {
   overflow-x: auto;
 }
+.ut-numbers-scroll:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .ut-numbers-table {
   width: 100%;

@@ -40,7 +40,7 @@ function Thumb({ course, n, style, number, upload }) {
   return (
     <span className="pa-thumb-cell">
       <span className={`pa-thumb c${n}`}>
-        {src ? <img src={src} alt="" /> : <em>{coverMark(style, course.title, number)}</em>}
+        {src ? <img src={src} alt="" /> : <em className="pa-mark" data-mark={coverMark(style, course.title, number)} aria-hidden="true" />}
       </span>
       <label className="pa-link">
         {course.has_cover ? "Replace" : "Upload"}
@@ -64,7 +64,7 @@ function CardPreview({ draft, course, number, people }) {
   return (
     <div className="pa-preview pa-preview-card" style={previewStyle(draft.palette, a)}>
       <div className="pa-pv-cover tall">
-        {mark ? <span>{mark}</span> : null}
+        {mark ? <span className="pa-mark" data-mark={mark} aria-hidden="true" /> : null}
         <span className="pa-pv-chips">
           <b>Course</b>
           {fields.required && course?.required_for_onboarding ? <b className="dark">Required</b> : null}
@@ -133,7 +133,7 @@ export default function CoursesTab({ draft, setDraft, courses, members, coverUpl
                         className={style === o.key ? "on" : ""}
                         onClick={() => apply((x) => setChoice(x, "library", "cover_style", o.key))}>
                   <span className="pa-cover-sample">
-                    <em>{coverMark(o.key, featured?.title || "Course", featured ? numberOf(featured) : 1)}</em>
+                    <em className="pa-mark" data-mark={coverMark(o.key, featured?.title || "Course", featured ? numberOf(featured) : 1)} aria-hidden="true" />
                   </span>
                   <strong>{o.label}</strong>
                 </button>

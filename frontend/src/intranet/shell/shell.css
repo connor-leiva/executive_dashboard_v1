@@ -420,6 +420,63 @@
   .ut-viewing { display: none; }
 }
 
+/* Skip to content: off screen until a keyboard reaches it. */
+.ut-skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 80;
+  padding: 10px 16px;
+  border-radius: var(--rs);
+  background: var(--ink);
+  color: var(--onink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.ut-skip:focus { top: 12px; outline: 2px solid var(--brand); outline-offset: 2px; }
+.ut-page-frame:focus { outline: none; }
+
+/* The workspace's mark in the bar and a search button: phones only. */
+.ut-topbar-brand,
+.ut-search-toggle { display: none; }
+
+@media (max-width: 900px) {
+  .ut-topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ut-topbar-brand img { height: 28px; max-width: 150px; object-fit: contain; object-position: left center; }
+  .ut-topbar-brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* A phone: the search field opens from its button onto a row of its own (board MobileLibrary). */
+@media (max-width: 600px) {
+  .ut-topbar { flex-wrap: wrap; }
+  .ut-topbar-brand { flex: 1 1 0; }
+  .ut-profile { padding: 0; min-width: 44px; min-height: 44px; justify-content: center; }
+  .ut-search-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--rs);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .ut-search-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .ut-topbar .ut-search { display: none; }
+  .ut-topbar.search-open .ut-search { display: flex; order: 10; flex: 1 1 100%; }
+  .ut-ask-top { width: 44px; height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ut-rail { transition: none; }
 }

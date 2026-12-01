@@ -6,7 +6,7 @@ import {
   attachmentDownloadName, categoriesUniform, courseDayLabel, courseLength, courseShape,
   courseStatus, coverIndex, kindCounts, kindOf, lessonPlaceLabel, lessonPreview, lessonStates,
   markVerbs, orderNote, progressOf, requirementMixed, restoreRoleView, runtime, sectionPill,
-  TASK_FALLBACK, taskButtonLabel, taskCard,
+  TASK_FALLBACK, externalCard, noMediaNote, taskButtonLabel, taskCard,
 } from "./training.js";
 
 test("a course is found even when its lessons would fill the cap", () => {
@@ -263,4 +263,28 @@ test("a button label that starts with a verb is used as written, without a trail
   assert.equal(taskButtonLabel("  "), "Open the link");
   assert.equal(taskCard({ source_label: "Watch the replay ↗" }, { mode: "link", url: "https://x.test" }).button.label,
     "Watch the replay");
+});
+
+test("a walled source is a card that opens it in a new tab, never a frame (board StateExternal)", () => {
+  const skool = externalCard({ mode: "link", url: "https://www.skool.com/x", label: "Skool",
+    reason: "This lesson lives in Skool, which has to be opened there." });
+  assert.equal(skool.title, "This one happens in Skool");
+  assert.match(skool.text, /^Skool needs its own sign-in/);
+  assert.equal(skool.button, "Open Skool");
+  const plain = externalCard({ mode: "link", url: "https://example.test/v", label: "the video",
+    reason: "This source opens in a new tab." });
+  assert.equal(plain.title, "This lesson opens in a new tab");
+  assert.equal(plain.button, "Open the lesson");
+  assert.equal(externalCard({ mode: "iframe", url: "https://www.loom.com/embed/x" }), null);
+  assert.equal(externalCard(null), null);
+});
+
+test("nothing attached: a quiet line that points at the written version when there is one", () => {
+  const doc = { kind: "document", player: { mode: "none", reason: "This lesson has no source attached yet." } };
+  assert.equal(noMediaNote(doc, true), "The document for this lesson has not been attached yet. The written version is below.");
+  assert.equal(noMediaNote(doc, false), "This lesson has no source attached yet.");
+  assert.match(noMediaNote({ kind: "video", player: { mode: "none" } }, true), /^The video for this lesson/);
+  assert.equal(noMediaNote({ kind: "reading", player: null }, false), null);
+  assert.equal(noMediaNote({ kind: "task", player: null }, false), null);
+  assert.equal(noMediaNote({ kind: "video", player: { mode: "iframe", url: "x" } }, false), null);
 });
