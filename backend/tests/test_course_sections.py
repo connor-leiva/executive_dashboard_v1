@@ -243,6 +243,23 @@ def test_the_day_counter_does_not_run_past_the_course():
     assert cs.day_number(dt.date(2026, 9, 7), TODAY, day_count=5) == 3
 
 
+def test_no_day_is_reported_once_the_member_is_past_the_last_day():
+    """Spec 8, fix 1: past the last day-released section there is no day to report.
+    "Day 5 of 5" eighty days on is the same lie as "Day 82 of 5", told more politely."""
+    assert cs.day_number(dt.date(2026, 6, 19), TODAY, day_count=5, last=5) is None
+    # The last day itself still reports, and so does every day before it.
+    five_days_ago = TODAY - dt.timedelta(days=4)
+    assert cs.day_number(five_days_ago, TODAY, day_count=5, last=5) == 5
+    assert cs.day_number(dt.date(2026, 9, 7), TODAY, day_count=5, last=5) == 3
+
+
+def test_the_last_day_is_the_later_of_the_sections_and_the_latest_release():
+    from types import SimpleNamespace as NS
+    assert cs.last_day([NS(release_rule="immediate", release_day=None)] * 5) == 5
+    assert cs.last_day([NS(release_rule="day_n", release_day=n) for n in (1, 3, 7)]) == 7
+    assert cs.last_day([]) == 0
+
+
 def test_today_is_the_workspaces_day_not_utcs():
     """At 6pm Mountain the UTC date has already rolled over. A member told they are overdue
     during the afternoon they were given is the product losing an argument it started."""

@@ -113,6 +113,19 @@ def test_markdown_keeps_the_tags_a_lesson_body_is_allowed_to_store():
     assert "<h3>" in markdown_to_html("#### Deep\n")
 
 
+def test_a_rule_and_a_list_never_reach_the_member_as_characters():
+    """Spec 8, fix 4: Base Camp lesson 1 showed a literal `---` and `- item`. The converter
+    is what turns them into a rule and a list, so it is tested here directly, not only through
+    lesson_richtext.present()."""
+    html = markdown_to_html("Standards below.\n\n---\n\n- On time\n- In person\n---\n")
+    assert html.count("<hr>") == 2
+    assert "<ul>" in html and "<li>On time</li>" in html and "<li>In person</li>" in html
+    assert "---" not in html and "- On" not in html
+    # Tight to the paragraph above it, as Skool exports it.
+    tight = markdown_to_html("Standards below.\n- On time\n---")
+    assert "<li>On time</li>" in tight and "<hr>" in tight and "---" not in tight
+
+
 def test_markdown_renders_images_links_quotes_and_bold_inside_links():
     html = markdown_to_html(
         "See [**the fee**](https://example.com/fee).\n\n"

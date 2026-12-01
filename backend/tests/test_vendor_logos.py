@@ -35,6 +35,9 @@ def _resolve(names: list[str]) -> dict[str, str | None]:
     source = re.sub(r'^import\s+(\w+)\s+from\s+"([^"]+)";\s*$',
                     lambda m: f'const {m.group(1)} = "{Path(m.group(2)).name}";',
                     source, flags=re.M)
+    # The word table lives in constants.js (pure data, no imports), so point node at the real file.
+    source = re.sub(r'from\s+"\./constants\.js";',
+                    lambda m: f'from "{(SRC / "constants.js").as_uri()}";', source)
     script = source + "\nconsole.log(JSON.stringify(" + json.dumps(names) \
         + ".map((n) => [n, logoFor(n)])));\n"
     out = subprocess.run(["node", "--input-type=module", "-e", script],

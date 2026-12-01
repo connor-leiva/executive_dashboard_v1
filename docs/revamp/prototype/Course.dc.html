@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Course page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+</style>
+</helmet>
+<div class="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 auto; background: var(--rail)">
+<div style="position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rail2) transparent">
+<dc-import name="Rail" tenant="{{tenant}}" active="training" hint-size="256px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="position: sticky; top: 0; z-index: 20">
+<dc-import name="TopBar" tenant="{{tenant}}" hint-size="100%,68px"></dc-import>
+</div>
+<main style="width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 40px 72px; display: flex; flex-direction: column; gap: 24px">
+
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute)">
+<a href="{{libHref}}" style="font-weight: 500; color: var(--ink)">{{libName}}</a>
+<span aria-hidden="true">/</span>
+<span>{{c.title}}</span>
+</nav>
+
+<section style="position: relative; overflow: hidden; background: var(--c1); color: #fff; border-radius: var(--r); padding: 40px 44px 36px; display: flex; flex-direction: column; gap: 14px">
+<span class="h" aria-hidden="true" style="position: absolute; right: -10px; bottom: -52px; font-size: 220px; line-height: 1; white-space: nowrap; color: var(--c1w)">{{c.mark}}</span>
+<div style="position: relative; display: flex; flex-wrap: wrap; gap: 8px">
+<span style="background: #fff; color: var(--ink); border-radius: var(--rb); padding: 5px 12px; font-size: 12px; font-weight: 600">{{c.cat}}</span>
+<span style="border: 1px solid rgba(255,255,255,.5); border-radius: var(--rb); padding: 4px 12px; font-size: 12px; font-weight: 500">Required for onboarding</span>
+</div>
+<h1 class="h" style="position: relative; font-size: 46px; line-height: 1.05; color: #fff">{{c.title}}</h1>
+<p style="position: relative; margin: 0; max-width: 600px; font-size: 16px; line-height: 1.5">{{c.summary}}</p>
+<div style="position: relative; display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 8px; font-size: 13.5px">
+<span>{{c.lessons}}</span><span aria-hidden="true">·</span><span>{{c.dur}}</span><span aria-hidden="true">·</span><span>{{c.shape}}</span><span aria-hidden="true">·</span><span>Led by [Course lead]</span>
+</div>
+</section>
+
+<sc-if value="{{ finished }}" hint-placeholder-val="{{ false }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 24px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px">
+<span aria-hidden="true" style="width: 48px; height: 48px; border-radius: var(--rb); background: var(--bar); color: #fff; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>
+<div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 2px">
+<h2 class="h" style="font-size: 20px">You finished {{c.title}}</h2>
+<span style="color: var(--mute)">Every lesson is done. Come back any time; your place and your notes stay put.</span>
+</div>
+<a href="{{libHref}}" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Next: {{c.nextCourse}} →</a>
+</section>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px">
+<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h" style="font-size: 20px">About this course</h2>
+<p style="margin: 0; max-width: 680px; font-size: 15px; line-height: 1.6; text-wrap: pretty">{{c.about}}</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 class="h" style="font-size: 20px">Course content</h2>
+<span style="font-size: 13px; color: var(--mute)">{{c.orderNote}}</span>
+</div>
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="5">
+<div style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden">
+<button type="button" onClick="{{ s.toggle }}" aria-expanded="{{s.exp}}" style="width: 100%; min-height: 68px; padding: 14px 20px; background: transparent; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; text-align: left">
+<span class="eb" style="flex: 0 0 auto; min-width: 74px; padding: 6px 10px; background: var(--soft); color: var(--deep); border-radius: var(--rs); text-align: center">{{s.label}}</span>
+<span style="flex: 1 1 220px; display: flex; flex-direction: column; min-width: 0">
+<strong class="h" style="font-size: 16.5px; line-height: 1.3">{{s.name}}</strong>
+<span style="font-size: 13px; color: var(--mute)">{{s.meta}}</span>
+</span>
+<span style="flex: 0 0 auto; padding: 4px 12px; border-radius: var(--rb); font-size: 12px; font-weight: 600; background: {{s.pbg}}; color: {{s.pfg}}; border: 1px solid {{s.pbd}}">{{s.pill}}</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; color: var(--mute)"><path d="{{s.chev}}"></path></svg>
+</button>
+<sc-if value="{{ s.open }}" hint-placeholder-val="{{ false }}">
+<div style="border-top: 1px solid var(--hair); display: flex; flex-direction: column">
+<sc-for list="{{s.lessons}}" as="l" hint-placeholder-count="6">
+<a href="{{l.href}}" aria-disabled="{{l.dis}}" style="min-height: 54px; padding: 9px 20px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--hair); background: {{l.rowbg}}; opacity: {{l.op}}">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 24px; height: 24px; border-radius: 999px; border: 2px solid {{l.sbd}}; background: {{l.sbg}}; color: {{l.sfg}}; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{l.sd}}"></path></svg></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<strong style="font-weight: {{l.tw}}; color: var(--ink)">{{l.title}}</strong>
+<sc-if value="{{ l.hasSub }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: var(--mute)">{{l.sub}}</span></sc-if>
+</span>
+<span style="flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--wash); border-radius: var(--rb); font-size: 12px; font-weight: 500; color: var(--body)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{l.kd}}"></path></svg>{{l.kind}}</span>
+<span style="flex: 0 0 52px; text-align: right; font-size: 12.5px; color: var(--mute)">{{l.dur}}</span>
+</a>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</section>
+</div>
+
+<aside style="flex: 1 1 280px; max-width: 360px; display: flex; flex-direction: column; gap: 20px">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<span class="eb">Your progress</span>
+<div style="display: flex; align-items: baseline; gap: 8px"><strong class="h" style="font-size: 34px; line-height: 1">{{p.pct}}</strong><span style="color: var(--mute)">{{p.count}}</span></div>
+<div style="height: 8px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div style="height: 100%; width: {{p.pct}}; background: var(--bar)"></div></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-top: 4px">
+<span style="font-size: 12px; color: var(--mute)">{{p.nextLabel}}</span>
+<strong style="font-weight: 600; color: var(--ink)">{{p.next}}</strong>
+</div>
+<a href="Lesson.dc.html" style="display: flex; align-items: center; justify-content: center; height: 46px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">{{p.cta}}</a>
+</section>
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<span class="eb">In this course</span>
+<sc-for list="{{mix}}" as="m" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="width: 32px; height: 32px; border-radius: var(--rs); background: var(--soft); color: var(--deep); display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{m.d}}"></path></svg></span>
+<span style="flex: 1">{{m.label}}</span>
+<strong style="font-weight: 600; color: var(--ink)">{{m.n}}</strong>
+</div>
+</sc-for>
+</section>
+</aside>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tenant":{"editor":"enum","options":["utah-life","sympli"],"default":"utah-life"},"variant":{"editor":"enum","options":["default","locked","finished"],"default":"default"},"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() {
+const sy = this.props.tenant === 'sympli';
+const v = this.props.variant || 'default';
+const K = { video: ['Video','M8 5v14l11-7z','Lesson.dc.html'], reading: ['Reading','M5 6h14M5 10h14M5 14h9M5 18h11','LessonReading.dc.html'],
+document: ['Document','M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5','LessonReading.dc.html'],
+live: ['Live session','M4 6h16v14H4zm0 4h16M8 3v4m8-4v4','LessonLive.dc.html'], task: ['Task','M9 12l2 2 4-4M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z','LessonTask.dc.html'] };
+const ul = [
+['Day 1','Start Here','14m',[
+['Base Camp Standard: Confirming Accountability','document','2 pages',1,''],['Login to Skool','task','',1,''],['Watch: Welcome to the Utah Life','video','3 min',1,''],
+['Daily Expectations & EOD Submissions','reading','1 min',1,''],['Attend: Morning Huddle','live','',1,''],['Login to Our Place','task','',1,''],
+['Login to PLACE Academy','task','',1,''],['Login to Follow-Up Boss','task','',1,''],['Attend: ‘The Real Estate Process’ with Justin','live','',1,'Justin Nelson'],
+['Attend: Operations At A Glance','live','',1,''],['Watch: ‘Social Proof’ with Nick','video','',1,'Nick'],['Watch: PLACE Lead Gen Wheel Overview','video','',1,''],
+['Win Your Day with Follow Up Boss (FUB)','reading','1 min',0,''],['Attend: Justin Time','live','',0,'Justin Nelson'],['Add 25 SOI to your database','task','',0,''],
+['Assignment: Read The Compound Effect, Chapter 1','task','',0,'']]],
+['Day 2','Scripts & Sphere Lead Gen','9m',[
+['Participate: Team Led Role-Play','live','',1,''],['Attend: Group Takeaways','live','',1,''],['Bookmark: Gmail, Calendar, and Slack','task','',1,''],
+['Watch: Follow Up Boss, Getting Started','video','',1,''],['Participate: Agent-Led LPMAMA Script and Role Play','live','',1,''],['LPMAMA: Individual Conversational Practice','task','',1,''],
+['Complete: Productivity Block','task','',1,''],['Activity: Lead Gen Time','task','',1,''],['[3 more lessons from the live course]','reading','',0,'']], 10, 11],
+['Day 3','Open Houses & Pond Scripts','7m',[['[9 lessons from the live course]','reading','',0,'']], 0, 9],
+['Day 4','Buyer Presentation','1h 54m',[
+['Watch: Buyer Presentation 101 with Nick','video','55 min',0,'Nick'],['Activity: Lead Gen Time','task','',0,''],['Complete: Productivity Block','task','',0,''],['Complete: Add 25 SOI','task','',0,''],
+['Read: Compound Effect Chapter 4','task','',0,''],['Complete: Practice Buyer 101','video','55 min',0,''],['Register on your own website','task','',0,'']]],
+['Day 5','Wrap-Up & Agent Profiles','9m',[['[10 lessons from the live course]','reading','',0,'']], 0, 10]
+];
+const syn = [
+['Module 1','Welcome to Sympli','35m',[['Watch: How Sympli works','video','8 min',1,''],['Meet your team lead','live','',1,''],['Set up Arive and email','task','',1,''],['Our promise to borrowers','reading','4 min',1,'']]],
+['Module 2','Your first file','1h 10m',[['Watch: Reading a credit report','video','12 min',1,''],['Watch: Income and assets','video','15 min',1,''],['Shadow a pre-approval call','live','',1,''],['Loan estimate walkthrough','document','6 pages',1,''],['Quote three scenarios','task','',1,''],
+['Watch: Structuring a pre-approval','video','14 min',0,''],['Submit your first file with a mentor','task','',0,''],['Attend: Friday pipeline review','live','',0,'']]],
+['Module 3','Working with agents','45m',[['[6 lessons, sample tenant]','reading','',0,'']], 0, 6],
+['Module 4','Closing and beyond','40m',[['[6 lessons, sample tenant]','reading','',0,'']], 0, 6]
+];
+const st = this.state || {};
+const src = sy ? syn : ul;
+const cur = sy ? 1 : 0;
+const openIdx = st.open === undefined ? (v === 'finished' ? -1 : cur) : st.open;
+let seenNext = false;
+const sections = src.map((s, i) => {
+const total = s[5] || s[3].length;
+const locked = v === 'locked' && i > cur;
+const done = v === 'finished' ? total : locked ? 0 : (s[4] !== undefined ? s[4] : s[3].filter((l) => l[3]).length);
+const state = done === total ? 'Complete' : locked ? 'Locked' : done > 0 ? 'In progress' : 'Not started';
+const notes = ['', 'Opens Wed', 'Opens Thu', 'Opens Fri', 'Opens Mon'];
+const lessons = s[3].map((l) => {
+const isDone = v === 'finished' || (!!l[3] && !locked);
+const isNext = !isDone && !seenNext && !locked;
+if (isNext) seenNext = true;
+const seqLock = v === 'locked' && !isDone && !isNext;
+const lock = locked || seqLock;
+const k = K[l[1]];
+return { title: l[0], kind: k[0], kd: k[1], dur: l[2], href: lock ? '#' : k[2], dis: lock ? 'true' : 'false',
+sub: lock ? (locked ? 'This section has not opened yet' : 'Finish the lesson before this one first') : (isNext ? 'Up next' + (l[4] ? ' · with ' + l[4] : '') : (l[4] ? 'With ' + l[4] : '')),
+hasSub: lock || isNext || !!l[4], tw: isNext ? 600 : 500, op: lock ? 0.62 : 1, rowbg: isNext ? 'var(--wash)' : 'transparent',
+sbg: isDone ? 'var(--bar)' : lock ? 'var(--wash)' : 'transparent', sbd: isDone || isNext ? 'var(--bar)' : 'var(--line)', sfg: isDone ? '#fff' : isNext ? 'var(--bar)' : 'var(--mute)',
+sd: isDone ? 'M5 12l5 5 9-10' : lock ? 'M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z' : isNext ? 'M9 7l7 5-7 5z' : '' };
+});
+const open = openIdx === i;
+return { label: s[0], name: s[1], meta: done + ' of ' + total + ' done · ' + s[2] + (locked ? ' · ' + notes[i] : ''), pill: state, lessons: lessons, open: open, exp: open ? 'true' : 'false',
+chev: open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6', toggle: () => this.setState({ open: open ? -1 : i }),
+pbg: state === 'In progress' ? 'var(--brand)' : state === 'Complete' ? 'var(--soft)' : 'transparent',
+pfg: state === 'In progress' ? 'var(--onbrand)' : state === 'Complete' ? 'var(--deep)' : 'var(--mute)',
+pbd: state === 'In progress' ? 'var(--brand)' : state === 'Complete' ? 'var(--soft)' : 'var(--line)' };
+});
+const fin = v === 'finished';
+const c = sy ? { title: 'New Loan Officer Launch', cat: 'Onboarding', mark: '01', lessons: '24 lessons', dur: '3h 10m', shape: '4 modules', nextCourse: 'Arive Essentials',
+summary: 'Your first weeks at Sympli: the systems, the people and your first file.', orderNote: 'Work through each module in order',
+about: 'Sample course for a second tenant. It uses the same course page with Sympli’s colours, square corners, type and wording, and it calls its sections modules instead of days.' }
+: { title: 'Base Camp', cat: 'Hello Week', mark: 'BASE CAMP', lessons: '53 lessons', dur: '2h 41m', shape: '5 days', nextCourse: 'Welcome to Utah Life',
+summary: 'Your first week at Utah Life starts here. Meet the team, share your goals and get comfortable in your new space.', orderNote: 'A new day opens each morning of Hello Week',
+about: 'Base Camp is all about connection, culture and community. You’ll learn what Utah Life is all about, how we work, grow and support each other. Take this time to explore, introduce yourself and start building the relationships that will help you thrive. Welcome home to Utah Life.' };
+const p = fin ? { pct: '100%', count: sy ? '24 of 24 lessons' : '53 of 53 lessons', nextLabel: 'Finished', next: 'Every lesson complete', cta: 'Review from the start' }
+: sy ? { pct: '38%', count: '9 of 24 lessons', nextLabel: 'Up next · Module 2', next: 'Watch: Structuring a pre-approval', cta: 'Resume lesson' }
+: { pct: '42%', count: '22 of 53 lessons', nextLabel: 'Up next · Day 1', next: 'Win Your Day with Follow Up Boss (FUB)', cta: 'Resume lesson' };
+const mix = (sy ? [['video','Videos',9],['reading','Readings and documents',5],['live','Live sessions',4],['task','Tasks',6]] : [['video','Videos',8],['reading','Readings and documents',9],['live','Live sessions',13],['task','Tasks',23]])
+.map((m) => ({ d: K[m[0]][1], label: m[1], n: m[2] }));
+return { theme: sy ? 't-sy' : '', tenant: sy ? 'sympli' : 'utah-life', c: c, p: p, mix: mix, sections: sections, finished: fin,
+libName: sy ? 'Academy' : 'Training library', libHref: sy ? 'SympliLibrary.dc.html' : 'Main.dc.html' };
+}
+}
+</script>
+</body>
+</html>

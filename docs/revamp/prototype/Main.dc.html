@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+</style>
+</helmet>
+<div class="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 auto; background: var(--rail)">
+<div style="position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rail2) transparent">
+<dc-import name="Rail" tenant="{{tenant}}" active="training" collapsed="{{collapsed}}" hint-size="256px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="position: sticky; top: 0; z-index: 20">
+<dc-import name="TopBar" tenant="{{tenant}}" hint-size="100%,68px"></dc-import>
+</div>
+<main style="width: 100%; max-width: 1180px; margin: 0 auto; padding: 36px 40px 72px; display: flex; flex-direction: column; gap: 28px">
+
+<header style="display: flex; flex-direction: column; gap: 8px">
+<span class="eb">Learn</span>
+<h1 class="h" style="font-size: 34px; line-height: 1.1">{{pageTitle}}</h1>
+<p style="margin: 0; max-width: 560px; font-size: 15px; color: var(--mute)">{{blurb}}</p>
+</header>
+
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 72px 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--bar)"><path d="M3 9l9-5 9 5-9 5-9-5zm4 2.5V16c1.5 1.5 3.2 2 5 2s3.5-.5 5-2v-4.5"></path></svg>
+<h2 class="h" style="font-size: 22px">Nothing published yet</h2>
+<p style="margin: 0; max-width: 420px; color: var(--mute)">Courses appear here once an admin publishes them in the console. You are an owner, so you can add the first one now.</p>
+<a href="ConsoleCourses.dc.html" style="margin-top: 6px; display: inline-flex; align-items: center; height: 44px; padding: 0 20px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Open the console</a>
+</section>
+</sc-if>
+
+<sc-if value="{{ full }}" hint-placeholder-val="{{ true }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 300px; min-height: 220px; background: var(--c1); position: relative; overflow: hidden">
+<span class="h" aria-hidden="true" style="position: absolute; left: 20px; bottom: -34px; font-size: 150px; line-height: 1; white-space: nowrap; color: var(--c1w)">{{r.mark}}</span>
+<span style="position: absolute; left: 20px; top: 20px; background: var(--card); color: var(--ink); border-radius: var(--rb); padding: 5px 12px; font-size: 12px; font-weight: 600">{{r.cat}}</span>
+</div>
+<div style="flex: 2 1 420px; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px">
+<span class="eb">Pick up where you left off</span>
+<h2 class="h" style="font-size: 28px; line-height: 1.15">{{r.title}}</h2>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--wash); border-radius: var(--rs)">
+<span style="flex: 0 0 auto; width: 36px; height: 36px; border-radius: var(--rs); background: var(--soft); color: var(--deep); display: flex; align-items: center; justify-content: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path></svg>
+</span>
+<div style="display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 12px; color: var(--mute)">Up next · {{r.where}}</span>
+<strong style="font-weight: 600; color: var(--ink)">{{r.next}}</strong>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="flex: 1; height: 8px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div style="height: 100%; width: {{r.pct}}; background: var(--bar)"></div></div>
+<span style="font-size: 13px; color: var(--mute); white-space: nowrap">{{r.count}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px">
+<a href="Lesson.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Resume lesson
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></a>
+<a href="Course.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--rb); font-weight: 600; color: var(--ink)">View course</a>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; border-bottom: 1px solid var(--line)">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 26px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{ t.pick }}" style="background: none; border: 0; border-bottom: 2px solid {{t.bd}}; margin-bottom: -1px; padding: 10px 0 12px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; color: {{t.fg}}">{{t.label}}<span style="font-size: 12px; font-weight: 500; color: var(--mute)">{{t.n}}</span></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 10px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="3">
+<button type="button" onClick="{{ c.pick }}" style="height: 32px; padding: 0 14px; border-radius: var(--rb); border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 13px; font-weight: 500">{{c.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{ none }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 48px 24px; text-align: center; color: var(--mute); background: var(--card); border: 1px dashed var(--line); border-radius: var(--r)">Nothing in this view yet. Finish a course and it lands here.</p>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 22px">
+<sc-for list="{{courses}}" as="c" hint-placeholder-count="6">
+<a href="Course.dc.html" style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 140px; background: {{c.bg}}; position: relative; overflow: hidden">
+<span class="h" aria-hidden="true" style="position: absolute; left: 14px; bottom: -20px; font-size: 96px; line-height: 1; white-space: nowrap; color: {{c.wm}}">{{c.mark}}</span>
+<span style="position: absolute; left: 14px; top: 14px; display: flex; gap: 6px">
+<span style="background: var(--card); color: var(--ink); border-radius: var(--rb); padding: 4px 10px; font-size: 11.5px; font-weight: 600">{{c.media}}</span>
+<sc-if value="{{ c.required }}" hint-placeholder-val="{{ false }}"><span style="background: var(--ink); color: #fff; border-radius: var(--rb); padding: 4px 10px; font-size: 11.5px; font-weight: 600">Required</span></sc-if>
+</span>
+</div>
+<div style="padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1">
+<span class="eb">{{c.cat}}</span>
+<h3 class="h" style="font-size: 18px; line-height: 1.25">{{c.title}}</h3>
+<p style="margin: 0; font-size: 13.5px; color: var(--mute); text-wrap: pretty">{{c.summary}}</p>
+<span style="margin-top: auto; padding-top: 10px; font-size: 13px; color: var(--body)">{{c.meta}}</span>
+</div>
+<div style="padding: 12px 20px 16px; border-top: 1px solid var(--hair); display: flex; align-items: center; gap: 12px">
+<div style="flex: 1; height: 6px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div style="height: 100%; width: {{c.pct}}; background: var(--bar)"></div></div>
+<span style="font-size: 12.5px; color: var(--mute); white-space: nowrap">{{c.state}}</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap">{{c.cta}} →</span>
+</div>
+</a>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tenant":{"editor":"enum","options":["utah-life","sympli"],"default":"utah-life"},"collapsed":{"editor":"boolean","default":false},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1760}}'>
+class Component extends DCLogic {
+renderVals() {
+const sy = this.props.tenant === 'sympli';
+const rows = sy ? [
+['New Loan Officer Launch','Onboarding','Video + reading',24,'3h 10m',9,true,1,'01','Your first weeks at Sympli: systems, people and your first file.'],
+['Arive Essentials','Systems','Video',12,'1h 05m',12,false,2,'02','Pipeline, pricing and disclosures inside Arive.'],
+['Agent Partner Playbook','Sales','Video + reading',9,'',0,false,3,'03','How we earn and keep agent relationships.'],
+['Loan Programs 101','Product','Reading',14,'2h 20m',3,false,4,'04','Conventional, FHA, VA and USDA in plain terms.'],
+['Compliance Basics','Compliance','Reading',8,'',0,true,1,'05','What you can say, send and promise.'],
+['Pre-Approval Conversations','Sales','Video',6,'48m',0,false,2,'06','The first call with a borrower, start to finish.']
+] : [
+['Base Camp','Hello Week','Video + reading',53,'2h 41m',22,true,1,'BASE CAMP','Your first week: meet the team, learn how we work and get comfortable in your new space.'],
+['Welcome to Utah Life','Training','Reading',10,'12m',6,false,3,'WELCOME','What Utah Life is about and how we support each other.'],
+['Join eXp','Training','Reading',10,'10m',0,false,2,'JOIN','The steps to bring your license and accounts over to eXp.'],
+['Onboarding','Training','Video + reading',47,'43m',7,true,4,'ONBOARD','Accounts, tools and setup, from first login to first lead.'],
+['Sales Relevancy','Training','Video + reading',12,'',0,false,1,'SALES','Scripts and practice for the conversations that matter.'],
+['Lead Flow + CRM Mastery','Training','Video + reading',4,'',1,false,2,'LEADS','Where leads come from and how to work them in Follow Up Boss.'],
+['Buyer Process','Training','Reading',9,'',0,false,3,'BUYERS','From first consult to closing day with a buyer.'],
+['Listing Process','Training','Video + reading',11,'',0,false,4,'LISTINGS','From listing appointment to sold.']
+];
+const all = rows.map((x) => {
+const pct = Math.round((x[5] / x[3]) * 100);
+const st = x[5] === 0 ? 'new' : x[5] === x[3] ? 'done' : 'prog';
+return { title: x[0], cat: x[1], media: x[2], required: x[6], mark: x[8], summary: x[9], st: st,
+meta: x[3] + ' lessons' + (x[4] ? ' · ' + x[4] : ''), pct: pct + '%',
+state: st === 'new' ? 'Not started' : st === 'done' ? 'Completed' : pct + '% complete',
+cta: st === 'new' ? 'Start' : st === 'done' ? 'Review' : 'Resume',
+bg: 'var(--c' + x[7] + ')', wm: 'var(--c' + x[7] + 'w)' };
+});
+const s = Object.assign({ status: 'all', cat: 'All' }, this.state || {});
+const inCat = all.filter((c) => s.cat === 'All' || c.cat === s.cat);
+const courses = inCat.filter((c) => s.status === 'all' || c.st === s.status);
+const tabs = [['all','All courses'],['prog','In progress'],['new','Not started'],['done','Completed']].map((t) => ({
+label: t[1], n: inCat.filter((c) => t[0] === 'all' || c.st === t[0]).length,
+fg: s.status === t[0] ? 'var(--ink)' : 'var(--mute)', bd: s.status === t[0] ? 'var(--bar)' : 'transparent',
+pick: () => this.setState({ status: t[0] }) }));
+const cats = ['All'].concat(all.map((c) => c.cat).filter((v, i, a) => a.indexOf(v) === i));
+const chips = cats.map((c) => ({ label: c, pick: () => this.setState({ cat: c }),
+bg: s.cat === c ? 'var(--ink)' : 'var(--card)', fg: s.cat === c ? '#fff' : 'var(--body)', bd: s.cat === c ? 'var(--ink)' : 'var(--line)' }));
+const empty = this.props.empty === true;
+return { theme: sy ? 't-sy' : '', tenant: sy ? 'sympli' : 'utah-life', collapsed: this.props.collapsed === true,
+pageTitle: sy ? 'Academy' : 'Training library',
+blurb: sy ? 'Everything a Sympli loan officer needs, in the order you will need it.' : 'Everything we teach, in the order we teach it. Start where you are, not where you think you should be.',
+empty: empty, full: !empty, none: !empty && courses.length === 0, courses: courses, tabs: tabs, chips: chips,
+r: sy ? { mark: '01', cat: 'Onboarding', title: 'New Loan Officer Launch', where: 'Module 2 · Your first file', next: 'Watch: Structuring a pre-approval', pct: '38%', count: '9 of 24 lessons' }
+: { mark: 'BASE CAMP', cat: 'Hello Week', title: 'Base Camp', where: 'Day 1 · Start Here', next: 'Win Your Day with Follow Up Boss (FUB)', pct: '42%', count: '22 of 53 lessons' } };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mobile lesson player</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45; display: flex; flex-direction: column">
+
+<div style="flex: 0 0 60px; padding: 0 12px 0 8px; background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px">
+<a href="MobileCourse.dc.html" aria-label="Back to Base Camp" style="width: 44px; height: 44px; color: var(--ink); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25"><strong style="font-weight: 600; color: var(--ink)">Base Camp</strong><span style="font-size: 12px; color: var(--mute)">Day 1 · Lesson 3 of 53</span></span>
+<button type="button" aria-label="Course outline" style="width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"></path></svg></button>
+</div>
+
+<div style="flex: 0 0 auto; position: relative; aspect-ratio: 16 / 9; background: var(--rail); overflow: hidden; display: flex; align-items: center; justify-content: center">
+<span class="h" aria-hidden="true" style="position: absolute; left: 12px; bottom: 26px; font-size: 76px; line-height: 1; white-space: nowrap; color: var(--rail2)">WELCOME</span>
+<button type="button" aria-label="Play video" style="position: relative; width: 60px; height: 60px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></button>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 12px"><span>0:00</span><div style="flex: 1; height: 4px; background: rgba(255,255,255,.28); border-radius: 999px"></div><span>3:00</span></div>
+</div>
+
+<div style="flex: 1 1 auto; min-height: 0; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--soft); color: var(--deep); border-radius: var(--rb); font-size: 12px; font-weight: 600"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>Video · 3 min</span>
+<h1 class="h" style="font-size: 25px; line-height: 1.15">Watch: Welcome to the Utah Life</h1>
+<p style="margin: 0; font-size: 15.5px; line-height: 1.6">A short welcome from the team before your first day gets going.</p>
+<a href="#" style="padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); display: flex; align-items: center; gap: 12px">
+<span class="eb" style="padding: 6px 8px; background: var(--soft); color: var(--deep); border-radius: var(--rs)">PDF</span>
+<span style="flex: 1; display: flex; flex-direction: column"><strong style="font-weight: 600; color: var(--ink)">[Handout name]</strong><span style="font-size: 12.5px; color: var(--mute)">[File size]</span></span>
+</a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: var(--deep)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Ask about this lesson</a>
+</div>
+
+<div style="flex: 0 0 auto; padding: 12px 16px 16px; background: var(--card); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; color: var(--mute)">Next · Daily Expectations &amp; EOD Submissions</span>
+<div style="display: flex; gap: 10px">
+<button type="button" style="flex: 1; height: 48px; border-radius: var(--rb); border: 1px solid var(--ink); background: var(--card); color: var(--ink); font-weight: 600">Mark complete</button>
+<a href="#" style="flex: 1; height: 48px; border-radius: var(--rb); background: var(--brand); color: var(--onbrand); font-weight: 600; display: flex; align-items: center; justify-content: center">Next lesson →</a>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

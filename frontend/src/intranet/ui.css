@@ -1668,6 +1668,20 @@ button.sun-prompt { text-align: left; width: 100%; }
   line-height: 1.5;
 }
 
+/* A lesson with nothing in it: a quiet dashed notice where a player would be, never a frame. */
+.ut-note.ut-note-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 18px;
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.ut-note.ut-note-empty span { flex: 1 1 260px; }
+.ut-note.ut-note-empty a { font-weight: 600; color: var(--primary); }
+
 .ut-empty {
   min-height: 150px;
   display: flex;
@@ -2803,6 +2817,7 @@ span.ut-tick { cursor: default; }
 .ut-section-pill.complete { background: #E6F0E9; color: #2F6444; border-color: #CFE2D5; }
 .ut-section-pill.current { background: #F4F7F8; color: #395262; border-color: #C6D8DF; }
 .ut-section-pill.locked { background: transparent; color: #4E5956; border-color: #C9D0CB; }
+.ut-section-pill.not-started { background: transparent; color: #5D6468; border-color: #D6D3D1; }
 
 .ut-section-caret { flex: 0 0 auto; font-size: 12px; color: #9AA1A5; }
 .ut-section-body { border-top: 1px solid #EFEBEA; padding: 4px 8px 8px; }

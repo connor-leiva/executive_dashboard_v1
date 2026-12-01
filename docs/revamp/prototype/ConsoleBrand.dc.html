@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Console: brand settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Space+Grotesk:wght@500&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;500&amp;family=Archivo:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--ink:#16201f;--mute:#5f645c;--line:#d5d8d0;--soft:#e9ebe5;--surface:#f5f6f3;--panel:#fff;--side:#16201f;--side2:#1d3331;--teal:#3f6b66;--tealsoft:#bdd5d0;--acc:#8fb3ae}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.sg{font-family:"Space Grotesk","Helvetica Neue",Arial,sans-serif;font-weight:500;color:var(--ink);margin:0;letter-spacing:-.01em}
+.lb{font-size:12px;font-weight:600;color:var(--mute)}
+.fld{height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:18px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--surface); color: var(--ink); font-family: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 auto; background: var(--side)">
+<div style="position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--side2) transparent">
+<dc-import name="ConsoleNav" hint-size="248px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<dc-import name="ConsoleHead" tab="brand" hint-size="100%,190px"></dc-import>
+<div style="padding: 28px 32px 64px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px">
+
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Logos</h2><span style="color: var(--mute)">SVG or PNG. The dark logo sits on the navigation rail; the mark is used when the rail is collapsed and on phones.</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 112px; border: 1px solid var(--line); border-radius: 10px; background: #eae7e6; display: flex; align-items: center; justify-content: center"><img src="/_blob/a2f4a8cfc7766680a78ee7aa6659bd85" alt="Utah Life logo, dark" style="height: 40px; max-width: 150px; object-fit: contain"></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span class="lb">Light surfaces</span><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px">Replace</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 112px; border: 1px solid var(--line); border-radius: 10px; background: #171e22; display: flex; align-items: center; justify-content: center"><img src="/_blob/175e5e1c79387901c5164df9369cc14c" alt="Utah Life logo, white" style="height: 40px; max-width: 150px; object-fit: contain"></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span class="lb">Navigation rail</span><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px">Replace</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 112px; border: 1px solid var(--line); border-radius: 10px; background: #171e22; display: flex; align-items: center; justify-content: center"><img src="/_blob/ac1b12da00eb0412e0d54fdd2456cd7a" alt="Utah Life monogram" style="height: 44px; width: 44px; object-fit: contain"></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span class="lb">Mark</span><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px">Replace</button></div>
+</div>
+</div>
+</section>
+
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Colours</h2><span style="color: var(--mute)">Four colours drive the whole portal. Everything else, including hover states, soft fills and course covers, is worked out from these.</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px">
+<sc-for list="{{swatches}}" as="s" hint-placeholder-count="4">
+<label style="display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--line); background: {{s.hex}}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><strong style="font-weight: 600">{{s.label}}</strong><span style="font-size: 12.5px; color: var(--mute)">{{s.role}}</span></span>
+<input type="text" value="{{s.hex}}" aria-label="{{s.label}} hex" style="flex: 0 0 88px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: 'DM Mono', ui-monospace, monospace; font-size: 12.5px; text-transform: uppercase">
+</label>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #eef3f1; border-radius: 8px; color: #1e5c48; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Button text on Brand reads at 8.2 : 1. Rail labels on Ink pass too.</div>
+</section>
+
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Type</h2><span style="color: var(--mute)">Pick from the built-in families.</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Headings</span><select class="fld" style="font-family: 'DM Sans', sans-serif"><option>DM Sans</option><option>Inter</option><option>Instrument Sans</option><option>Poppins</option><option>Archivo</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Body text</span><select class="fld" style="font-family: 'DM Sans', sans-serif"><option>DM Sans</option><option>Inter</option><option>Instrument Sans</option><option>Poppins</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Small labels</span><select class="fld" style="font-family: 'DM Mono', monospace"><option>DM Mono, capitals</option><option>Same as body, capitals</option><option>Same as body</option></select></label>
+</div>
+</section>
+
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Shape</h2><span style="color: var(--mute)">Try these: the preview updates as you click.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px 40px">
+<div style="display: flex; flex-direction: column; gap: 8px"><span class="lb">Cards and panels</span>
+<div style="display: flex; gap: 6px"><sc-for list="{{corners}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{o.on}}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid {{o.bd}}; background: {{o.bg}}; color: {{o.fg}}; font-weight: 500">{{o.label}}</button></sc-for></div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span class="lb">Buttons</span>
+<div style="display: flex; gap: 6px"><sc-for list="{{buttons}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{o.on}}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid {{o.bd}}; background: {{o.bg}}; color: {{o.fg}}; font-weight: 500">{{o.label}}</button></sc-for></div></div>
+</div>
+</section>
+</div>
+
+<aside style="flex: 1 1 340px; max-width: 420px; display: flex; flex-direction: column; gap: 10px">
+<span class="lb">Live preview</span>
+<div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; background: #eae7e6; font-family: 'DM Sans', sans-serif">
+<div style="flex: 0 0 56px; background: #171e22; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<img src="/_blob/ac1b12da00eb0412e0d54fdd2456cd7a" alt="" style="width: 24px; height: 24px; object-fit: contain">
+<span aria-hidden="true" style="width: 28px; height: 6px; border-radius: 3px; background: #232d33"></span><span aria-hidden="true" style="width: 28px; height: 6px; border-radius: 3px; background: #aecbd4"></span><span aria-hidden="true" style="width: 28px; height: 6px; border-radius: 3px; background: #232d33"></span><span aria-hidden="true" style="width: 28px; height: 6px; border-radius: 3px; background: #232d33"></span>
+</div>
+<div style="flex: 1; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5d6468">Learn</span>
+<strong style="font-size: 20px; font-weight: 500; letter-spacing: -.02em; color: #171e22">Training library</strong>
+<div style="background: #fff; border: 1px solid #d6d3d1; border-radius: {{cardR}}; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 84px; background: #395262; position: relative; overflow: hidden"><span aria-hidden="true" style="position: absolute; left: 10px; bottom: -14px; font-size: 62px; font-weight: 500; line-height: 1; white-space: nowrap; letter-spacing: -.02em; color: #29404f">BASE CAMP</span></div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-size: 15px; font-weight: 500; color: #171e22">Base Camp</strong>
+<div style="height: 6px; background: #e3ebee; border-radius: 999px; overflow: hidden"><div style="height: 100%; width: 42%; background: #395262"></div></div>
+<span style="align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; background: #395262; color: #fff; border-radius: {{btnR}}; font-size: 13px; font-weight: 600">Resume lesson</span>
+</div>
+</div>
+</div>
+</div>
+<span style="font-size: 12.5px; color: var(--mute)">Members see this as soon as you save.</span>
+</aside>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1460}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = Object.assign({ corner: 'Soft', button: 'Pill' }, this.state || {});
+const seg = (key, labels) => labels.map((l) => ({ label: l, on: st[key] === l ? 'true' : 'false', pick: () => this.setState({ [key]: l }),
+bg: st[key] === l ? 'var(--ink)' : '#fff', fg: st[key] === l ? '#fff' : 'var(--ink)', bd: st[key] === l ? 'var(--ink)' : 'var(--line)' }));
+return { corners: seg('corner', ['Square', 'Soft', 'Round']), buttons: seg('button', ['Square', 'Rounded', 'Pill']),
+cardR: { Square: '0px', Soft: '12px', Round: '20px' }[st.corner], btnR: { Square: '0px', Rounded: '8px', Pill: '999px' }[st.button],
+swatches: [['Ink','Navigation rail, headings','#171E22'],['Brand','Buttons, links, progress','#395262'],['Accent','Highlights on the rail','#AECBD4'],['Canvas','Page background','#EAE7E6']].map((s) => ({ label: s[0], role: s[1], hex: s[2] })) };
+}
+}
+</script>
+</body>
+</html>

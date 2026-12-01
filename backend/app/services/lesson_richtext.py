@@ -442,7 +442,11 @@ def plain_excerpt(raw: str | None, limit: int = 180) -> str:
     text = raw or ""
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    # A rule is a line of its own before the tags go, and a <br> or a block end is where a line
+    # ends inside stored HTML. Without this the course page row read "required. --- On time".
+    text = re.sub(r"<br\s*/?>|</(?:p|li|h2|h3|blockquote)>", "\n", text)
     text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"(?m)^\s*([-*_])(?:\s*\1){2,}\s*$", " ", text)
     text = text.replace("**", "").replace("__", "").replace("`", "")
     text = re.sub(r"(?m)^\s*>\s?", "", text)
     text = re.sub(r"(?m)^\s*[-*]\s+", "", text)

@@ -10,6 +10,7 @@ import {
   FOLLOW_UP_KINDS,
   NAV_GROUPS,
   ASK_ABOUT,
+  SUNBURST_PROMPTS,
   onboardingItems,
 } from "./constants.js";
 import {
@@ -21,8 +22,10 @@ import {
   plainPreview,
   attachmentDownloadName,
   progressOf,
+  requirementMixed,
   restoreRoleView,
   roleViewStorageKey,
+  sectionPill,
 } from "./training.js";
 import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
 import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
@@ -1730,6 +1733,9 @@ function contentKind(lesson) {
 
 function LessonRows({ course, lessons, state, toggle, sequentialFrom, locked }) {
   const scope = sequentialFrom || lessons;
+  // Mark the exception, not the rule: a course that is all required (or all optional) says
+  // nothing per row. Only a course that mixes the two names its optional lessons.
+  const optionalShown = requirementMixed(course);
   // An empty video does not have to be finished before the next lesson opens.
   const firstUndone = scope.findIndex((l) => l.counts_progress !== false && !state.done?.[l.id]);
   return (
@@ -1769,7 +1775,7 @@ function LessonRows({ course, lessons, state, toggle, sequentialFrom, locked }) 
             )}
             <span className="ut-lesson-meta">
               {kind ? <KindChip kind={kind} /> : null}
-              {lesson.required ? <span className="ut-req">Required</span> : null}
+              {optionalShown && !lesson.required ? <span className="ut-req">Optional</span> : null}
               {lessonHasVideo(lesson) || lesson.kind === "reading" || lesson.kind === "document"
                 ? lessonLength(lesson, true)
                 : ""}
@@ -1825,9 +1831,8 @@ function SectionedLessons({ course, sections, lessons, state, toggle }) {
                 {section.summary ? <em>{section.summary}</em> : null}
               </span>
               <span className="ut-section-right">
-                <span className={`ut-section-pill ${section.state}`}>
-                  {section.state === "complete" ? "Complete"
-                    : section.state === "locked" ? "Locked" : "In progress"}
+                <span className={`ut-section-pill ${sectionPill(section).tone}`}>
+                  {sectionPill(section).label}
                 </span>
                 <em>
                   {section.done_count} of {section.lesson_count} done
@@ -2144,7 +2149,7 @@ function HostedVideo({ stream, title }) {
   );
 }
 
-function LessonPlayer({ state, setState, config }) {
+function LessonPlayer({ state, setState, config, canConfigure }) {
   const { courseId, lessonId } = useParams();
   const outlineRef = useRef(null);
   const hereRef = useRef(null);
@@ -2302,11 +2307,21 @@ function LessonPlayer({ state, setState, config }) {
             {lesson.description
               ? <p>{plainPreview(lesson.description)}</p>
               : null}
+            {/* A quiet notice, never a frame, and only for a lesson with nothing in it at all.
+                The way to fix it is shown only to somebody who can: an owner or admin gets a
+                link to the console; a member just reads that it is not ready. */}
             {!hasSource && !hasBody ? (
-              <p className="ut-note">
-                {lesson.kind === "reading"
-                  ? "This lesson has not been written yet."
-                  : (player.reason || "This lesson has no source attached yet.")}
+              <p className="ut-note ut-note-empty">
+                <span>
+                  {lesson.kind === "reading"
+                    ? "This lesson has not been written yet."
+                    : (player.reason || "This lesson has no source attached yet.")}
+                </span>
+                {canConfigure ? (
+                  <a href="/console/training">
+                    {lesson.kind === "reading" ? "Write it in the console →" : "Attach it in the console →"}
+                  </a>
+                ) : null}
               </p>
             ) : null}
           </div>
@@ -2976,20 +2991,6 @@ function Ask({ config, me }) {
   );
 }
 
-/* The prompts the cards offer. Content, not code -- but compiled in for now on purpose: they are
-   Sunburst's own three modes rather than anything this workspace authored, and inventing a console
-   screen to edit somebody else's product's vocabulary is a setting nobody would ever change. */
-const SUNBURST_PROMPTS = [
-  { kind: "Review", title: "Walk me through last week",
-    note: "Activity, conversion, and the two things that actually moved.",
-    prompt: "Walk me through last week." },
-  { kind: "Plan", title: "Build this week's business plan",
-    note: "Targets for calls, appointments and follow-up, set against your goal.",
-    prompt: "Build this week's business plan against my annual goal." },
-  { kind: "Diagnose", title: "Where am I leaking deals?",
-    note: "Which stage loses people, and what to change first.",
-    prompt: "Where am I leaking deals?" },
-];
 
 /* THEIR ACTUAL LOGO, from the design pack -- assets/logos/sunburst-ondark.png, the variant drawn
  * for a dark panel, which is the only kind of panel we put it on.
@@ -3274,7 +3275,7 @@ export default function IntranetApp() {
         <Route path="/follow-ups" element={<FollowUpsPage me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/training" element={<Training state={training} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/training/:courseId" element={<CourseDetail state={training} setState={setTraining} config={boot.config} />} />
-        <Route path="/training/:courseId/:lessonId" element={<LessonPlayer state={training} setState={setTraining} config={boot.config} />} />
+        <Route path="/training/:courseId/:lessonId" element={<LessonPlayer state={training} setState={setTraining} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/p/:pageKey" element={<AuthoredPage config={boot.config} />} />
         <Route path="/onboarding" element={<Onboarding state={onboarding} setState={setOnboarding} config={boot.config} />} />
         <Route path="/search" element={<SearchResults config={boot.config} />} />

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Console: course presentation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Space+Grotesk:wght@500&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;500&amp;family=Archivo:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--ink:#16201f;--mute:#5f645c;--line:#d5d8d0;--soft:#e9ebe5;--surface:#f5f6f3;--panel:#fff;--side:#16201f;--side2:#1d3331;--teal:#3f6b66;--tealsoft:#bdd5d0;--acc:#8fb3ae}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.sg{font-family:"Space Grotesk","Helvetica Neue",Arial,sans-serif;font-weight:500;color:var(--ink);margin:0;letter-spacing:-.01em}
+.lb{font-size:12px;font-weight:600;color:var(--mute)}
+.fld{height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:18px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--surface); color: var(--ink); font-family: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 auto; background: var(--side)">
+<div style="position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--side2) transparent">
+<dc-import name="ConsoleNav" hint-size="248px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<dc-import name="ConsoleHead" tab="courses" hint-size="100%,190px"></dc-import>
+<div style="padding: 28px 32px 64px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px">
+
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Library</h2><span style="color: var(--mute)">How the training library is arranged for everyone.</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Featured course</span><select class="fld"><option>Base Camp</option><option>Onboarding</option><option>None</option></select><span style="font-size: 12.5px; color: var(--mute)">Shown at the top for members with nothing in progress.</span></label>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Category order</span>
+<span style="height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: space-between">Hello Week<span style="font-size: 12.5px; color: var(--mute)">1 course</span></span>
+<span style="height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: space-between">Training<span style="font-size: 12.5px; color: var(--mute)">7 courses</span></span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span class="lb">Covers for courses without an image</span>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px">
+<sc-for list="{{covers}}" as="c" hint-placeholder-count="3">
+<button type="button" onClick="{{ c.pick }}" aria-pressed="{{c.on}}" style="padding: 8px; border: 2px solid {{c.bd}}; border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 8px; text-align: left">
+<span aria-hidden="true" style="height: 64px; border-radius: 6px; background: #395262; position: relative; overflow: hidden; display: block"><span style="position: absolute; left: 8px; bottom: -10px; font-family: 'DM Sans', sans-serif; font-size: 46px; font-weight: 500; line-height: 1; white-space: nowrap; color: #29404f">{{c.mark}}</span></span>
+<span style="font-weight: 600">{{c.label}}</span>
+</button>
+</sc-for>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span class="lb">Show on each course card</span>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px 24px">
+<sc-for list="{{shows}}" as="it" hint-placeholder-count="4">
+<div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><span>{{it.label}}</span>
+<button type="button" role="switch" aria-checked="{{it.on}}" aria-label="Show {{it.label}}" onClick="{{ it.flip }}" style="flex: 0 0 44px; height: 26px; border-radius: 999px; border: 0; background: {{it.tbg}}; position: relative"><span style="position: absolute; top: 3px; left: {{it.kx}}; width: 20px; height: 20px; border-radius: 999px; background: #fff"></span></button></div>
+</sc-for>
+</div></div>
+</section>
+
+<section class="card">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px"><div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Course details</h2><span style="color: var(--mute)">Three new optional fields per course: a cover image, a one-line summary and who leads it. These publish with the course, like the rest of its content.</span></div><a href="#" style="font-weight: 600; color: var(--teal)">Open the course builder →</a></div>
+<div style="overflow-x: auto"><div style="min-width: 640px; display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: 150px 1.1fr 1.6fr 1fr; gap: 14px; padding: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--mute)"><span>Cover</span><span>Course</span><span>One-line summary</span><span>Led by</span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 150px 1.1fr 1.6fr 1fr; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--soft)">
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="flex: 0 0 56px; height: 40px; border-radius: 6px; background: {{r.bg}}"></span><button type="button" style="height: 32px; padding: 0 8px; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--teal)">Upload</button></span>
+<span style="display: flex; flex-direction: column; min-width: 0"><strong style="font-weight: 600">{{r.title}}</strong><span style="font-size: 12.5px; color: var(--mute)">{{r.cat}}</span></span>
+<input type="text" value="{{r.summary}}" placeholder="Add a one-line summary" aria-label="Summary for {{r.title}}" class="fld">
+<select class="fld" aria-label="Led by, {{r.title}}"><option>Not set</option><option>Pick from roster…</option></select>
+</div>
+</sc-for>
+</div></div>
+<div style="padding: 12px 14px; background: var(--surface); border-radius: 8px; color: var(--mute); font-size: 13px"><strong style="font-weight: 600; color: var(--ink)">Two new lesson types.</strong> Live session and Task now sit beside Video, Reading and Document in the course builder's lesson type picker.</div>
+</section>
+</div>
+
+<aside style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 10px">
+<span class="lb">Course card preview</span>
+<div style="background: #fff; border: 1px solid #d6d3d1; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; font-family: 'DM Sans', sans-serif; color: #41484b">
+<div style="height: 132px; background: #395262; position: relative; overflow: hidden">
+<span aria-hidden="true" style="position: absolute; left: 14px; bottom: -20px; font-size: 92px; font-weight: 500; line-height: 1; white-space: nowrap; letter-spacing: -.02em; color: #29404f">{{mark}}</span>
+<span style="position: absolute; left: 14px; top: 14px; display: flex; gap: 6px"><span style="background: #fff; color: #171e22; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600">Video + reading</span><span style="background: #171e22; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600; display: {{dReq}}">Required</span></span>
+</div>
+<div style="padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'DM Mono', monospace; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #5d6468">Hello Week</span>
+<strong style="font-size: 18px; font-weight: 500; letter-spacing: -.02em; color: #171e22">Base Camp</strong>
+<span style="font-size: 13.5px; color: #5d6468; display: {{dSum}}">Your first week: meet the team, learn how we work and get comfortable in your new space.</span>
+<span style="font-size: 13px; display: {{dWho}}">Led by [Course lead]</span>
+<span style="padding-top: 8px; font-size: 13px; display: {{dMeta}}">53 lessons · 2h 41m</span>
+</div>
+<div style="padding: 12px 20px 16px; border-top: 1px solid #eae7e5; display: flex; align-items: center; gap: 12px"><div style="flex: 1; height: 6px; background: #e3ebee; border-radius: 999px; overflow: hidden"><div style="height: 100%; width: 42%; background: #395262"></div></div><span style="font-size: 12.5px; color: #5d6468">42% complete</span></div>
+</div>
+</aside>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = Object.assign({ cover: 'Title', off: { 'Who leads it': true } }, this.state || {});
+const marks = { Title: 'BASE CAMP', Number: '01', Plain: '' };
+const mk = (label) => { const on = !st.off[label]; return { label: label, on: on ? 'true' : 'false', tbg: on ? 'var(--teal)' : '#b9bdb4', kx: on ? '21px' : '3px', isOn: on,
+flip: () => this.setState({ off: Object.assign({}, st.off, { [label]: on }) }) }; };
+const shows = ['One-line summary', 'Lesson count and length', 'Required badge', 'Who leads it'].map(mk);
+const d = (i) => (shows[i].isOn ? 'block' : 'none');
+return { shows: shows, mark: marks[st.cover], dSum: d(0), dMeta: d(1), dReq: shows[2].isOn ? 'inline-block' : 'none', dWho: d(3),
+covers: [['Title','Title in the background','BASE'],['Number','Course number','01'],['Plain','Plain colour','']].map((c) => ({ label: c[1], mark: c[2], on: st.cover === c[0] ? 'true' : 'false',
+bd: st.cover === c[0] ? 'var(--teal)' : 'var(--line)', pick: () => this.setState({ cover: c[0] }) })),
+rows: [['Base Camp','Hello Week','Your first week: meet the team, learn how we work and get comfortable.','#395262'],['Welcome to Utah Life','Training','What Utah Life is about and how we support each other.','#aecbd4'],
+['Join eXp','Training','','#171e22'],['Onboarding','Training','','#41484b']].map((r) => ({ title: r[0], cat: r[1], summary: r[2], bg: r[3] })) };
+}
+}
+</script>
+</body>
+</html>

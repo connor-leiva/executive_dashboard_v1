@@ -10,7 +10,9 @@ import {
   lessonPlaceLabel,
   lessonPreview,
   progressOf,
+  requirementMixed,
   restoreRoleView,
+  sectionPill,
 } from "./training.js";
 
 test("a course is found even when its lessons would fill the cap", () => {
@@ -60,6 +62,17 @@ test("day labels are only for day courses and never pass the last day", () => {
     day_number: 82,
     sections: [{}, {}, {}, {}, {}],
   }), "Day 5 of 5");
+  // Past the last day the server sends no day at all, and the label goes with it.
+  assert.equal(courseDayLabel({
+    grouping_scheme: "day",
+    day_number: null,
+    sections: [{}, {}, {}, {}, {}],
+  }), "");
+  assert.equal(courseDayLabel({
+    grouping_scheme: "day",
+    day_number: 3,
+    sections: [{}, {}, {}, {}, {}],
+  }), "Day 3 of 5");
   assert.equal(courseDayLabel({
     grouping_scheme: "none",
     day_number: 1,
@@ -119,4 +132,24 @@ test("a handout saves under its title with one extension", () => {
 test("a shared category is uniform", () => {
   assert.equal(categoriesUniform([{ category: "Training" }, { category: "Training" }]), true);
   assert.equal(categoriesUniform([{ category: "Training" }, { category: "Hello Week" }]), false);
+});
+
+test("a section with nothing done reads Not started, not In progress", () => {
+  assert.equal(sectionPill({ state: "current", done_count: 0, lesson_count: 9 }).label, "Not started");
+  assert.equal(sectionPill({ state: "current", done_count: 2, lesson_count: 9 }).label, "In progress");
+  assert.equal(sectionPill({ state: "locked", done_count: 0, lesson_count: 9 }).label, "Locked");
+  assert.equal(sectionPill({ state: "complete", done_count: 9, lesson_count: 9 }).label, "Complete");
+});
+
+test("optional is marked only where a course mixes required and optional lessons", () => {
+  assert.equal(requirementMixed({ lessons: [{ required: true }, { required: true }] }), false);
+  assert.equal(requirementMixed({ lessons: [{ required: false }, { required: false }] }), false);
+  assert.equal(requirementMixed({ lessons: [{ required: true }, { required: false }] }), true);
+  assert.equal(requirementMixed({ lessons: [] }), false);
+});
+
+test("a rule never reaches a lesson-row preview", () => {
+  const text = lessonPreview({ excerpt: "Required.\n---\nOn time.\n- Ready\n----" });
+  assert.equal(text, "Required. On time. Ready");
+  assert.equal(lessonPreview({ description: "<p>A<br>---<br>B</p>" }), "A B");
 });

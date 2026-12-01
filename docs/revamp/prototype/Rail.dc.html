@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal navigation rail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+</style>
+</helmet>
+<nav class="{{theme}}" aria-label="Portal" style="width: {{w}}; background: var(--rail); color: var(--railfg); font-family: var(--f); font-weight: var(--bw); font-size: 14px; display: flex; flex-direction: column; gap: 22px; padding: 20px {{padX}} 28px">
+
+<div style="display: flex; flex-direction: {{headDir}}; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; padding: 0 {{headPad}}">
+<sc-if value="{{ ulFull }}" hint-placeholder-val="{{ true }}"><a href="Home.dc.html" style="display: flex"><img src="/_blob/175e5e1c79387901c5164df9369cc14c" alt="Utah Life, powered by PLACE" style="height: 40px; width: auto; max-width: 168px; object-fit: contain; object-position: left center"></a></sc-if>
+<sc-if value="{{ ulMark }}" hint-placeholder-val="{{ false }}"><a href="Home.dc.html" style="display: flex"><img src="/_blob/ac1b12da00eb0412e0d54fdd2456cd7a" alt="Utah Life" style="height: 30px; width: 30px; object-fit: contain"></a></sc-if>
+<sc-if value="{{ syFull }}" hint-placeholder-val="{{ false }}"><a href="Home.dc.html" style="display: block; width: 160px; height: 36px; overflow: hidden"><img src="/_blob/cfb1da56ad2af4ba0699ee394c392083" alt="Sympli Mortgage" style="display: block; width: 180px; height: 75px; max-width: none; margin: -17px 0 0 -12px"></a></sc-if>
+<sc-if value="{{ syMark }}" hint-placeholder-val="{{ false }}"><a href="Home.dc.html" style="display: flex"><img src="/_blob/991fe8e0b184c9b0834561e78eb8fbe7" alt="Sympli" style="height: 32px; width: 32px; object-fit: contain"></a></sc-if>
+<button type="button" onClick="{{ toggle }}" aria-label="{{toggleLabel}}" title="{{toggleLabel}}" style="flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid var(--rail2); border-radius: var(--rs); background: transparent; color: var(--raildim); display: flex; align-items: center; justify-content: center">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{toggleD}}"></path></svg>
+</button>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-if value="{{ g.show }}" hint-placeholder-val="{{ true }}"><span style="padding: 0 12px 8px; font-family: var(--fl); font-weight: var(--lw); letter-spacing: var(--ls); text-transform: uppercase; font-size: 10.5px; color: var(--raildim)">{{g.label}}</span></sc-if>
+<sc-if value="{{ g.rule }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="height: 1px; margin: 0 10px 10px; background: var(--rail2)"></span></sc-if>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<a href="{{it.href}}" title="{{it.label}}" aria-label="{{it.label}}" style="display: flex; align-items: center; justify-content: {{it.just}}; gap: 12px; height: 40px; padding: 0 12px; border-radius: var(--rs); background: {{it.bg}}; color: {{it.fg}}; font-weight: {{it.wt}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; color: {{it.ic}}"><path d="{{it.d}}"></path></svg>
+<sc-if value="{{ it.open }}" hint-placeholder-val="{{ true }}"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.label}}</span></sc-if>
+</a>
+</sc-for>
+</div>
+</sc-for>
+
+<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+<div style="margin: 6px 0 0; padding: 14px; border: 1px solid var(--rail2); border-radius: var(--r); display: flex; flex-direction: column; gap: 4px">
+<strong style="font-weight: 600; color: #fff">Need a hand?</strong>
+<span style="font-size: 13px; color: var(--raildim)">Ask a question and get an answer from your team's own training and SOPs.</span>
+<a href="#" style="margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--railhi)">{{askLabel}} →</a>
+</div>
+</sc-if>
+
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tenant":{"editor":"enum","options":["utah-life","sympli"],"default":"utah-life"},"active":{"editor":"enum","options":["home","training","first30"],"default":"training"},"collapsed":{"editor":"boolean","default":false},"$preview":{"width":256,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const sy = this.props.tenant === 'sympli';
+const st = this.state || {};
+const closed = st.closed === undefined ? this.props.collapsed === true : st.closed;
+const open = !closed;
+const active = this.props.active || 'training';
+const I = {
+home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+wtd: 'M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+follow: 'M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+first30: 'M5 21V4m0 0h12l-2 4 2 4H5',
+training: 'M3 9l9-5 9 5-9 5-9-5zm4 2.5V16c1.5 1.5 3.2 2 5 2s3.5-.5 5-2v-4.5',
+sops: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 13h6m-6 4h6',
+calendar: 'M4 6h16v14H4zm0 4h16M8 3v4m8-4v4',
+tools: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z',
+numbers: 'M5 20V10m7 10V4m7 16v-7',
+coach: 'M4 5h16v11H9l-5 4z',
+people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6 9c0-3.3 2.7-6 6-6s6 2.7 6 6m1-15.500a3.5 3.5 0 0 1 0 6.500m2 3.5c1.800.9 3 2.8 3 5',
+brand: 'M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.200 12 3 12 3z',
+requests: 'M4 13l3-8h10l3 8v6H4zm0 0h5l1 2h4l1-2h5'
+};
+const ul = [
+['', [['home','Home','Home.dc.html','home'],['wtd','Win the Day','#','wtd'],['follow','Follow-ups','#','follow']]],
+['Learn', [['first30','Your first 30 days','First30.dc.html','first30'],['training','Training library','Main.dc.html','training'],['sops','SOPs','#','sops']]],
+['Work', [['calendar','Team calendar','#','calendar'],['tools','Tool launchpad','#','tools'],['numbers','My numbers','#','numbers'],['coach','Sunburst coaching','#','coach']]],
+['Team', [['people','Who’s Who','#','people'],['brand','Brand kit','#','brand'],['requests','Requests','#','requests']]]
+];
+const syn = [
+['', [['home','Home','Home.dc.html','home'],['follow','Follow-ups','#','follow']]],
+['Learn', [['first30','Your first 90 days','First30.dc.html','first30'],['training','Academy','SympliLibrary.dc.html','training'],['sops','Playbooks','#','sops']]],
+['Work', [['calendar','Team calendar','#','calendar'],['tools','Tool launchpad','#','tools'],['numbers','My numbers','#','numbers']]],
+['Team', [['people','Who’s Who','#','people'],['brand','Brand kit','#','brand'],['requests','Requests','#','requests']]]
+];
+const groups = (sy ? syn : ul).map((g, gi) => ({
+label: g[0], show: open && g[0] !== '', rule: closed && gi > 0,
+items: g[1].map((x) => {
+const on = x[0] === active;
+return { label: x[1], href: x[2], d: I[x[3]], open: open, just: open ? 'flex-start' : 'center',
+bg: on ? 'var(--rail2)' : 'transparent', fg: on ? '#fff' : 'var(--railfg)', ic: on ? 'var(--railhi)' : 'var(--raildim)', wt: on ? 600 : 'inherit' };
+}) }));
+return { theme: sy ? 't-sy' : '', groups: groups, open: open,
+w: open ? '256px' : '76px', padX: open ? '14px' : '12px', headDir: open ? 'row' : 'column', headPad: open ? '8px' : '0',
+ulFull: !sy && open, ulMark: !sy && closed, syFull: sy && open, syMark: sy && closed,
+toggle: () => this.setState({ closed: !closed }),
+toggleLabel: open ? 'Collapse menu' : 'Expand menu',
+toggleD: open ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6',
+askLabel: sy ? 'Ask Sympli' : 'Ask Utah Life' };
+}
+}
+</script>
+</body>
+</html>

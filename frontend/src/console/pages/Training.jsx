@@ -103,8 +103,8 @@ function courseMeta(course) {
   return `${n} ${n === 1 ? "lesson" : "lessons"} · ${runtime(course?.total_duration_minutes)}`;
 }
 
-/* "2 min ago", "Aug 28". Relative while it is recent enough to mean something, absolute after --
-   "13 days ago" is a date somebody has to do arithmetic on. */
+/* Minutes ago, then a short date like Aug 28. Relative while it is recent enough to mean something,
+   absolute after -- thirteen days ago is a date somebody has to do arithmetic on. */
 function edited(iso) {
   if (!iso) return null;
   const then = new Date(iso);

@@ -23,7 +23,7 @@ const TAB_PATH = { run: "/wtd", lists: "/wtd/lists", call: "/wtd/call", scripts:
                    numbers: "/wtd/numbers", tools: "/wtd/tools" };
 const KIND_CLASS = { clear: "clear", top_down: "top-down", scan: "scan" };
 
-// The sheet's date, in the viewer's own calendar: "Monday, August 17" on the day it is.
+// The sheet's date, in the viewer's own calendar: weekday, month and day, on the day it is.
 function sheetDate() {
   return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }

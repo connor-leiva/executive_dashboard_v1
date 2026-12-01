@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Console: wording settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Space+Grotesk:wght@500&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;500&amp;family=Archivo:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--ink:#16201f;--mute:#5f645c;--line:#d5d8d0;--soft:#e9ebe5;--surface:#f5f6f3;--panel:#fff;--side:#16201f;--side2:#1d3331;--teal:#3f6b66;--tealsoft:#bdd5d0;--acc:#8fb3ae}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.sg{font-family:"Space Grotesk","Helvetica Neue",Arial,sans-serif;font-weight:500;color:var(--ink);margin:0;letter-spacing:-.01em}
+.lb{font-size:12px;font-weight:600;color:var(--mute)}
+.fld{height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:18px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--surface); color: var(--ink); font-family: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 auto; background: var(--side)">
+<div style="position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--side2) transparent">
+<dc-import name="ConsoleNav" hint-size="248px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<dc-import name="ConsoleHead" tab="wording" hint-size="100%,190px"></dc-import>
+<div style="padding: 28px 32px 64px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px">
+
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">{{g.title}}</h2><span style="color: var(--mute)">{{g.help}}</span></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="4">
+<label style="padding: 12px 0; border-top: 1px solid var(--soft); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
+<span style="flex: 0 0 200px; display: flex; flex-direction: column"><strong style="font-weight: 600">{{r.key}}</strong><span style="font-size: 12.5px; color: var(--mute)">{{r.where}}</span></span>
+<input type="text" value="{{r.value}}" class="fld" style="flex: 1 1 240px; width: auto; border-color: {{r.bd}}">
+<span style="flex: 0 0 120px; font-size: 12.5px; color: {{r.nfg}}; font-weight: {{r.nw}}">{{r.note}}</span>
+</label>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<section class="card">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="sg" style="font-size: 18px">Page introductions</h2><span style="color: var(--mute)">The line under each page title. Leave one empty to hide it.</span></div>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Training library</span><textarea rows="2" class="fld" style="height: auto; padding: 10px 12px; resize: vertical">Everything we teach, in the order we teach it. Start where you are, not where you think you should be.</textarea></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Home</span><textarea rows="1" class="fld" style="height: auto; padding: 10px 12px; resize: vertical">Who is waiting on you today, and how the year is going.</textarea></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lb">Your first 30 days</span><textarea rows="1" class="fld" style="height: auto; padding: 10px 12px; resize: vertical">Your first weeks, one step at a time.</textarea></label>
+</section>
+</div>
+
+<aside style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 10px">
+<span class="lb">Where these show</span>
+<div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #171e22; color: #c3ccd0; font-family: 'DM Sans', sans-serif; padding: 18px 14px; display: flex; flex-direction: column; gap: 16px">
+<img src="/_blob/175e5e1c79387901c5164df9369cc14c" alt="Utah Life" style="height: 32px; width: auto; max-width: 140px; object-fit: contain; object-position: left center; margin-left: 8px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="padding: 0 10px 6px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8b979d">{{n.label}}</span>
+<sc-for list="{{n.items}}" as="i" hint-placeholder-count="3">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; background: {{i.bg}}; color: {{i.fg}}; font-size: 13.5px">{{i.label}}<span style="font-family: 'Instrument Sans', sans-serif; font-size: 10.5px; font-weight: 600; color: #171e22; background: #aecbd4; border-radius: 999px; padding: 1px 7px; display: {{i.tag}}">Renamed</span></span>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 12.5px; color: var(--mute)">Renaming a page changes its title, its menu label and how the assistant refers to it. Links keep working.</span>
+</aside>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+renderVals() {
+const row = (key, where, value, def) => { const ch = value !== def; return { key: key, where: where, value: value,
+note: ch ? 'Changed from ' + def : 'Default', nfg: ch ? '#7e5a1c' : 'var(--mute)', nw: ch ? 600 : 400, bd: ch ? '#c9a45c' : 'var(--line)' }; };
+const groups = [
+{ title: 'Names', help: 'What your portal and its assistant are called.', rows: [row('Portal name','Browser tab, sign-in screen','Team intranet','Team intranet'), row('Assistant','Top bar, lesson pages','Ask Utah Life','Ask Utah Life')] },
+{ title: 'Menu and page titles', help: 'Rename any page to match the words your team already uses.', rows: [
+row('Home','Menu, page title','Home','Home'), row('Win the Day','Menu, page title','Win the Day','Win the Day'), row('Follow-ups','Menu, page title','Follow-ups','Follow-ups'),
+row('Your first 30 days','Menu, page title, Home','Your first 30 days','Your first 30 days'), row('Training library','Menu, page title, breadcrumbs','Training library','Training library'),
+row('SOPs','Menu, page title, search','Playbooks','SOPs'), row('Who’s Who','Menu, page title','Who’s Who','Who’s Who')] }
+];
+const nav = [['', ['Home','Win the Day','Follow-ups']], ['Learn', ['Your first 30 days','Training library','Playbooks']], ['Team', ['Who’s Who','Brand kit','Requests']]]
+.map((g) => ({ label: g[0], items: g[1].map((l) => ({ label: l, bg: l === 'Playbooks' ? '#232d33' : 'transparent', fg: l === 'Playbooks' ? '#fff' : '#c3ccd0', tag: l === 'Playbooks' ? 'inline-block' : 'none' })) }));
+return { groups: groups, nav: nav };
+}
+}
+</script>
+</body>
+</html>
