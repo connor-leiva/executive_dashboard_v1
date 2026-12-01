@@ -14,11 +14,11 @@
 }
 
 .ut-eb {
-  font-family: var(--font-ui);
+  font-family: var(--font-label);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: var(--label-track, .14em);
+  text-transform: var(--label-case);
   color: var(--muted);
 }
 
@@ -233,6 +233,7 @@
 }
 .ut-lib-card-summary { font-size: 13.5px; color: var(--muted); text-wrap: pretty; }
 .ut-lib-card-meta { margin-top: auto; padding-top: 10px; font-size: 13px; color: var(--body); }
+.ut-lib-card-lead { font-size: 13px; color: var(--body); }
 .ut-lib-card-foot {
   padding: 12px 20px 16px;
   display: flex;

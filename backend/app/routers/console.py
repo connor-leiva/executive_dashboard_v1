@@ -68,7 +68,7 @@ from ..security import new_action_token
 from ..integrations import fub
 from ..services import (binder_storage, course_sections, follow_ups, google_auth,
                         lesson_richtext, lesson_video, mail_templates,
-                        mailer, member_identity, uploads,
+                        mailer, member_identity, portal_appearance, uploads,
                         marketing_delivery, member_numbers, sop_drafting, sop_library,
                         whos_who, wtd_playbook)
 from ..services.users import INVITE_DAYS, link_base, primary_host
@@ -534,10 +534,15 @@ def _with_pending(entity: dict, pending_changes: int) -> dict:
     return {"item": entity, "pending_changes": pending_changes}
 
 
-def _workspace(row: IntranetWorkspace) -> dict:
+def _workspace(row: IntranetWorkspace, slug: str | None = None) -> dict:
     """The portal's workspace row. Its appearance is its OWN -- see inheritance.py: the portal and
-    the dashboard look different on purpose, so brand is not inherited."""
+    the dashboard look different on purpose, so brand is not inherited. With the tenant's slug, the
+    logos' public URLs come too, so the Portal appearance screen can show what is uploaded."""
     return {
+        "logo_urls": {
+            kind: portal_appearance.logo_url(slug, getattr(row, field), f"portal_{kind}")
+            for kind, field in LOGO_KINDS.items()
+        },
         "id": _id(row.id),
         "portal_name": row.portal_name,
         "tagline": row.tagline,
@@ -545,6 +550,8 @@ def _workspace(row: IntranetWorkspace) -> dict:
         "custom_domain": row.custom_domain,
         "custom_domain_verified_at": _iso(row.custom_domain_verified_at),
         "palette": public_palette(row.palette),
+        # Type, shape, wording, menu, Home, defaults and library (spec 5.1). Live on save.
+        "appearance": portal_appearance.public(row.appearance),
         "logo_light_key": row.logo_light_key,
         "logo_dark_key": row.logo_dark_key,
         "logo_mark_key": row.logo_mark_key,
@@ -1449,10 +1456,29 @@ async def get_overview(p: ConsolePrincipal = Depends(require_console_access),
     }
 
 
+async def _slug(s: AsyncSession, tenant_id) -> str | None:
+    tenant = await s.get(Tenant, tenant_id)
+    return tenant.slug if tenant is not None else None
+
+
+async def _appearance(s: AsyncSession, tenant_id, raw, stored) -> dict:
+    """The appearance to store (services/portal_appearance), or a 422 naming the field."""
+    course_ids = set()
+    if isinstance(raw, dict) and isinstance(raw.get("library"), dict) \
+            and raw["library"].get("featured_course_id"):
+        course_ids = {str(c) for c in (await s.execute(select(IntranetCourse.id).where(
+            IntranetCourse.tenant_id == tenant_id))).scalars().all()}
+    try:
+        return portal_appearance.clean(raw, stored=stored, course_ids=course_ids)
+    except portal_appearance.AppearanceError as err:
+        _unprocessable(f"appearance.{err.field}" if not err.field.startswith("appearance")
+                       else err.field, err.message)
+
+
 @router.get("/workspace")
 async def get_workspace(p: ConsolePrincipal = Depends(require_console_access),
                         s: AsyncSession = Depends(get_session)):
-    return _workspace(await _workspace_row(s, p.user.tenant_id))
+    return _workspace(await _workspace_row(s, p.user.tenant_id), await _slug(s, p.user.tenant_id))
 
 
 @router.patch("/workspace")
@@ -1461,7 +1487,7 @@ async def patch_workspace(body: dict = Body(...),
                           s: AsyncSession = Depends(get_session)):
     body = _body(body)
     _unknown(body, {"portal_name", "tagline", "subdomain", "custom_domain", "palette",
-                    "timezone", "week_starts_on", "default_calendar_view"})
+                    "appearance", "timezone", "week_starts_on", "default_calendar_view"})
     row = await _workspace_row(s, p.user.tenant_id)
     if "portal_name" in body:
         row.portal_name = _text(body, "portal_name", required=True) or row.portal_name
@@ -1474,6 +1500,8 @@ async def patch_workspace(body: dict = Body(...),
         row.custom_domain_verified_at = None
     if "palette" in body:
         row.palette = _palette(body)
+    if "appearance" in body:
+        row.appearance = await _appearance(s, p.user.tenant_id, body["appearance"], row.appearance)
     if "timezone" in body:
         row.timezone = _text(body, "timezone", required=True, max_len=80) or row.timezone
     if "week_starts_on" in body:
@@ -1489,9 +1517,11 @@ async def patch_workspace(body: dict = Body(...),
         s, p,
         action="config.calendar.updated" if calendar_only else "config.brand.updated",
         category="Calendar" if calendar_only else "Workspace",
-        summary="Updated calendar defaults" if calendar_only else f"Updated workspace identity for {row.portal_name}",
+        summary=("Updated calendar defaults" if calendar_only
+                 else f"Updated portal appearance for {row.portal_name}" if fields == {"appearance"}
+                 else f"Updated workspace identity for {row.portal_name}"),
         target_type="workspace", target_id=row.id, entity_type="workspace", entity_id=row.id)
-    return _with_pending(_workspace(row), pending)
+    return _with_pending(_workspace(row, await _slug(s, p.user.tenant_id)), pending)
 
 
 MARKETING_STATUSES = {"New", "In Progress", "Blocked", "Done", "Cancelled"}
@@ -2029,7 +2059,7 @@ async def upload_workspace_logo(kind: str = Form(...), file: UploadFile = File(.
         summary=f"Uploaded {kind} workspace logo", target_type="workspace",
         target_id=row.id, detail={"filename": name, "bytes": len(data)},
         entity_type="workspace", entity_id=row.id)
-    return _with_pending(_workspace(row), pending)
+    return _with_pending(_workspace(row, await _slug(s, p.user.tenant_id)), pending)
 
 
 @router.get("/roles")

@@ -166,6 +166,11 @@ input {
   gap: 19px;
 }
 
+/* Home's sections, in the workspace's order. A pair shares a row; each fills its half. */
+.ut-home-section { min-width: 0; display: flex; flex-direction: column; }
+.ut-home-section > * { flex: 1 1 auto; }
+.ut-home-stack { display: flex; flex-direction: column; gap: 19px; }
+
 .ut-hero,
 .ut-page-title {
   display: flex;
@@ -285,7 +290,8 @@ input {
 .ut-goal-card,
 .ut-panel {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  /* The workspace's "Cards and panels" choice when it made one (appearance.js); 14px until then. */
+  border-radius: var(--r-panel, 14px);
   background: var(--panel);
 }
 

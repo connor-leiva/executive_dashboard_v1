@@ -17,6 +17,7 @@ import {
   readingLabel,
 } from "../training.js";
 import { HostedVideo, LessonArticle, LessonAttachment, VideoPoster } from "./media.jsx";
+import { useLabel } from "../useAppearance.js";
 import { Bar, Crumbs, KindChip, StatusDot } from "./parts.jsx";
 
 /* A LIVE SESSION (board LessonLive): when and where, who hosts it, and where to join. */
@@ -153,6 +154,7 @@ function Outline({ course, lesson, lessons, sections, states, progress, open, he
 
 export default function Lesson({ state, setState, config, canConfigure }) {
   const { courseId, lessonId } = useParams();
+  const library = useLabel("training");
   const hereRef = useRef(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [fileReady, setFileReady] = useState(false);
@@ -174,7 +176,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   if (!course || !lesson) {
     return (
       <div className="ut-train">
-        <Crumbs items={[{ to: "/training", label: "Training library" }, { label: "Not found" }]} />
+        <Crumbs items={[{ to: "/training", label: library }, { label: "Not found" }]} />
         <section className="ut-lib-empty">
           <h1>Lesson not found</h1>
           <p>That lesson is not in your library. It may have been unpublished, or it may not be
@@ -216,7 +218,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   const length = live ? lessonLength(lesson, true)
     : task ? "" : (source || kind === "document") ? lessonLength(lesson, true) : readingLabel(lesson);
   const crumbs = [
-    { to: "/training", label: "Training library" },
+    { to: "/training", label: library },
     { to: `/training/${course.id}`, label: course.title },
     ...(section ? [{ label: [section.label, section.name].filter(Boolean).join(" · ") }] : []),
   ];

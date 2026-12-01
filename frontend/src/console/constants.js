@@ -8,7 +8,7 @@ export const NAV_SECTIONS = [
     label: "Workspace",
     items: [
       { to: "/", label: "Overview" },
-      { to: "/brand", label: "Brand & identity" },
+      { to: "/brand", label: "Portal appearance" },
     ],
   },
   {
@@ -168,6 +168,21 @@ export const BRAND_LOGO_SLOTS = [
   { kind: "light", key: "logo_light_key", label: "Navigation rail (light logo)" },
   { kind: "dark", key: "logo_dark_key", label: "Light surfaces (dark logo)" },
   { kind: "mark", key: "logo_mark_key", label: "Mark (collapsed rail and phones)" },
+];
+
+/* PORTAL APPEARANCE (pages/BrandIdentity.jsx): its four tabs, and the three logo slots in the
+   board's order -- the dark logo on light surfaces first, then the rail's light one, then the mark. */
+export const APPEARANCE_TABS = [
+  { key: "brand", label: "Brand" },
+  { key: "wording", label: "Wording" },
+  { key: "layout", label: "Layout and modules" },
+  { key: "courses", label: "Courses" },
+];
+
+export const APPEARANCE_LOGOS = [
+  { kind: "dark", label: "Light surfaces", ground: "canvas" },
+  { kind: "light", label: "Navigation rail", ground: "ink" },
+  { kind: "mark", label: "Mark", ground: "ink" },
 ];
 
 /* What a workspace with no saved colours wears: the product's own neutral palette, Axcion
@@ -400,8 +415,8 @@ export const COPY = {
   sopDownload: "Download",
   sopUploaded: "Version uploaded",
   sopSelect: "Select an SOP to edit",
-  brandTitle: "Brand & identity",
-  brandError: "Brand configuration failed to load",
+  brandTitle: "Portal appearance",
+  brandError: "Portal appearance failed to load",
   brandIdentity: "Identity",
   brandPalette: "Palette",
   brandLogos: "Logo slots",
@@ -546,7 +561,7 @@ export const COUNT_ROUTES = {
 };
 
 export const PARKED_ROUTES = {
-  "/brand": "Brand & identity",
+  "/brand": "Portal appearance",
   "/roster": "People & roster",
   "/perms": "Roles & permissions",
   "/training": "Training library",

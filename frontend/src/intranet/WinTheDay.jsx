@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { viewingAs } from "../api.js";
+import { useOwnLabel } from "./useAppearance.js";
 
 /* WIN THE DAY (WHOS-WHO-WIN-THE-DAY-SPEC.md, phase 3).
  *
@@ -469,6 +470,8 @@ function Tools({ wtd }) {
 // ── the page ──────────────────────────────────────────────────────────────────────────────
 
 export default function WinTheDay({ state, setState, config, canConfigure }) {
+  // The workspace's own name for this page (the console's Wording tab), over the playbook's.
+  const ownTitle = useOwnLabel("wtd");
   const wtd = config?.content?.wtd;
   const { tab } = useParams();
   const navigate = useNavigate();
@@ -489,7 +492,7 @@ export default function WinTheDay({ state, setState, config, canConfigure }) {
   if (wtd === null) {
     return (
       <div className="ut-wtd">
-        <h1 className="ut-wtd-title">Win the Day</h1>
+        <h1 className="ut-wtd-title">{ownTitle || "Win the Day"}</h1>
         <p className="ut-wtd-lede">Your role does not have access to Win the Day.</p>
       </div>
     );
@@ -497,7 +500,7 @@ export default function WinTheDay({ state, setState, config, canConfigure }) {
   if (!wtd || !keys.length) {
     return (
       <div className="ut-wtd">
-        <h1 className="ut-wtd-title">Win the Day</h1>
+        <h1 className="ut-wtd-title">{ownTitle || "Win the Day"}</h1>
         <p className="ut-wtd-lede">
           {canConfigure
             ? "Nothing is here yet. Write the playbook in the console under Win the Day, or import one, then publish it."
@@ -516,7 +519,7 @@ export default function WinTheDay({ state, setState, config, canConfigure }) {
   return (
     <div className="ut-wtd">
       {header.eyebrow ? <div className="ut-wtd-eyebrow">{header.eyebrow}</div> : null}
-      <h1 className="ut-wtd-title">{header.title || "Win the Day"}</h1>
+      <h1 className="ut-wtd-title">{ownTitle || header.title || "Win the Day"}</h1>
       {header.lede ? <p className="ut-wtd-lede">{header.lede}</p> : null}
       {header.meta?.length || (header.cta?.url && header.cta?.label) ? (
         <div className="ut-wtd-meta">

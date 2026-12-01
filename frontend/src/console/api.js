@@ -183,6 +183,11 @@ export async function postPublic(path, body) {
   });
 }
 
+/** A public API URL, for an <img> that sends no headers (a workspace's logo). */
+export function publicUrl(path) {
+  return path ? `${apiV1Base()}${path}` : "";
+}
+
 export async function getPublic(path) {
   return request(apiV1Base(), path, { headers: tenantHeaders() });
 }

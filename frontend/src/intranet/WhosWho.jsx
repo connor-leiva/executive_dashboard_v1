@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { getBlob, getJSON } from "../api.js";
 import { useAuthedImage } from "../useAuthedImage.js";
+import { useGroupLabel, useLabel } from "./useAppearance.js";
 
 /* WHO'S WHO (WHOS-WHO-WIN-THE-DAY-SPEC.md, phase 5).
  *
@@ -46,11 +47,14 @@ function Photo({ person, className, fallback = null }) {
 }
 
 function Head({ intro }) {
+  // The page's and its group's names, as the workspace has them in its menu.
+  const title = useLabel("directory");
+  const group = useGroupLabel("directory");
   return (
     <>
-      <div className="ut-who-eyebrow">Team</div>
+      {group ? <div className="ut-who-eyebrow">{group}</div> : null}
       {/* A straight apostrophe, as the mockup's title has (the rail's label is the same). */}
-      <h1 className="ut-who-title">{"Who's Who"}</h1>
+      <h1 className="ut-who-title">{title}</h1>
       {intro ? <p className="ut-who-lede">{intro}</p> : null}
     </>
   );

@@ -190,6 +190,11 @@ export function lessonStates(course, done) {
 
 /* The generated cover a course wears when it has no image (spec 4.3): one of four brand grounds,
    by its place in the library, so neighbouring cards differ and a course keeps its colour. */
+/* A course's number in the library, from 1, for a cover whose watermark is its number. */
+export function courseNumber(courses, courseId) {
+  return (courses || []).findIndex((c) => c.id === courseId) + 1;
+}
+
 export function coverIndex(courses, courseId) {
   const at = (courses || []).findIndex((c) => c.id === courseId);
   return (Math.max(0, at) % 4) + 1;

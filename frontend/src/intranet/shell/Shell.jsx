@@ -15,9 +15,11 @@ import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { API_BASE, endViewAs, fileUrl, getJSON, logout, putJSON, viewingAs } from "../../api.js";
+import { assistantName, railStartsCollapsed } from "../appearance.js";
 import { displayName, initials } from "../people.js";
 import { search as search_ } from "../search.js";
 import { restoreRoleView, roleViewStorageKey } from "../training.js";
+import { useAppearance } from "../useAppearance.js";
 import { Icon } from "./icons.jsx";
 import { VENDOR_READY, activeIdForPath, buildNav, routeFor } from "./nav.js";
 
@@ -48,21 +50,22 @@ function leaveView() {
   window.location.replace("/intranet/");
 }
 
-/* The rail's collapsed state, for this person. Expanded until they choose otherwise; the
-   workspace default becomes configurable with the appearance settings (spec 5.1). */
-function useRailState() {
-  const [collapsed, setCollapsed] = useState(false);
+/* The rail's collapsed state, for this person. Until they choose, the workspace's default from the
+   console's Layout tab (`defaults.rail`, spec 5.1); once they do, their own choice. */
+function useRailState(startsCollapsed) {
+  const [collapsed, setCollapsed] = useState(startsCollapsed);
   useEffect(() => {
     let alive = true;
+    const own = (rail) => (rail === "collapsed" || rail === "expanded" ? rail === "collapsed" : startsCollapsed);
     if (!API_BASE) {
-      try { setCollapsed(window.localStorage.getItem("intranet:shell:rail") === "collapsed"); } catch { /* optional */ }
+      try { setCollapsed(own(window.localStorage.getItem("intranet:shell:rail"))); } catch { /* optional */ }
       return undefined;
     }
     getJSON("/intranet/state/shell?state_key=global")
-      .then((res) => { if (alive) setCollapsed(res?.value?.rail === "collapsed"); })
+      .then((res) => { if (alive) setCollapsed(own(res?.value?.rail)); })
       .catch(() => {});
     return () => { alive = false; };
-  }, []);
+  }, [startsCollapsed]);
   const toggle = () => {
     setCollapsed((was) => {
       const next = !was;
@@ -80,6 +83,7 @@ function useRailState() {
 
 function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onToggle }) {
   const ws = config?.workspace || {};
+  const appearance = useAppearance();
   // The rail is dark, so the LIGHT logo belongs on it; collapsed, the square mark.
   const logoUrl = fileUrl(ws.logo_light_url || ws.logo_mark_url || "") || "";
   const markUrl = fileUrl(ws.logo_mark_url || "") || "";
@@ -88,7 +92,7 @@ function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onTog
     (!VENDOR_READY[item.id] || VENDOR_READY[item.id](config))
     && (!item.capability || levels[item.capability] !== "None");
   const authored = config?.content?.pages || [];
-  const groups = useMemo(() => buildNav(authored, visible), [authored, levels, config]);
+  const groups = useMemo(() => buildNav(authored, visible, appearance), [authored, levels, config, appearance]);
   const location = useLocation();
   const active = activeIdForPath(location.pathname);
   // A collapsed rail's tooltip, drawn outside the rail so the rail's own scroll cannot clip it.
@@ -279,9 +283,11 @@ function useRoleView(config) {
 export default function Shell({ me, config, children }) {
   // The workspace's own name, from its console configuration. Never a constant.
   const workspaceName = config?.workspace?.name || me?.tenant_name || "Intranet";
-  const askLabel = workspaceName === "Your workspace" ? "Ask your workspace" : `Ask ${workspaceName}`;
+  const appearance = useAppearance();
+  // The workspace's own name for its assistant (the console's Wording tab), else "Ask <name>".
+  const askLabel = assistantName(appearance, workspaceName);
   const [navOpen, setNavOpen] = useState(false);
-  const [collapsed, toggleRail] = useRailState();
+  const [collapsed, toggleRail] = useRailState(railStartsCollapsed(appearance));
   const { roleOptions, myRoleName, roleView, chooseRole } = useRoleView(config);
   const navigate = useNavigate();
   const location = useLocation();
