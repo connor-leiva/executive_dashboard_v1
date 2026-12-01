@@ -6,8 +6,16 @@ import {
   attachmentDownloadName,
   categoriesUniform,
   courseDayLabel,
+  courseLength,
+  courseShape,
   courseStatus,
-  coverFor,
+  coverIndex,
+  kindCounts,
+  kindOf,
+  lessonStates,
+  markVerbs,
+  orderNote,
+  runtime,
   lessonPlaceLabel,
   lessonPreview,
   progressOf,
@@ -94,12 +102,9 @@ test("lesson previews drop markdown and image urls", () => {
   assert.equal(text.includes("Hello"), true);
 });
 
-test("covers differ by title", () => {
-  const a = coverFor("Sisu");
-  const b = coverFor("Base Camp");
-  assert.notEqual(a.background, b.background);
-  assert.equal(a.initials, "S");
-  assert.equal(b.initials, "BC");
+test("a course's cover is one of four grounds, by its place in the library", () => {
+  const courses = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }, { id: "e" }];
+  assert.deepEqual(courses.map((c) => coverIndex(courses, c.id)), [1, 2, 3, 4, 1]);
 });
 
 test("a saved role survives reload only when toggling is allowed", () => {
@@ -157,11 +162,71 @@ test("a rule never reaches a lesson-row preview", () => {
 
 test("a library card says nothing about progress until the member's progress has loaded", () => {
   const course = { lessons: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] };
-  const before = courseStatus(progressOf(course, {}), false);
-  assert.deepEqual(before, { tag: "", foot: "" });
+  assert.deepEqual(courseStatus(progressOf(course, {}), false), { tab: null, label: "", cta: "Open" });
   // The same course, once the ticks arrive, agrees with the course page.
-  const after = courseStatus(progressOf(course, { a: true }), true);
-  assert.deepEqual(after, { tag: "1 of 4", foot: "25% complete" });
-  assert.equal(courseStatus(progressOf(course, {}), true).tag, "Not started");
-  assert.equal(courseStatus(progressOf(course, { a: 1, b: 1, c: 1, d: 1 }), true).tag, "Complete");
+  assert.deepEqual(courseStatus(progressOf(course, { a: true }), true),
+    { tab: "prog", label: "25% complete", cta: "Resume" });
+  assert.deepEqual(courseStatus(progressOf(course, {}), true),
+    { tab: "new", label: "Not started", cta: "Start" });
+  assert.deepEqual(courseStatus(progressOf(course, { a: 1, b: 1, c: 1, d: 1 }), true),
+    { tab: "done", label: "Completed", cta: "Review" });
+});
+
+const video = (id, extra = {}) => ({ id, kind: "video", player: { mode: "iframe" }, ...extra });
+const reading = (id, extra = {}) => ({ id, kind: "reading", body_html: "<p>Words.</p>", ...extra });
+const empty = (id, extra = {}) => ({ id, kind: "video", player: { mode: "none" }, counts_progress: false, ...extra });
+
+test("a lesson's kind is what is in it, and the verb follows the kind", () => {
+  assert.equal(kindOf(video("a")), "video");
+  assert.equal(kindOf(reading("b")), "reading");
+  assert.equal(kindOf({ kind: "video", body_html: "<p>Imported text, no file.</p>" }), "reading");
+  assert.equal(kindOf(empty("c")), "");
+  assert.equal(kindOf({ kind: "live" }), "live");
+  assert.equal(kindOf({ kind: "task" }), "task");
+  assert.deepEqual(markVerbs(video("a")), ["Mark complete", "Completed"]);
+  assert.deepEqual(markVerbs(reading("b")), ["Mark as read", "Marked as read"]);
+  assert.deepEqual(markVerbs({ kind: "live" }), ["Mark attended", "Attended"]);
+  assert.deepEqual(markVerbs({ kind: "task" }), ["Mark done", "Done"]);
+});
+
+test("In this course counts each kind from the lessons, and skips kinds with none", () => {
+  const course = { lessons: [video("a"), video("b"), reading("c"), { id: "d", kind: "document" }, empty("e")] };
+  assert.deepEqual(kindCounts(course).map((m) => [m.label, m.n]),
+    [["Videos", 2], ["Readings and documents", 2]]);
+});
+
+test("up next is highlighted once: the first open lesson that counts and is not done", () => {
+  const course = {
+    sequential: true,
+    sections: [{ id: "s1", released: true }, { id: "s2", released: false, note: "Opens Wed" }],
+    lessons: [
+      video("a", { section_id: "s1" }), empty("x", { section_id: "s1" }), reading("b", { section_id: "s1" }),
+      video("c", { section_id: "s1" }), video("d", { section_id: "s2" }),
+    ],
+  };
+  const { states, next } = lessonStates(course, { a: true });
+  assert.equal(next.id, "b");
+  assert.equal([...states.values()].filter((s) => s.next).length, 1);
+  // Sequential within a section: c waits for b. A released-later section is locked with its note.
+  assert.equal(states.get("c").locked, true);
+  assert.equal(states.get("c").reason, "Finish the lesson before this one first");
+  assert.equal(states.get("d").reason, "Opens Wed");
+  // The empty slot never locks the lesson after it.
+  assert.equal(states.get("b").locked, false);
+});
+
+test("unknown lengths are omitted, never 0m", () => {
+  assert.equal(runtime(0), null);
+  assert.equal(runtime(161), "2h 41m");
+  assert.equal(courseLength({ has_video: true, video_minutes: null, total_duration_minutes: 30 }), null);
+  assert.equal(courseLength({ has_video: false, total_duration_minutes: 12 }), "12m");
+});
+
+test("a course's shape and how it opens come from its own rules", () => {
+  assert.equal(courseShape({ grouping_scheme: "day", sections: [{}, {}, {}, {}, {}] }), "5 days");
+  assert.equal(courseShape({ grouping_scheme: "module", sections: [{}] }), "1 module");
+  assert.equal(courseShape({ grouping_scheme: "none", sections: [] }), "");
+  assert.equal(orderNote({ grouping_scheme: "day", sections: [{ release_rule: "day_n" }] }),
+    "A new day opens each day from the day you start");
+  assert.equal(orderNote({ sequential: true, sections: [] }), "Work through the lessons in order");
 });

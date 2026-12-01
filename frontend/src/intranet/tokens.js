@@ -70,6 +70,17 @@ export function deriveTokens(raw) {
     : seek(p.accent, WHITE, (c) => luminance(c) >= SOFT_LUMINANCE);
   const deep = seek(p.brand, BLACK, (c) => contrast(c, soft) >= DEEP_CONTRAST);
   const railText = seek(railStep(0.5), away, onRail(RAIL_TEXT_CONTRAST));
+  const body = seek(mix(p.ink, page, 0.3), p.ink, (c) => reads(c) >= BODY_CONTRAST);
+
+  // GENERATED COVERS (spec 4.3): four brand grounds, each with its watermark one step off the
+  // ground and a text colour checked at 4.5:1 for the course hero that sits on it.
+  const covers = {};
+  [p.brand, p.ink, p.accent, body].forEach((ground, i) => {
+    const n = i + 1;
+    covers[`--c${n}`] = ground;
+    covers[`--c${n}w`] = luminance(ground) < 0.03 ? mix(ground, WHITE, 0.07) : mix(ground, BLACK, 0.16);
+    covers[`--c${n}on`] = contrast(WHITE, ground) >= 4.5 ? WHITE : p.ink;
+  });
   const railDim = seek(railStep(0.35), away, onRail(RAIL_DIM_CONTRAST));
 
   return {
@@ -86,7 +97,7 @@ export function deriveTokens(raw) {
     "--deep": deep,
     // Progress fill: the accent when it stands out from a white card, else the brand.
     "--bar": contrast(p.accent, card) >= NON_TEXT_CONTRAST ? p.accent : p.brand,
-    "--body": seek(mix(p.ink, page, 0.3), p.ink, (c) => reads(c) >= BODY_CONTRAST),
+    "--body": body,
     "--muted": seek(mix(p.ink, page, 0.6), p.ink, (c) => reads(c) >= MUTE_CONTRAST),
     "--faint": seek(mix(p.ink, page, 0.6), p.ink, (c) => reads(c) >= MUTE_CONTRAST),
     "--line": mix(page, p.ink, 0.11),
@@ -109,6 +120,9 @@ export function deriveTokens(raw) {
     "--avatar": mix(p.accent, WHITE, 0.54),
     "--photo": mix(p.ink, BLACK, 0.334),
     "--dark-edge": mix(p.ink, WHITE, 0.17),
+    // One step off the card, for nested fills: the next-lesson row, the outline's here.
+    "--wash": mix(card, page, 0.45),
+    ...covers,
   };
 }
 

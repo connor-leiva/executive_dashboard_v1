@@ -1,51 +1,65 @@
-"""Spec 8 fixes 2, 3 and 5, held in place on the lesson page's source.
+"""Spec 8 fixes 2, 3 and 5, held in place on the lesson page's source (training/Lesson.jsx).
 
-All three were fixed in #34/#35 without a guard. The intranet has no component test runner, so
-these read the lesson player out of IntranetApp.jsx the way test_frontend_api_imports.py reads
-the file, and check the three things a later refactor could quietly undo:
+Fixed in #34/#35 and moved with the lesson page into intranet/training/ in phase 3. There is no
+component test runner for the intranet, so these read the source the way
+test_frontend_api_imports.py does, and check what a later refactor could quietly undo:
 
-  2. Next is a filled button. `.ut-button.outline-dark` is white on transparent and vanished on
-     the light lesson page.
+  2. The lesson's buttons are visible on a light page. Phase 3 follows the prototype (Connor's
+     call): Mark complete is the filled primary button, Next is the outlined secondary beside it.
+     `.ut-button.outline-dark` is white on transparent and must never come back here.
   3. No player frame unless there is something to play, and the "no source" note only for a
      lesson that is truly empty, with the console link for owners and admins only.
-  5. The lesson title appears once: the page's H1, and no second heading under the player.
+  5. The lesson title appears once: the page's only H1.
 """
 import re
 from pathlib import Path
 
-APP = Path(__file__).resolve().parents[2] / "frontend" / "src" / "intranet" / "IntranetApp.jsx"
+LESSON = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "intranet" / "training"
+          / "Lesson.jsx")
 
 
-def _player() -> str:
-    source = APP.read_text(encoding="utf-8")
-    start = source.index("function LessonPlayer(")
-    end = source.index("\nfunction ", start + 1)
-    return source[start:end]
+def _page() -> str:
+    source = LESSON.read_text(encoding="utf-8")
+    return source[source.index("export default function Lesson("):]
 
 
-def test_next_is_a_filled_button_and_nothing_on_the_lesson_page_is_outline_dark():
-    player = _player()
-    assert "outline-dark" not in player
-    pager = player[player.index('className="ut-lesson-pager"'):]
-    next_link = pager[pager.index("{nextOpens ?"):pager.index("Next: {next.title}")]
-    assert 'className="ut-button primary"' in next_link
+def test_mark_complete_is_primary_and_next_is_secondary():
+    page = _page()
+    assert "outline-dark" not in page
+    actions = page[page.index('className="ut-les-actions"'):]
+    mark = actions[:actions.index("{opens(next) ?")]
+    assert '`ut-button ${isDone ? "marked" : "primary"}`' in mark
+    nxt = actions[actions.index("{opens(next) ?"):actions.index("Next: {next.title}")]
+    assert 'className="ut-button secondary"' in nxt
 
 
 def test_the_player_frame_is_drawn_only_when_there_is_something_to_play():
-    player = _player()
-    assert re.search(r"\{showPlayer \? \(\s*<div className=\"ut-player\">", player)
-    assert "const showPlayer = hasSource && lesson.kind !== \"reading\";" in player
+    page = _page()
+    assert "const showPlayer = source && lesson.kind !== \"reading\";" in page
+    assert re.search(r"showPlayer \? \(\s*<div className=\"ut-player\">", page)
 
 
 def test_the_empty_note_is_only_for_an_empty_lesson_and_its_link_only_for_owners():
-    player = _player()
-    note = player[player.index("{!hasSource && !hasBody ? ("):]
+    page = _page()
+    note = page[page.index("{!source && !body ? ("):]
     note = note[:note.index(") : null}")]
     assert "ut-note-empty" in note
     assert "{canConfigure ? (" in note and 'href="/console/training"' in note
 
 
-def test_the_lesson_title_renders_once_as_the_page_heading():
-    player = _player()
-    assert "<Page title={lesson.title}" in player
-    assert not re.search(r"<h[1-6][^>]*>\s*\{lesson\.title\}", player)
+def test_the_lesson_title_renders_once_as_the_only_h1():
+    source = LESSON.read_text(encoding="utf-8")
+    page = _page()
+    assert page.count("<h1>{lesson.title}</h1>") == 1
+    assert len(re.findall(r"<h[1-6][^>]*>\s*\{lesson\.title\}", source)) == 1
+    # The not-found state has its own H1 and returns early, so the two never render together.
+    assert "<Page " not in source
+
+
+def test_optional_is_still_marked_on_a_mixed_course_after_the_course_page_moved():
+    """Spec 8 fix 7 (#37) moved with the course rows into training/Course.jsx in phase 3."""
+    course = (LESSON.parent / "Course.jsx").read_text(encoding="utf-8")
+    row = course[course.index("function LessonRow("):course.index("function SectionCard(")]
+    assert "requirementMixed(course) && !lesson.required" in row
+    assert ">Optional</span>" in row
+    assert ">Required</span>" not in row

@@ -12,6 +12,11 @@
   --deep: #325551;         /* text on --soft */
   --bar: #3f6b66;          /* progress fill */
   --rail-hi: #bdd5d0;      /* the rail's active icon */
+  /* Generated course covers: four grounds, their watermark one step off, text checked on each. */
+  --c1: #3f6b66;  --c1w: #355a56;  --c1on: #ffffff;
+  --c2: #16201f;  --c2w: #26302f;  --c2on: #ffffff;
+  --c3: #bdd5d0;  --c3w: #9fb3af;  --c3on: #16201f;
+  --c4: #495150;  --c4w: #3d4443;  --c4on: #ffffff;
   --r: 12px;               /* cards and panels */
   --rs: 8px;               /* small controls, rail items */
   --rb: 10px;              /* buttons */

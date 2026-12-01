@@ -25,16 +25,174 @@ export function progressOf(course, done) {
   };
 }
 
-/* What a library card says about one member's progress. Nothing at all until their progress has
-   loaded: "Not started" is a claim about them, and saying it before their ticks arrive was how
-   every card in the library could read "Not started" beside a course page reading "23/53". */
+/* What a library card says about one member's progress, and which status tab it sits under.
+   Nothing at all until their progress has loaded: "Not started" is a claim about them, and saying
+   it before their ticks arrive was how every card could read "Not started" beside a course page
+   reading "23/53". */
 export function courseStatus(progress, loaded) {
-  if (!loaded) return { tag: "", foot: "" };
-  if (progress?.finished) return { tag: "Complete", foot: "Complete" };
-  if (progress?.started) {
-    return { tag: `${progress.complete} of ${progress.total}`, foot: `${progress.pct}% complete` };
+  if (!loaded) return { tab: null, label: "", cta: "Open" };
+  if (progress?.finished) return { tab: "done", label: "Completed", cta: "Review" };
+  if (progress?.started) return { tab: "prog", label: `${progress.pct}% complete`, cta: "Resume" };
+  return { tab: "new", label: "Not started", cta: "Start" };
+}
+
+/* The library's status tabs (board Main), in order. */
+export const LIBRARY_TABS = [
+  ["all", "All courses"],
+  ["prog", "In progress"],
+  ["new", "Not started"],
+  ["done", "Completed"],
+];
+
+/* ── lesson kinds ─────────────────────────────────────────────────────────────────────────
+   A lesson's kind is what is actually in it, not the dropdown: an imported "video" with no file
+   and a written body is reading, and one with neither is nothing yet. `live` and `task` are
+   authored kinds (migration 0111); they are taken as written. */
+export const KINDS = {
+  video: { label: "Video", plural: "Videos", verbs: ["Mark complete", "Completed"] },
+  reading: { label: "Reading", plural: "Readings and documents", verbs: ["Mark as read", "Marked as read"] },
+  document: { label: "Document", plural: "Readings and documents", verbs: ["Mark as read", "Marked as read"] },
+  live: { label: "Live session", plural: "Live sessions", verbs: ["Mark attended", "Attended"] },
+  task: { label: "Task", plural: "Tasks", verbs: ["Mark done", "Done"] },
+};
+
+export function hasVideo(lesson) {
+  return Boolean(lesson?.player && lesson.player.mode && lesson.player.mode !== "none");
+}
+
+export function hasBody(lesson) {
+  const html = String(lesson?.body_html || "");
+  if (/<img\b/i.test(html)) return true;
+  return Boolean(html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").trim());
+}
+
+export function kindOf(lesson) {
+  const kind = (lesson?.kind || "").toLowerCase();
+  if (kind === "live" || kind === "task" || kind === "document") return kind;
+  if (hasVideo(lesson) && kind !== "reading") return "video";
+  if (hasBody(lesson) || kind === "reading") return "reading";
+  return "";
+}
+
+/* The button's two words. The verb follows the kind: complete, read, attended, done. */
+export function markVerbs(lesson) {
+  return (KINDS[kindOf(lesson)] || KINDS.video).verbs;
+}
+
+/* "In this course": how many of each kind, derived from the lessons, never stored. */
+export function kindCounts(course) {
+  const order = ["video", "reading", "live", "task"];
+  const counts = { video: 0, reading: 0, live: 0, task: 0 };
+  (course?.lessons || []).forEach((lesson) => {
+    const kind = kindOf(lesson);
+    if (!kind) return;
+    counts[kind === "document" ? "reading" : kind] += 1;
+  });
+  return order.filter((kind) => counts[kind]).map((kind) => ({
+    kind, label: KINDS[kind].plural, n: counts[kind],
+  }));
+}
+
+/* "2h 40m", "55m". Never "0m": an unknown length is omitted, not reported as an instant one. */
+export function runtime(minutes) {
+  const total = Number(minutes) || 0;
+  if (!total) return null;
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  return hours ? `${hours}h ${String(mins).padStart(2, "0")}m` : `${mins}m`;
+}
+
+/* A course's length: stored video minutes when it has video, its reading total otherwise. */
+export function courseLength(course) {
+  return course?.has_video ? runtime(course.video_minutes) : runtime(course?.total_duration_minutes);
+}
+
+export function lessonLength(lesson, long) {
+  if (!lesson?.duration) return "";
+  return long ? lesson.duration.long : lesson.duration.short;
+}
+
+/* A word count without a time reads as unfinished. At least one minute when there are words. */
+export function readingLabel(lesson) {
+  const words = Number(lesson?.word_count) || 0;
+  if (!words || !hasBody(lesson)) return "";
+  const minutes = Math.max(1, Number(lesson.read_minutes) || Math.round(words / 220) || 1);
+  return `${minutes} min read · ${words.toLocaleString()} words`;
+}
+
+export function sectionMinutes(lessons) {
+  return (lessons || []).reduce((total, l) => total + (l.duration?.value && l.kind !== "document"
+    ? l.duration.value : 0), 0);
+}
+
+const SCHEME_PLURAL = { day: "days", module: "modules", week: "weeks", phase: "phases", part: "parts" };
+
+/* "5 days", "4 modules": the course's shape, from its grouping. */
+export function courseShape(course) {
+  const n = (course?.sections || []).length;
+  if (!n) return "";
+  const word = SCHEME_PLURAL[(course.grouping_scheme || "").toLowerCase()];
+  if (word) return `${n} ${n === 1 ? word.replace(/s$/, "") : word}`;
+  return `${n} ${n === 1 ? "section" : "sections"}`;
+}
+
+/* The line beside "Course content": how this course opens up, from its own rules. */
+export function orderNote(course) {
+  const sections = course?.sections || [];
+  if (sections.some((s) => s.release_rule === "day_n")) {
+    const word = (course.grouping_scheme || "") === "day" ? "day" : "section";
+    return `A new ${word} opens each day from the day you start`;
   }
-  return { tag: "Not started", foot: "Not started" };
+  if (course?.lock_sections) return "Each section opens when the one before it is done";
+  if (course?.sequential) return "Work through the lessons in order";
+  return "";
+}
+
+/* WHAT EACH LESSON IS FOR THIS MEMBER: done, locked (and why), and the one lesson that is up next.
+
+   SECTIONS GATE FIRST, LESSONS SECOND, and `sequential` does not reach across a section
+   boundary: Day 2's first lesson opens the moment Day 2 does, whatever is left in Day 1. An empty
+   video slot is not unfinished work, so it never locks the lesson after it. "Up next" is the
+   first lesson, in course order, that counts, is not done, and is open. Highlighted once. */
+export function lessonStates(course, done) {
+  const lessons = course?.lessons || [];
+  const sections = course?.sections || [];
+  const byId = new Map(sections.map((s) => [s.id, s]));
+  const out = new Map();
+  const scopes = new Map();
+  lessons.forEach((lesson) => {
+    const key = lesson.section_id || "";
+    if (!scopes.has(key)) scopes.set(key, []);
+    scopes.get(key).push(lesson);
+  });
+  let next = null;
+  lessons.forEach((lesson) => {
+    const section = lesson.section_id ? byId.get(lesson.section_id) : null;
+    const counts = lesson.counts_progress !== false;
+    const isDone = counts && Boolean(done?.[lesson.id]);
+    const scope = scopes.get(lesson.section_id || "");
+    const firstUndone = scope.findIndex((l) => l.counts_progress !== false && !done?.[l.id]);
+    let reason = "";
+    if (section && !section.released) {
+      reason = section.note || "This section has not opened yet";
+    } else if (course?.sequential && counts && firstUndone !== -1 && scope.indexOf(lesson) > firstUndone) {
+      reason = "Finish the lesson before this one first";
+    }
+    const state = { done: isDone, locked: Boolean(reason), reason, counts, next: false };
+    if (!next && counts && !isDone && !reason) {
+      state.next = true;
+      next = lesson;
+    }
+    out.set(lesson.id, state);
+  });
+  return { states: out, next };
+}
+
+/* The generated cover a course wears when it has no image (spec 4.3): one of four brand grounds,
+   by its place in the library, so neighbouring cards differ and a course keeps its colour. */
+export function coverIndex(courses, courseId) {
+  const at = (courses || []).findIndex((c) => c.id === courseId);
+  return (Math.max(0, at) % 4) + 1;
 }
 
 /* Markdown and tags off a lesson-row preview. Images become nothing, not a URL. */
@@ -90,21 +248,6 @@ export function lessonPlaceLabel(course, done) {
   if (!progress.total) return "";
   const at = Math.min(progress.complete + (progress.finished ? 0 : 1), progress.total);
   return `Lesson ${at} of ${progress.total}`;
-}
-
-const COVER_HUES = [168, 188, 200, 24, 32, 150, 262, 348, 88, 210];
-
-/* A stable color and initials when a course has no cover image. */
-export function coverFor(title) {
-  const name = String(title || "Course");
-  let hash = 0;
-  for (let i = 0; i < name.length; i += 1) hash = (hash * 33 + name.charCodeAt(i)) >>> 0;
-  const words = name.split(/\s+/).filter((word) => /[A-Za-z0-9]/.test(word));
-  const initials = (words.slice(0, 2).map((word) => word[0]).join("") || name[0] || "C").toUpperCase();
-  return {
-    initials,
-    background: `hsl(${COVER_HUES[hash % COVER_HUES.length]} 32% 32%)`,
-  };
 }
 
 /** localStorage key for the role preview. One choice per workspace host. */
