@@ -4,8 +4,10 @@ import { NavLink } from "react-router-dom";
 
 import { getBlob } from "../../api.js";
 import { useAuthedImage } from "../../useAuthedImage.js";
+import { coverMark, coverStyle } from "../appearance.js";
 import { Icon } from "../shell/icons.jsx";
 import { KINDS } from "../training.js";
+import { useAppearance } from "../useAppearance.js";
 
 export function Crumbs({ items }) {
   return (
@@ -21,16 +23,18 @@ export function Crumbs({ items }) {
 }
 
 /* A course's cover: its uploaded image when there is one, otherwise a generated brand ground with
-   the title as an oversized watermark one step off the ground (spec 4.3). */
-export function Cover({ n, mark, imageUrl, className = "", children }) {
+   a watermark one step off the ground (spec 4.3). The watermark is the course's title, its number
+   in the library, or nothing, as the workspace chose in the console's Courses tab. */
+export function Cover({ n, mark, number, imageUrl, className = "", children }) {
   // Behind the session, like a colleague's photo: an <img> sends no Authorization header, so the
   // bytes are fetched with the member's own session. The generated cover shows until they arrive.
   const src = useAuthedImage(imageUrl || null, getBlob);
+  const text = coverMark(coverStyle(useAppearance()), mark, number);
   return (
     <div className={`ut-cover c${n} ${className}`}>
       {src
         ? <img className="ut-cover-img" src={src} alt="" />
-        : <span className="ut-cover-mark" aria-hidden="true">{mark}</span>}
+        : text ? <span className="ut-cover-mark" aria-hidden="true">{text}</span> : null}
       {children}
     </div>
   );

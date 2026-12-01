@@ -32,7 +32,8 @@ from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTi
                       Agent)
 from ..services import (binder_storage, course_sections, download_names, follow_ups,
                         intranet_assistant, lesson_media, lesson_richtext, lesson_video,
-                        mailer, member_numbers, sop_library, sunburst, uploads, whos_who,
+                        mailer, member_numbers, portal_appearance, sop_library, sunburst, uploads,
+                        whos_who,
                         wtd_playbook)
 from ..services.inheritance import dashboard_connections
 from ..services.portal_palette import public_palette
@@ -100,13 +101,11 @@ def _default_config() -> dict:
         "calendar": {"google_calendar_url": ""},
         "marketing_requests": {"url": "", "label": "Marketing requests"},
         "links": {"tools": {}, "fub_lists": {}},
+        # The mark only. The FONTS that sat here were one hard-coded block every workspace got
+        # (Playfair, DM Sans, Archivo), and nothing let a workspace change them. Type is now the
+        # workspace's own choice from a curated list: `workspace.appearance.type` (spec 5.2).
         "brand": {
-            "font_mode": "proxy",
             "mark_url": "",
-            "display_font": "Playfair Display",
-            "text_font": "DM Sans",
-            "utility_font": "Archivo",
-            "mono_font": "SFMono-Regular, Consolas, Liberation Mono, monospace",
         },
         # WAS FIVE ZEROES, identical for every workspace and computed from nothing -- so every
         # agent who opened My Numbers saw a page of noughts. The live figures come from
@@ -764,10 +763,7 @@ def _logo_url(tenant: Tenant, workspace: IntranetWorkspace | None,
     re-uploaded logo appears immediately instead of a year from now.
     """
     key = getattr(workspace, field, None) if workspace is not None else None
-    if not key or not tenant or not tenant.slug:
-        return None
-    version = hashlib.sha256(key.encode()).hexdigest()[:12]
-    return f"/public/brand/{tenant.slug}/{kind}?v={version}"
+    return portal_appearance.logo_url(tenant.slug if tenant else None, key, kind)
 
 
 def _config_out(tenant: Tenant, user: User,
@@ -831,6 +827,10 @@ def _config_out(tenant: Tenant, user: User,
         # variables each one drives, because that mapping is a property of the portal's design
         # and not of the workspace's choice.
         "palette": public_palette(workspace.palette) if workspace is not None else {},
+        # Type, shape, wording, menu, Home sections, defaults and library (spec 5.1), read live
+        # off the row like the palette: a console save is what members see on their next load.
+        # Missing keys are the product's defaults, filled in by the portal (appearance.js).
+        "appearance": portal_appearance.public(workspace.appearance) if workspace is not None else {},
     }
     config["content"] = content or {}
     return {

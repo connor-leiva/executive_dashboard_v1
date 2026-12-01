@@ -165,3 +165,79 @@ export const VENDOR_LOGOS = [
   { words: ["sympli", "mortgage"], logo: "sympli-mortgage" },
   { words: ["sympli"], logo: "sympli-mortgage" },
 ];
+
+/* ─── PORTAL APPEARANCE (spec 5.1, 5.2) ────────────────────────────────────────────────────────
+   The registries a workspace chooses from in the console's Portal appearance screen. The values
+   it saves live on its own workspace row; appearance.js turns them into what the portal draws,
+   filling anything unset from the defaults here. The backend's copy of the keys is
+   backend/app/services/portal_appearance.py, and a backend test reads this file so the two agree. */
+
+// The curated list (no uploads in this build). Headings and body text each pick one.
+export const APPEARANCE_FONTS = ["Inter", "DM Sans", "Instrument Sans", "Poppins", "Archivo"];
+
+export const LABEL_STYLES = [
+  { key: "mono-caps", label: "DM Mono, capitals" },
+  { key: "body-caps", label: "Same as body, capitals" },
+  { key: "body", label: "Same as body" },
+];
+
+export const CORNER_OPTIONS = [
+  { key: "square", label: "Square", r: "0px", rs: "0px" },
+  { key: "soft", label: "Soft", r: "12px", rs: "8px" },
+  { key: "round", label: "Round", r: "20px", rs: "12px" },
+];
+
+export const BUTTON_OPTIONS = [
+  { key: "square", label: "Square", rb: "0px" },
+  { key: "rounded", label: "Rounded", rb: "8px" },
+  { key: "pill", label: "Pill", rb: "999px" },
+];
+
+/* HOME'S SECTIONS, in the product's default order. `optIn` sections are left out of that order,
+   so a workspace shows one only by switching it on: Sunburst is a vendor's panel, not a feature of
+   every workspace's Home (spec 5.2). */
+export const HOME_SECTIONS = [
+  { key: "continue", label: "Continue learning", source: "From the training library" },
+  { key: "first30", label: "Your first 30 days", source: "Onboarding progress" },
+  { key: "numbers", label: "My numbers", source: "From Sisu" },
+  { key: "sunburst", label: "Sunburst weekly check-in", source: "Vendor panel", optIn: true },
+  { key: "needs_you", label: "Needs you today", source: "From Follow Up Boss" },
+  { key: "wtd", label: "Win the Day progress", source: "Today's blocks" },
+  { key: "quick_launch", label: "Quick launch", source: "Pinned tools" },
+];
+
+export const RAIL_DEFAULTS = [
+  { key: "expanded", label: "Expanded" },
+  { key: "collapsed", label: "Collapsed" },
+];
+
+// Where a member lands after signing in. Ids from NAV_GROUPS.
+export const LANDING_OPTIONS = ["home", "training", "onboarding"];
+
+// A course with no image wears a generated cover (spec 4.3). Its watermark is one of these.
+export const COVER_STYLES = [
+  { key: "title", label: "Title in the background" },
+  { key: "number", label: "Course number" },
+  { key: "plain", label: "Plain colour" },
+];
+
+// What a course card shows. `led_by` is off until a workspace turns it on.
+export const CARD_FIELDS = [
+  { key: "summary", label: "One-line summary", on: true },
+  { key: "meta", label: "Lesson count and length", on: true },
+  { key: "required", label: "Required badge", on: true },
+  { key: "led_by", label: "Who leads it", on: false },
+];
+
+// The line under each of three page titles. A workspace can reword one, or clear it to hide it.
+export const INTRO_DEFAULTS = {
+  "intro.home": "Who is waiting on you today, and how the year is going",
+  "intro.training": "Everything we teach, in the order we teach it. Start where you are, not where you think you should be.",
+  "intro.onboarding": "Your first weeks, one step at a time",
+};
+
+export const INTRO_LABELS = {
+  "intro.training": "Training library",
+  "intro.home": "Home",
+  "intro.onboarding": "Your first 30 days",
+};

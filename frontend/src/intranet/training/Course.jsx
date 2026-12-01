@@ -14,9 +14,10 @@ import { NavLink, useParams } from "react-router-dom";
 import { postJSON } from "../../api.js";
 import { Icon } from "../shell/icons.jsx";
 import {
-  courseDayLabel, courseLength, courseShape, coverIndex, hasVideo, kindCounts, kindOf, lessonLength,
+  courseDayLabel, courseLength, courseNumber, courseShape, coverIndex, hasVideo, kindCounts, kindOf, lessonLength,
   lessonStates, orderNote, progressOf, requirementMixed, sectionMinutes, sectionPill,
 } from "../training.js";
+import { useLabel } from "../useAppearance.js";
 import { Bar, Cover, Crumbs, KindChip, StatusDot } from "./parts.jsx";
 import { whereIs } from "./Library.jsx";
 
@@ -88,6 +89,7 @@ function SectionCard({ course, section, lessons, states, expanded, onToggle }) {
 
 export default function Course({ state, loaded = true, config }) {
   const { courseId } = useParams();
+  const library = useLabel("training");
   const courses = (config?.content?.courses) || [];
   const course = courses.find((c) => c.id === courseId);
   const started = course?.enrolled_on;
@@ -111,7 +113,7 @@ export default function Course({ state, loaded = true, config }) {
   if (!course) {
     return (
       <div className="ut-train">
-        <Crumbs items={[{ to: "/training", label: "Training library" }, { label: "Not found" }]} />
+        <Crumbs items={[{ to: "/training", label: library }, { label: "Not found" }]} />
         <section className="ut-lib-empty">
           <h2>Course not found</h2>
           <p>That course is not in your library. It may have been unpublished, or it may not be
@@ -135,9 +137,10 @@ export default function Course({ state, loaded = true, config }) {
 
   return (
     <div className="ut-train">
-      <Crumbs items={[{ to: "/training", label: "Training library" }, { label: course.title }]} />
+      <Crumbs items={[{ to: "/training", label: library }, { label: course.title }]} />
 
-      <Cover n={cover} mark={course.title} imageUrl={course.cover_url} className="ut-crs-hero">
+      <Cover n={cover} mark={course.title} number={courseNumber(courses, course.id)}
+             imageUrl={course.cover_url} className="ut-crs-hero">
         <div className="ut-crs-hero-chips">
           {course.category ? <span className="ut-cover-chip">{course.category}</span> : null}
           {course.required_for_onboarding

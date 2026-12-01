@@ -3,25 +3,10 @@ import test from "node:test";
 
 import { search } from "./search.js";
 import {
-  attachmentDownloadName,
-  categoriesUniform,
-  courseDayLabel,
-  courseLength,
-  courseShape,
-  courseStatus,
-  coverIndex,
-  kindCounts,
-  kindOf,
-  lessonStates,
-  markVerbs,
-  orderNote,
-  runtime,
-  lessonPlaceLabel,
-  lessonPreview,
-  progressOf,
-  requirementMixed,
-  restoreRoleView,
-  sectionPill,
+  attachmentDownloadName, categoriesUniform, courseDayLabel, courseLength, courseShape,
+  courseStatus, coverIndex, kindCounts, kindOf, lessonPlaceLabel, lessonPreview, lessonStates,
+  markVerbs, orderNote, progressOf, requirementMixed, restoreRoleView, runtime, sectionPill,
+  TASK_FALLBACK, taskCard,
 } from "./training.js";
 
 test("a course is found even when its lessons would fill the cap", () => {
@@ -229,4 +214,38 @@ test("a course's shape and how it opens come from its own rules", () => {
   assert.equal(orderNote({ grouping_scheme: "day", sections: [{ release_rule: "day_n" }] }),
     "A new day opens each day from the day you start");
   assert.equal(orderNote({ sequential: true, sections: [] }), "Work through the lessons in order");
+});
+
+/* ─── the task card (board LessonTask), from existing lesson fields ─────────────────────── */
+
+test("a task's card leads with its description, and a second line is the grey note", () => {
+  const card = taskCard({
+    description: "Add 25 people from your sphere to Follow Up Boss\nCounts toward the Hello Week standard of 100 SOI added.",
+  }, null);
+  assert.equal(card.headline, "Add 25 people from your sphere to Follow Up Boss");
+  assert.equal(card.note, "Counts toward the Hello Week standard of 100 SOI added.");
+  assert.equal(card.button, null);
+});
+
+test("a task with no description keeps the plain instruction, and no note", () => {
+  assert.deepEqual(taskCard({ description: "" }, null), { headline: TASK_FALLBACK, note: "", button: null });
+  assert.deepEqual(taskCard({ description: "\n\n" }, null).headline, TASK_FALLBACK);
+  assert.equal(TASK_FALLBACK, "Do this, then mark it done.");
+});
+
+test("the button is the lesson's link, labelled from source_label, only when there is a link", () => {
+  const player = { mode: "link", url: "https://app.followupboss.com", label: "PLACE" };
+  assert.deepEqual(taskCard({ source_ref: "https://app.followupboss.com", source_label: "Follow Up Boss" }, player).button,
+    { url: "https://app.followupboss.com", label: "Open Follow Up Boss" });
+  // An author who wrote the verb already is not given a second one, nor a second arrow.
+  assert.equal(taskCard({ source_label: "Open Follow Up Boss ↗" }, player).button.label, "Open Follow Up Boss");
+  // No label: a neutral one, never the source type's name.
+  assert.equal(taskCard({ source_ref: "https://app.followupboss.com" }, player).button.label, "Open the link");
+  assert.equal(taskCard({ source_label: "Follow Up Boss" }, null).button, null);
+});
+
+test("markdown and spacing in the description are plain text on the card", () => {
+  const card = taskCard({ description: "  **Book** your   [first call](https://x.test)  \r\n- by Friday " }, null);
+  assert.equal(card.headline, "Book your first call");
+  assert.equal(card.note, "by Friday");
 });

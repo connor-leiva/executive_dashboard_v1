@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { getBlob, getJSON, postJSON } from "../api.js";
 import { useAuthedImage } from "../useAuthedImage.js";
+import { useGroupLabel, useOwnLabel } from "./useAppearance.js";
 
 /* THE SOP LIBRARY (SOP-LIBRARY-SPEC.md, phases 3-4).
  *
@@ -102,6 +103,9 @@ function Card({ sop, onOpen }) {
 }
 
 export default function Sops({ config, canConfigure }) {
+  // "Standard Operating Procedures" until the workspace renames the page ("Playbooks", say).
+  const title = useOwnLabel("sops") || "Standard Operating Procedures";
+  const group = useGroupLabel("sops");
   const sops = config?.content?.sops || [];
   const departments = config?.content?.sop_departments || [];
   const navigate = useNavigate();
@@ -129,8 +133,8 @@ export default function Sops({ config, canConfigure }) {
     const denied = (config?.content?.capabilities || {}).sop_library === "None";
     return (
       <div className="ut-sop">
-        <div className="ut-sop-eyebrow">Learn</div>
-        <h1 className="ut-sop-title">Standard Operating Procedures</h1>
+        {group ? <div className="ut-sop-eyebrow">{group}</div> : null}
+        <h1 className="ut-sop-title">{title}</h1>
         <p className="ut-sop-lede">
           {denied
             ? "Your role does not have access to the SOP library. Ask an admin if that looks wrong."
@@ -144,8 +148,8 @@ export default function Sops({ config, canConfigure }) {
 
   return (
     <div className="ut-sop">
-      <div className="ut-sop-eyebrow">Learn</div>
-      <h1 className="ut-sop-title">Standard Operating Procedures</h1>
+      {group ? <div className="ut-sop-eyebrow">{group}</div> : null}
+      <h1 className="ut-sop-title">{title}</h1>
       <p className="ut-sop-lede">
         The way we do it here. Every procedure has one owner and a version number, so you always
         know who to ask and whether you&rsquo;re reading the current one.

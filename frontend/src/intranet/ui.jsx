@@ -3,6 +3,8 @@
    screens (intranet/training/) can use them without importing the app. */
 import { useEffect, useState } from "react";
 
+import { useOwnLabel } from "./useAppearance.js";
+
 /* THE DATE LINE AND THE GREETING COME FROM THE VIEWER'S CLOCK.
  *
  * Both were the mockup's frozen moment: a MOCK_DATE constant holding the mockup's own weekday
@@ -106,14 +108,17 @@ export function deniedBy(config, capability) {
   return (config?.content?.capabilities || {})[capability] === "None";
 }
 
-export function Page({ title, subtitle, children }) {
+/* A page's frame. `navId` is the menu page this is: a workspace that renamed it in the console's
+   Wording tab sees its own name as the title too (spec 5.2). */
+export function Page({ title, navId, subtitle, children }) {
   const now = useLocalNow();
+  const own = useOwnLabel(navId || "");
   return (
     <div className="ut-page">
       <section className="ut-page-title">
         <div>
           <div className="ut-date">{now.date}</div>
-          <h1>{title}</h1>
+          <h1>{(navId && own) || title}</h1>
           {subtitle && <p>{subtitle}</p>}
         </div>
       </section>

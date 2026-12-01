@@ -14,9 +14,10 @@ import { initials } from "../people.js";
 import { Icon } from "../shell/icons.jsx";
 import {
   hasBody, hasVideo, kindOf, lessonLength, lessonStates, markVerbs, plainPreview, progressOf,
-  readingLabel,
+  readingLabel, taskCard,
 } from "../training.js";
 import { HostedVideo, LessonArticle, LessonAttachment, VideoPoster } from "./media.jsx";
+import { useLabel } from "../useAppearance.js";
 import { Bar, Crumbs, KindChip, StatusDot } from "./parts.jsx";
 
 /* A LIVE SESSION (board LessonLive): when and where, who hosts it, and where to join. */
@@ -55,19 +56,21 @@ function LiveCard({ lesson, player }) {
 }
 
 /* A TASK (board LessonTask): the thing to do, and where to do it if it lives somewhere else.
-   The title is the page's H1 already, so the card leads with what the author wrote about it. */
+   The title is the page's H1 already, so the card leads with what the author wrote about it: the
+   description's first line in bold, its second as a grey note, and the lesson's link as an
+   outlined button that opens in a new tab (training.js, taskCard). The body follows the card. */
 function TaskCard({ lesson, player }) {
-  const url = player?.mode === "link" ? player.url : null;
-  const what = plainPreview(lesson.description || "");
+  const { headline, note, button } = taskCard(lesson, player);
   return (
     <section className="ut-les-task">
       <div>
         <span className="ut-eb">Your task</span>
-        <strong>{what || "Do this, then mark it done."}</strong>
+        <strong>{headline}</strong>
+        {note ? <span className="ut-les-task-note">{note}</span> : null}
       </div>
-      {url ? (
-        <a className="ut-button secondary" href={url} target="_blank" rel="noopener noreferrer">
-          Open {player.label && player.label !== "PLACE" ? player.label : "it"} ↗
+      {button ? (
+        <a className="ut-button secondary" href={button.url} target="_blank" rel="noopener noreferrer">
+          {button.label} ↗
         </a>
       ) : null}
     </section>
@@ -153,6 +156,7 @@ function Outline({ course, lesson, lessons, sections, states, progress, open, he
 
 export default function Lesson({ state, setState, config, canConfigure }) {
   const { courseId, lessonId } = useParams();
+  const library = useLabel("training");
   const hereRef = useRef(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [fileReady, setFileReady] = useState(false);
@@ -174,7 +178,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   if (!course || !lesson) {
     return (
       <div className="ut-train">
-        <Crumbs items={[{ to: "/training", label: "Training library" }, { label: "Not found" }]} />
+        <Crumbs items={[{ to: "/training", label: library }, { label: "Not found" }]} />
         <section className="ut-lib-empty">
           <h1>Lesson not found</h1>
           <p>That lesson is not in your library. It may have been unpublished, or it may not be
@@ -216,7 +220,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   const length = live ? lessonLength(lesson, true)
     : task ? "" : (source || kind === "document") ? lessonLength(lesson, true) : readingLabel(lesson);
   const crumbs = [
-    { to: "/training", label: "Training library" },
+    { to: "/training", label: library },
     { to: `/training/${course.id}`, label: course.title },
     ...(section ? [{ label: [section.label, section.name].filter(Boolean).join(" · ") }] : []),
   ];

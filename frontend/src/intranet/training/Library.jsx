@@ -4,22 +4,25 @@
  * a card per course: what it is made of, how long it takes, and how far in you are. Every number
  * is derived from the lessons and this member's ticks; none is stored.
  *
- * The resume card is today's rule: the furthest-along course that is not finished. A course with
- * no image wears a generated cover, which is why an empty library no longer looks empty.
+ * The resume card is today's rule: the furthest-along course that is not finished. A member with
+ * nothing in progress sees the workspace's featured course there instead, if it set one. A course
+ * with no image wears a generated cover, which is why an empty library no longer looks empty.
+ *
+ * The workspace arranges the rest from the console's Courses tab (appearance.library): the order
+ * of its categories, the cover's watermark, and what each card shows. Live on save.
  */
 import { useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
 
+import { cardFields, featuredCourse, navGroups, orderCategories } from "../appearance.js";
 import { Icon } from "../shell/icons.jsx";
 import {
-  LIBRARY_TABS, courseLength, courseStatus, coverIndex, lessonStates, plainPreview, progressOf,
+  LIBRARY_TABS, courseLength, courseNumber, courseStatus, coverIndex, lessonStates, plainPreview,
+  progressOf,
 } from "../training.js";
 import { RosterNotice, deniedBy, rosterGap } from "../ui.jsx";
+import { useAppearance, useIntro, useLabel } from "../useAppearance.js";
 import { Bar, Cover } from "./parts.jsx";
-
-/* The library's own sentence. Generic on purpose: it ships to every workspace. */
-export const TRAINING_BLURB =
-  "Everything we teach, in the order we teach it. Start where you are, not where you think you should be.";
 
 /* Where a lesson sits, for "Up next · Day 1 · Start Here". */
 export function whereIs(course, lesson) {
@@ -62,17 +65,20 @@ function EmptyLibrary({ config, canConfigure }) {
   );
 }
 
-function ResumeCard({ item }) {
+/* The card at the top: the course somebody is working through, or, for a member with nothing in
+   progress, the course the workspace features. */
+function ResumeCard({ item, featured = false }) {
   const { course, p, cover } = item;
   const { next } = lessonStates(course, item.done);
   const where = whereIs(course, next);
   return (
     <section className="ut-lib-resume">
-      <Cover n={cover} mark={course.title} imageUrl={course.cover_url} className="ut-lib-resume-cover">
+      <Cover n={cover} mark={course.title} number={item.number} imageUrl={course.cover_url}
+             className="ut-lib-resume-cover">
         {course.category ? <span className="ut-cover-chip">{course.category}</span> : null}
       </Cover>
       <div className="ut-lib-resume-body">
-        <span className="ut-eb">Pick up where you left off</span>
+        <span className="ut-eb">{featured ? "Start here" : "Pick up where you left off"}</span>
         <h2>{course.title}</h2>
         {next ? (
           <div className="ut-lib-upnext">
@@ -90,7 +96,7 @@ function ResumeCard({ item }) {
         <div className="ut-lib-actions">
           <NavLink className="ut-button primary"
                    to={next ? `/training/${course.id}/${next.id}` : `/training/${course.id}`}>
-            Resume lesson <Icon name="arrow" size={16} stroke={2} />
+            {featured && !p.started ? "Start course" : "Resume lesson"} <Icon name="arrow" size={16} stroke={2} />
           </NavLink>
           <NavLink className="ut-button light" to={`/training/${course.id}`}>View course</NavLink>
         </div>
@@ -99,25 +105,31 @@ function ResumeCard({ item }) {
   );
 }
 
-function CourseCard({ item, loaded }) {
+function CourseCard({ item, loaded, fields }) {
   const { course, p, status, cover } = item;
-  const summary = summaryOf(course);
+  const summary = fields.summary ? summaryOf(course) : "";
   const length = courseLength(course);
+  const lead = fields.led_by ? course.led_by?.name : "";
   return (
     <NavLink className="ut-lib-card" to={`/training/${course.id}`}>
-      <Cover n={cover} mark={course.title} imageUrl={course.cover_url} className="ut-lib-card-cover">
+      <Cover n={cover} mark={course.title} number={item.number} imageUrl={course.cover_url}
+             className="ut-lib-card-cover">
         <span className="ut-cover-chips">
           <span className="ut-cover-chip">{course.media || "Course"}</span>
-          {course.required_for_onboarding ? <span className="ut-cover-chip dark">Required</span> : null}
+          {fields.required && course.required_for_onboarding
+            ? <span className="ut-cover-chip dark">Required</span> : null}
         </span>
       </Cover>
       <span className="ut-lib-card-body">
         {course.category ? <span className="ut-eb">{course.category}</span> : null}
         <strong className="ut-lib-card-title">{course.title}</strong>
         {summary ? <span className="ut-lib-card-summary">{summary}</span> : null}
-        <span className="ut-lib-card-meta">
-          {[`${p.total} ${p.total === 1 ? "lesson" : "lessons"}`, length].filter(Boolean).join(" · ")}
-        </span>
+        {lead ? <span className="ut-lib-card-lead">Led by {lead}</span> : null}
+        {fields.meta ? (
+          <span className="ut-lib-card-meta">
+            {[`${p.total} ${p.total === 1 ? "lesson" : "lessons"}`, length].filter(Boolean).join(" · ")}
+          </span>
+        ) : null}
       </span>
       <span className="ut-lib-card-foot">
         <Bar pct={loaded ? p.pct : 0} />
@@ -129,15 +141,43 @@ function CourseCard({ item, loaded }) {
 }
 
 export default function Library({ state, loaded = true, config, canConfigure }) {
+  const appearance = useAppearance();
+  const title = useLabel("training");
+  const intro = useIntro("intro.training");
+  // The heading of whichever menu group holds the library, so a renamed group is renamed here too.
+  const group = navGroups(appearance).find((g) => g.items.some((i) => i.id === "training"))?.label;
+  const fields = cardFields(appearance);
   const courses = (config?.content?.courses) || [];
   const done = state.done || {};
   const [tab, setTab] = useState("all");
   const [category, setCategory] = useState("All");
 
-  const items = useMemo(() => courses.map((course) => {
-    const p = progressOf(course, done);
-    return { course, p, done, status: courseStatus(p, loaded), cover: coverIndex(courses, course.id) };
-  }), [courses, done, loaded]);
+  // In the workspace's category order (the console's Courses tab), then the order the courses
+  // first name them; only categories that have a course.
+  const categories = useMemo(() => {
+    const seen = [];
+    courses.forEach((c) => {
+      const name = (c.category || "").trim();
+      if (name && !seen.includes(name)) seen.push(name);
+    });
+    return orderCategories(seen, appearance);
+  }, [courses, appearance]);
+
+  // The cards follow the same category order; within a category, the courses' own order.
+  const items = useMemo(() => {
+    const rank = (c) => {
+      const at = categories.indexOf((c.category || "").trim());
+      return at === -1 ? categories.length : at;
+    };
+    return courses
+      .map((course, i) => ({ course, i }))
+      .sort((a, b) => rank(a.course) - rank(b.course) || a.i - b.i)
+      .map(({ course }) => {
+        const p = progressOf(course, done);
+        return { course, p, done, status: courseStatus(p, loaded), cover: coverIndex(courses, course.id),
+                 number: courseNumber(courses, course.id) };
+      });
+  }, [courses, categories, done, loaded]);
 
   // Furthest in without being finished: the one somebody was actually working through.
   const resume = useMemo(() => {
@@ -147,15 +187,13 @@ export default function Library({ state, loaded = true, config, canConfigure }) 
     return started[0] || null;
   }, [items, loaded]);
 
-  // In the order the courses first name them; only categories that have a course.
-  const categories = useMemo(() => {
-    const seen = [];
-    courses.forEach((c) => {
-      const name = (c.category || "").trim();
-      if (name && !seen.includes(name)) seen.push(name);
-    });
-    return seen;
-  }, [courses]);
+  // Nothing in progress: the workspace's featured course, while there is something left in it.
+  const featured = useMemo(() => {
+    if (!loaded || resume) return null;
+    const course = featuredCourse(appearance, courses);
+    const item = course && items.find((x) => x.course.id === course.id);
+    return item && !item.p.finished ? item : null;
+  }, [appearance, courses, items, loaded, resume]);
 
   const inCategory = items.filter((x) => category === "All" || (x.course.category || "").trim() === category);
   const shown = inCategory.filter((x) => tab === "all" || x.status.tab === tab);
@@ -163,14 +201,15 @@ export default function Library({ state, loaded = true, config, canConfigure }) 
   return (
     <div className="ut-train">
       <header className="ut-train-head">
-        <span className="ut-eb">Learn</span>
-        <h1>Training library</h1>
-        <p>{TRAINING_BLURB}</p>
+        {group ? <span className="ut-eb">{group}</span> : null}
+        <h1>{title}</h1>
+        {intro ? <p>{intro}</p> : null}
       </header>
 
       {!courses.length ? <EmptyLibrary config={config} canConfigure={canConfigure} /> : (
         <>
           {resume ? <ResumeCard item={resume} /> : null}
+          {featured ? <ResumeCard item={featured} featured /> : null}
 
           <section className="ut-lib-shelf">
             <div className="ut-lib-filters">
@@ -199,7 +238,9 @@ export default function Library({ state, loaded = true, config, canConfigure }) 
 
             {shown.length ? (
               <div className="ut-lib-grid">
-                {shown.map((item) => <CourseCard key={item.course.id} item={item} loaded={loaded} />)}
+                {shown.map((item) => (
+                  <CourseCard key={item.course.id} item={item} loaded={loaded} fields={fields} />
+                ))}
               </div>
             ) : (
               <p className="ut-lib-none">

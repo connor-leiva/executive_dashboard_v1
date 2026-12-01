@@ -1,5 +1,6 @@
 /* The rail's groups, built from the product's registry plus the pages a workspace authored.
    Pure, so it is tested under node (shell/nav.test.js). */
+import { navGroups } from "../appearance.js";
 import { NAV_GROUP_ALIASES, NAV_GROUPS, ROUTE_ONLY } from "../constants.js";
 
 /* Nothing is gated on a vendor any more. Kept as a map rather than deleted because the nav filter
@@ -20,12 +21,20 @@ export function routeFor(id) {
   return id === "home" ? "/" : `/${id}`;
 }
 
-/* THE RAIL IS PART BUILT-IN, PART THE WORKSPACE'S. Authored pages join the group they name (old
-   headings follow NAV_GROUP_ALIASES); a heading nobody built in becomes a group of its own rather
-   than being dropped. `visible(item)` filters by capability; empty groups disappear. */
-export function buildNav(authored, visible = () => true) {
-  const groups = NAV_GROUPS.map((group) => ({ ...group, items: [...group.items] }));
+/* THE RAIL IS PART BUILT-IN, PART THE WORKSPACE'S. The built-in pages come in the workspace's own
+   groups, order and names, minus any it hid (appearance.js; spec 5.2). Authored pages join the
+   group they name (old headings follow NAV_GROUP_ALIASES). A product heading the workspace renamed
+   still finds its group, through the pages that were in it; a heading nobody has becomes a group of
+   its own rather than being dropped. `visible(item)` filters by capability; empty groups go. */
+export function buildNav(authored, visible = () => true, appearance = {}) {
+  const groups = navGroups(appearance).map((group) => ({ ...group, items: [...group.items] }));
   const byLabel = new Map(groups.map((group) => [group.label, group]));
+  NAV_GROUPS.forEach((product) => {
+    if (byLabel.has(product.label)) return;
+    const ids = new Set(product.items.map((i) => i.id));
+    const moved = groups.find((group) => group.items.some((i) => ids.has(i.id)));
+    if (moved) byLabel.set(product.label, moved);
+  });
   [...(authored || [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)).forEach((page) => {
     const item = { id: `p/${page.key}`, label: page.title, icon: "page" };
     const named = page.nav_group ?? "Workspace";

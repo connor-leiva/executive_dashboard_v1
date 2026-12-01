@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { API_BASE, endViewAs, fileUrl, getBlob, getJSON, hasToken, logout, patchJSON, postJSON, putJSON, uploadFile, wasViewingAs } from "../api.js";
+import { applyAppearance, assistantName, homeSections, landingRoute, navLabel } from "./appearance.js";
 import { applyPortalPalette } from "./palette.js";
 import { search as search_ } from "./search.js";
 import Shell from "./shell/Shell.jsx";
@@ -10,10 +11,12 @@ import Lesson from "./training/Lesson.jsx";
 import Library from "./training/Library.jsx";
 import { displayName, initials } from "./people.js";
 import { Meter, Page, Panel, RosterNotice, deniedBy, localDateLine, rosterGap, useLocalNow } from "./ui.jsx";
+import { AppearanceContext, useAppearance, useIntro } from "./useAppearance.js";
 import { logoFor } from "./vendor-logos.js";
 import sunburstLogo from "./assets/sunburst-ondark.png";
 import {
   FOLLOW_UP_KINDS,
+  NAV_GROUPS,
   SUNBURST_PROMPTS,
   onboardingItems,
 } from "./constants.js";
@@ -29,12 +32,9 @@ const DEFAULT_CONFIG = {
   // workspace nobody has configured, and it is what the offline fallback should show too.
   marketing: { available: false, required_fields: [], assigned_role: null, delivery_pending: true },
   links: { tools: {}, fub_lists: {} },
+  // The mark only. Type is the workspace's own choice now: `workspace.appearance.type`.
   brand: {
-    font_mode: "proxy",
     mark_url: "",
-    display_font: "Playfair Display",
-    text_font: "DM Sans",
-    utility_font: "Archivo",
   },
   // The shape the API sends (services/member_numbers, then `_config_out`). NO ZEROES LIVE HERE.
   // This was eleven of them, most under names the server never sends, and every production card
@@ -132,7 +132,10 @@ function useBootstrap() {
       // rest of the workspace's identity. A palette that arrives later repaints the whole shell
       // in front of the reader.
       applyPortalPalette(intranet.config?.workspace?.palette);
-      document.title = `${user.tenant_name || user.tenant || "Intranet"} Intranet`;
+      // Type and shape (spec 5.1), at the same moment and for the same reason.
+      applyAppearance(intranet.config?.workspace?.appearance);
+      // The workspace's own name, as the console's Wording tab sets it.
+      document.title = intranet.config?.workspace?.name || user.tenant_name || user.tenant || "Intranet";
       setStatus("ready");
     } catch (err) {
       // A view that has ended (or was opened after its session closed) is not a sign-in problem.
@@ -177,6 +180,7 @@ function useBootstrap() {
     const next = await patchJSON("/intranet/config", patch);
     setConfig(mergeDeep(DEFAULT_CONFIG, next.config || {}));
     applyPortalPalette(next.config?.workspace?.palette);
+    applyAppearance(next.config?.workspace?.appearance);
   }, []);
 
   return {
@@ -315,8 +319,17 @@ function StatCard({ label, value, sub, note, source = "SISU" }) {
 }
 
 
+/* HOME'S SECTIONS ARE THE WORKSPACE'S, in its order (spec 5.2 and the console's Layout tab).
+   A section that is switched off is not rendered, so it makes no request: Needs you today does not
+   ask Follow Up Boss for anything on a Home that hides it. Sunburst's band is opt-in, shown only on
+   a Home that switched it on; nothing here names a workspace. Phase 6 redesigns these sections;
+   this is their order and their switches. */
+const WIDE_SECTIONS = new Set(["numbers", "sunburst"]);
+
 function Home({ config, wtd, training, trainingLoaded, onboarding, me, canConfigure }) {
   const now = useLocalNow();
+  const appearance = useAppearance();
+  const intro = useIntro("intro.home");
   const numbers = config.numbers || DEFAULT_CONFIG.numbers;
   // The day's blocks from the workspace's own playbook. It counted fifteen compiled-in
   // checkboxes, so "0/15 Win the Day" read the same in every workspace whatever it ran.
@@ -332,40 +345,75 @@ function Home({ config, wtd, training, trainingLoaded, onboarding, me, canConfig
   const onboardList = onboardingItems(config);
   const onboardDone = onboardList.filter((item) => onboarding.done?.[item.key]).length;
 
+  const render = {
+    numbers: () => (
+      <div className="ut-home-stack">
+        <ProductionCards numbers={numbers} me={me} canConfigure={canConfigure} />
+        <GoalSnapshot numbers={numbers} />
+      </div>
+    ),
+    // The panel tells the truth about what it knows -- an agent we could not match to Sisu is
+    // told so rather than shown zeroes.
+    sunburst: () => <SunburstBanner config={config} me={me} canConfigure={canConfigure} />,
+    needs_you: () => <NeedsYouToday me={me} canConfigure={canConfigure} />,
+    quick_launch: () => <QuickLaunch config={config} />,
+    continue: () => (
+      <ProgressPanel label={navLabel(appearance, "training")} done={trainingLoaded ? lessonsDone : 0}
+                     total={lessons.length} pending={!trainingLoaded} />
+    ),
+    first30: () => (
+      <ProgressPanel label={navLabel(appearance, "onboarding")} done={onboardDone} total={onboardList.length} />
+    ),
+    wtd: () => (
+      <ProgressPanel label={navLabel(appearance, "wtd")} done={doneToday} total={totalTasks}
+                     secondary="Today's blocks" />
+    ),
+  };
+
+  // Wide sections take the row; the others pair up two to a row, in order.
+  const rows = [];
+  let pair = [];
+  homeSections(appearance).forEach((key) => {
+    if (WIDE_SECTIONS.has(key)) {
+      if (pair.length) rows.push(pair);
+      pair = [];
+      rows.push([key]);
+    } else {
+      pair.push(key);
+      if (pair.length === 2) {
+        rows.push(pair);
+        pair = [];
+      }
+    }
+  });
+  if (pair.length) rows.push(pair);
+
   return (
     <div className="ut-home">
       <section className="ut-hero">
         <div>
           <h1>{now.date}</h1>
-          <p>Who is waiting on you today, and how the year is going</p>
+          {intro ? <p>{intro}</p> : null}
         </div>
         <div className="ut-hero-actions">
           <NavLink className="ut-button light" to="/tools">Open my tools</NavLink>
-          <NavLink className="ut-button primary" to="/numbers">My numbers</NavLink>
+          <NavLink className="ut-button primary" to="/numbers">{navLabel(appearance, "numbers")}</NavLink>
         </div>
       </section>
 
       <RosterNotice config={config} canConfigure={canConfigure} />
 
-      <ProductionCards numbers={numbers} me={me} canConfigure={canConfigure} />
-
-      <GoalSnapshot numbers={numbers} />
-
-      {/* Ungated: Sunburst ships with the platform. The panel still tells the truth about what it
-          knows -- an agent we could not match to Sisu is told so rather than shown zeroes. */}
-      <SunburstBanner config={config} me={me} canConfigure={canConfigure} />
-
-      <section className="ut-lower-grid">
-        <NeedsYouToday me={me} canConfigure={canConfigure} />
-        <QuickLaunch config={config} />
-      </section>
-
-      <section className="ut-lower-grid">
-        <ProgressPanel label="Training library" done={trainingLoaded ? lessonsDone : 0}
-                       total={lessons.length} pending={!trainingLoaded} />
-        <ProgressPanel label="Your first 30 days" done={onboardDone} total={onboardList.length}
-                       secondary={totalTasks ? `${doneToday}/${totalTasks} Win the Day blocks` : undefined} />
-      </section>
+      {rows.map((row) => (
+        WIDE_SECTIONS.has(row[0])
+          ? <div key={row[0]} className="ut-home-section" data-section={row[0]}>{render[row[0]]()}</div>
+          : (
+            <section key={row.join("+")} className="ut-lower-grid">
+              {row.map((key) => (
+                <div key={key} className="ut-home-section" data-section={key}>{render[key]()}</div>
+              ))}
+            </section>
+          )
+      ))}
     </div>
   );
 }
@@ -944,7 +992,7 @@ function FollowUpsPage({ me, canConfigure }) {
   }
 
   return (
-    <Page title="Follow-ups" subtitle={subtitle}>
+    <Page navId="follow-ups" title="Follow-ups" subtitle={subtitle}>
       <SyncWarning conn={conn} />
       {showTabs ? (
         <div className="ut-fu-tabs" role="tablist">
@@ -1063,7 +1111,7 @@ function Tools({ config, canConfigure }) {
   const groups = tilesFrom(config);
   const gap = rosterGap(config);
   return (
-    <Page title="Tool launchpad" subtitle="The tools this workspace runs on">
+    <Page navId="tools" title="Tool launchpad" subtitle="The tools this workspace runs on">
       {groups.length === 0 ? (
         <>
           <RosterNotice config={config} canConfigure={canConfigure} />
@@ -1087,11 +1135,12 @@ function Tools({ config, canConfigure }) {
 }
 
 function Onboarding({ state, setState, config }) {
+  const intro = useIntro("intro.onboarding");
   const items = onboardingItems(config);
   const done = items.filter((item) => state.done?.[item.key]).length;
   const toggle = (key) => setState((s) => ({ ...s, done: { ...(s.done || {}), [key]: !s.done?.[key] } }));
   return (
-    <Page title="Your first 30 days" subtitle="Your first weeks, one step at a time">
+    <Page navId="onboarding" title="Your first 30 days" subtitle={intro}>
       <Panel title="First 30 days">
         <p className="ut-onboard-intro">
           The first month, one step at a time. Tick a step when it is done.
@@ -1201,7 +1250,7 @@ function Numbers({ config, me, canConfigure }) {
   const team = numbers.team;
   const gap = numbers.own ? null : numbersGap(numbers, me, canConfigure);
   return (
-    <Page title="My numbers" subtitle={numbersSubtitle(numbers)}>
+    <Page navId="numbers" title="My numbers" subtitle={numbersSubtitle(numbers)}>
       {numbers.own ? (
         <>
           <FigureCards figures={numbers.own} numbers={numbers} />
@@ -1295,7 +1344,7 @@ function ConfigUrlForm({ canConfigure, label, value, placeholder, onSave }) {
 function Calendar({ config, canConfigure, saveConfig }) {
   const url = config.calendar?.google_calendar_url || "";
   return (
-    <Page title="Team calendar" subtitle="The team's Google Calendar, once an admin adds its address">
+    <Page navId="calendar" title="Team calendar" subtitle="The team's Google Calendar, once an admin adds its address">
       <Panel title="Google Calendar">
         {url
           ? <iframe className="ut-calendar" title="Team calendar" src={url} />
@@ -1444,7 +1493,7 @@ function Marketing({ config, canConfigure }) {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <Page title="Requests" subtitle="Marketing requests for listings, events and collateral">
+    <Page navId="marketing" title="Requests" subtitle="Marketing requests for listings, events and collateral">
       <Panel title="Requests and Turnaround">
         {marketing.available ? (
           <>
@@ -1512,12 +1561,12 @@ function BrandKit({ config }) {
     ["--font-ui", "Figures and labels"],
   ];
   return (
-    <Page title="Brand kit" subtitle="Marks, colours and type for this workspace">
+    <Page navId="brand" title="Brand kit" subtitle="Marks, colours and type for this workspace">
       <div className="ut-two-grid">
         <Panel title="Brand mark">
           {brand.mark_url
             ? <img className="ut-brand-preview" src={brand.mark_url} alt="Brand mark" />
-            : <Empty title="No mark uploaded">An admin adds the workspace mark in the console under Brand &amp; identity</Empty>}
+            : <Empty title="No mark uploaded">An admin adds the workspace mark in the console under Portal appearance</Empty>}
         </Panel>
         <Panel title="Type">
           <div className="ut-type-samples">
@@ -1538,7 +1587,7 @@ function Ask({ config, me }) {
   // The assistant carries the workspace's name, so this needs the same source the rail uses.
   // It previously said "Ask Utah Life" from a constant; taking askLabel from an enclosing scope
   // would have been a runtime ReferenceError, which a build does not catch.
-  const askLabel = `Ask ${config?.workspace?.name || me?.tenant_name || "us"}`;
+  const askLabel = assistantName(useAppearance(), config?.workspace?.name || me?.tenant_name || "");
   const [status, setStatus] = useState(null);
   // "Ask about this lesson" arrives with its question started (?q=).
   const [askParams] = useSearchParams();
@@ -1732,7 +1781,7 @@ function SunburstPage({ config, me, canConfigure }) {
   // conversation inside Sisu, so the server withholds it rather than hand it to a viewer.
   if (!url && config?.sunburst?.view_as) {
     return (
-      <Page title="Sunburst" subtitle="Your AI business partner, built into Sisu">
+      <Page navId="sunburst" title="Sunburst" subtitle="Your AI business partner, built into Sisu">
         <Panel title="Not opened from a support view">
           <p className="ut-empty">
             Sunburst opens this person{"\u2019"}s own coaching conversation inside Sisu, so only
@@ -1747,7 +1796,7 @@ function SunburstPage({ config, me, canConfigure }) {
   // to derive one for. An owner who never added themselves is the real case.
   if (!url) {
     return (
-      <Page title="Sunburst" subtitle="Your AI business partner, built into Sisu">
+      <Page navId="sunburst" title="Sunburst" subtitle="Your AI business partner, built into Sisu">
         <RosterNotice config={config} canConfigure={canConfigure} />
         <Panel title="No conversation to open">
           <p className="ut-empty">
@@ -1760,7 +1809,7 @@ function SunburstPage({ config, me, canConfigure }) {
   }
 
   return (
-    <Page title="Sunburst"
+    <Page navId="sunburst" title="Sunburst"
           subtitle={"Your AI business partner, built into Sisu. It reads your real activity, so "
                     + "every link on this page opens a conversation that already knows your week."}>
       <section className="ut-sb-hero">
@@ -1886,9 +1935,28 @@ function PlaceholderPage({ title, subtitle }) {
 }
 
 
+/* AFTER SIGN-IN, THE WORKSPACE'S LANDING PAGE (the console's Layout tab, `defaults.landing`).
+   Only on the load that opens the portal at its root: Home stays one click away in the rail. */
+function useLanding(ready, appearance, levels) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    const to = landingRoute(appearance);
+    // A role that cannot open that page lands on Home rather than on a refusal.
+    const page = NAV_GROUPS.flatMap((g) => g.items).find((item) => `/${item.id}` === to);
+    if (page?.capability && levels?.[page.capability] === "None") return;
+    if (location.pathname === "/" && to !== "/") navigate(to, { replace: true });
+  }, [ready]);
+}
+
 export default function IntranetApp() {
   const boot = useBootstrap();
   const ready = boot.status === "ready";
+  const appearance = boot.config?.workspace?.appearance || {};
+  useLanding(ready, appearance, boot.config?.content?.capabilities);
   const day = useMemo(() => todayKey(), []);
   const [wtd, setWtd] = useScopedState("wtd", day, DEFAULT_WTD, ready);
   const [training, setTraining, trainingLoaded] = useScopedState("training", "global", DEFAULT_PROGRESS, ready);
@@ -1911,6 +1979,7 @@ export default function IntranetApp() {
   }
 
   return (
+    <AppearanceContext.Provider value={appearance}>
     <Shell me={boot.me} config={boot.config}>
       <Routes>
         <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} trainingLoaded={trainingLoaded} onboarding={onboarding} me={boot.me} canConfigure={boot.canConfigure} />} />
@@ -1943,5 +2012,6 @@ export default function IntranetApp() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Shell>
+    </AppearanceContext.Provider>
   );
 }
