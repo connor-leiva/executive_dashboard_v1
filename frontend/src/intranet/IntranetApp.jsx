@@ -1,24 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { API_BASE, endViewAs, fileUrl, getBlob, getJSON, hasToken, logout, patchJSON, postJSON, putJSON, uploadFile, wasViewingAs } from "../api.js";
-import { applyAppearance, assistantName, homeSections, landingRoute, navLabel } from "./appearance.js";
+import { API_BASE, endViewAs, getJSON, hasToken, logout, patchJSON, postJSON, putJSON, uploadFile, wasViewingAs } from "../api.js";
+import { applyAppearance, assistantName, landingRoute } from "./appearance.js";
 import { applyPortalPalette } from "./palette.js";
 import { search as search_ } from "./search.js";
+import { formatMoney, formatNumber } from "./format.js";
+import {
+  FollowUpChips, FollowUpRow, SyncWarning, clockLabel, followUpReason, useFollowUps,
+} from "./followups.jsx";
+import First30 from "./home/First30.jsx";
+import Home from "./home/Home.jsx";
+import { numbersGap } from "./numbers-gap.js";
 import Shell from "./shell/Shell.jsx";
+import { useSunburst } from "./sunburst.jsx";
 import Course from "./training/Course.jsx";
 import Lesson from "./training/Lesson.jsx";
 import Library from "./training/Library.jsx";
-import { displayName, initials } from "./people.js";
-import { Meter, Page, Panel, RosterNotice, deniedBy, localDateLine, rosterGap, useLocalNow } from "./ui.jsx";
-import { AppearanceContext, useAppearance, useIntro } from "./useAppearance.js";
+import { initials } from "./people.js";
+import { Page, Panel, RosterNotice, rosterGap } from "./ui.jsx";
+import { AppearanceContext, useAppearance } from "./useAppearance.js";
 import { logoFor } from "./vendor-logos.js";
 import sunburstLogo from "./assets/sunburst-ondark.png";
 import {
   FOLLOW_UP_KINDS,
   NAV_GROUPS,
   SUNBURST_PROMPTS,
-  onboardingItems,
 } from "./constants.js";
 import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
 import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
@@ -81,19 +88,6 @@ function mergeDeep(base, incoming) {
   }
   return out;
 }
-
-function formatNumber(value) {
-  return Number(value || 0).toLocaleString("en-US");
-}
-
-function formatMoney(value) {
-  const n = Number(value || 0);
-  if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(1)}M`;
-  if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-  return `$${formatNumber(n)}`;
-}
-
-
 
 function useBootstrap() {
   const [status, setStatus] = useState("loading");
@@ -319,160 +313,6 @@ function StatCard({ label, value, sub, note, source = "SISU" }) {
 }
 
 
-/* HOME'S SECTIONS ARE THE WORKSPACE'S, in its order (spec 5.2 and the console's Layout tab).
-   A section that is switched off is not rendered, so it makes no request: Needs you today does not
-   ask Follow Up Boss for anything on a Home that hides it. Sunburst's band is opt-in, shown only on
-   a Home that switched it on; nothing here names a workspace. Phase 6 redesigns these sections;
-   this is their order and their switches. */
-const WIDE_SECTIONS = new Set(["numbers", "sunburst"]);
-
-function Home({ config, wtd, training, trainingLoaded, onboarding, me, canConfigure }) {
-  const now = useLocalNow();
-  const appearance = useAppearance();
-  const intro = useIntro("intro.home");
-  const numbers = config.numbers || DEFAULT_CONFIG.numbers;
-  // The day's blocks from the workspace's own playbook. It counted fifteen compiled-in
-  // checkboxes, so "0/15 Win the Day" read the same in every workspace whatever it ran.
-  const wtdBlocks = config.content?.wtd?.run?.blocks || [];
-  const totalTasks = wtdBlocks.length;
-  const doneToday = wtdBlocks.filter((b) => wtd.blocks?.[b.key]).length;
-  // From the workspace's published courses, not a constant, and keyed on lesson id -- the same
-  // key the Training page ticks. Counting a hardcoded list meant this progress bar described one
-  // customer's curriculum to every other customer.
-  const lessons = ((config.content && config.content.courses) || [])
-    .flatMap((c) => (c.lessons || []).filter((l) => l.counts_progress !== false));
-  const lessonsDone = lessons.filter((l) => training.done?.[l.id]).length;
-  const onboardList = onboardingItems(config);
-  const onboardDone = onboardList.filter((item) => onboarding.done?.[item.key]).length;
-
-  const render = {
-    numbers: () => (
-      <div className="ut-home-stack">
-        <ProductionCards numbers={numbers} me={me} canConfigure={canConfigure} />
-        <GoalSnapshot numbers={numbers} />
-      </div>
-    ),
-    // The panel tells the truth about what it knows -- an agent we could not match to Sisu is
-    // told so rather than shown zeroes.
-    sunburst: () => <SunburstBanner config={config} me={me} canConfigure={canConfigure} />,
-    needs_you: () => <NeedsYouToday me={me} canConfigure={canConfigure} />,
-    quick_launch: () => <QuickLaunch config={config} />,
-    continue: () => (
-      <ProgressPanel label={navLabel(appearance, "training")} done={trainingLoaded ? lessonsDone : 0}
-                     total={lessons.length} pending={!trainingLoaded} />
-    ),
-    first30: () => (
-      <ProgressPanel label={navLabel(appearance, "onboarding")} done={onboardDone} total={onboardList.length} />
-    ),
-    wtd: () => (
-      <ProgressPanel label={navLabel(appearance, "wtd")} done={doneToday} total={totalTasks}
-                     secondary="Today's blocks" />
-    ),
-  };
-
-  // Wide sections take the row; the others pair up two to a row, in order.
-  const rows = [];
-  let pair = [];
-  homeSections(appearance).forEach((key) => {
-    if (WIDE_SECTIONS.has(key)) {
-      if (pair.length) rows.push(pair);
-      pair = [];
-      rows.push([key]);
-    } else {
-      pair.push(key);
-      if (pair.length === 2) {
-        rows.push(pair);
-        pair = [];
-      }
-    }
-  });
-  if (pair.length) rows.push(pair);
-
-  return (
-    <div className="ut-home">
-      <section className="ut-hero">
-        <div>
-          <h1>{now.date}</h1>
-          {intro ? <p>{intro}</p> : null}
-        </div>
-        <div className="ut-hero-actions">
-          <NavLink className="ut-button light" to="/tools">Open my tools</NavLink>
-          <NavLink className="ut-button primary" to="/numbers">{navLabel(appearance, "numbers")}</NavLink>
-        </div>
-      </section>
-
-      <RosterNotice config={config} canConfigure={canConfigure} />
-
-      {rows.map((row) => (
-        WIDE_SECTIONS.has(row[0])
-          ? <div key={row[0]} className="ut-home-section" data-section={row[0]}>{render[row[0]]()}</div>
-          : (
-            <section key={row.join("+")} className="ut-lower-grid">
-              {row.map((key) => (
-                <div key={key} className="ut-home-section" data-section={key}>{render[key]()}</div>
-              ))}
-            </section>
-          )
-      ))}
-    </div>
-  );
-}
-
-/* WHY THERE ARE NO FIGURES OF YOUR OWN, in words somebody can act on. Four different empties, and
-   only the last is about the person reading: a workspace with no Sisu connection, a connection that
-   has not synced yet, an account with no roster entry, and a member who matched no agent. They were
-   one sentence -- "an admin can set your Sisu address on the roster" -- which sent an owner whose
-   workspace had no Sisu at all off to fix an email address. `short` finishes a sentence in the
-   Sunburst band, where there is room for one. */
-function numbersGap(numbers, me, canConfigure) {
-  if (!numbers.connected) {
-    return {
-      kind: "not_connected",
-      title: "Sisu is not connected",
-      body: canConfigure
-        ? "This workspace has no Sisu connection yet. Connect Sisu in the Axcion dashboard under Settings, Integrations, and production appears here after its first sync."
-        : "This workspace has not connected Sisu yet. Your numbers appear here once an admin connects it.",
-      short: "this workspace has not connected Sisu yet.",
-    };
-  }
-  if (!numbers.synced_at) {
-    return {
-      kind: "not_synced",
-      title: "Waiting for the first sync",
-      body: "Sisu is connected, but no sync has finished yet. Production appears here after the first one does.",
-      short: "Sisu's first sync has not finished yet.",
-    };
-  }
-  if (!numbers.on_roster) {
-    return {
-      kind: "not_on_roster",
-      title: "You are not on the roster",
-      body: "Your own numbers come from the Sisu agent matched to your roster entry, and this account does not have one. Add yourself under People & roster in the console.",
-      short: "this account is not on the workspace roster yet.",
-    };
-  }
-  return {
-    kind: "unmatched",
-    title: "No matching Sisu agent",
-    body: `We could not match ${me?.email || "your account"} to an agent in Sisu. An admin can set your Sisu address on the roster.`,
-    short: "we have not matched your account to a Sisu agent yet.",
-  };
-}
-
-/* The four production cards. The viewer's own figures when they have any; the team's for somebody
-   who may see the team but does not sell -- an owner, usually; otherwise one panel saying why,
-   rather than four cards of zeroes that read as somebody's year. */
-function ProductionCards({ numbers, me, canConfigure }) {
-  if (numbers.own) return <FigureCards figures={numbers.own} numbers={numbers} />;
-  if (numbers.team) return <FigureCards figures={numbers.team} numbers={numbers} team={numbers.team} />;
-  const gap = numbersGap(numbers, me, canConfigure);
-  return (
-    <Panel title={gap.title}>
-      <p className="ut-note">{gap.body}</p>
-    </Panel>
-  );
-}
-
 /* One set of figures as four cards, a member's or the team's. The same card reads the same field
    either way, which is why `own` and `team` carry the same names. */
 function FigureCards({ figures, numbers, team = null }) {
@@ -570,351 +410,6 @@ function GoalSnapshot({ numbers }) {
   );
 }
 
-
-function SunburstBanner({ config, me, canConfigure }) {
-  const numbers = config?.numbers || DEFAULT_CONFIG.numbers;
-  const own = numbers.own;
-  const { url, copied, open } = useSunburst(config);
-  // WAS "Last week: 0 appointments set, 0 held, 0 under contract" -- three literal zeroes and an
-  // instruction to configure sources, shown to everybody forever. It is their actual week now,
-  // and somebody with no figures is told which reason it is instead of shown a row of noughts.
-  const line = own
-    ? `Last week: ${own.appointments_set} appointments set, ${own.appointments_held} held, `
-      + `${own.new_contracts} under contract. Sunburst walks you through what worked, what `
-      + "slipped, and what this week needs to look like."
-    : `Sunburst reads your Sisu activity, and ${numbersGap(numbers, me, canConfigure).short}`;
-  return (
-    <section className="ut-sunburst">
-      <div className="ut-sunburst-copy">
-        {/* Lockup and eyebrow share a row -- the eyebrow sits BESIDE the mark, not under it. */}
-        <div className="ut-sunburst-lockup">
-          <img className="ut-sb-logo" src={sunburstLogo} alt="Sunburst" />
-          <span className="ut-sunburst-kicker">Your AI business partner, inside Sisu</span>
-        </div>
-        <h2>Your weekly check-in is ready</h2>
-        <p>{line}</p>
-        <div className="ut-sunburst-actions">
-          {/* Opens the conversation, not the tab that has a button that opens it. Where there is
-              no conversation -- somebody who is not on the roster -- the tab is where the reason
-              is written, so it stays a link to there. */}
-          {url
-            ? <button type="button" className="sun-solid" onClick={() => open("")}>Start my check-in</button>
-            : <NavLink className="sun-solid" to="/sunburst">Start my check-in</NavLink>}
-          <NavLink className="sun-outline" to="/sunburst">All prompts</NavLink>
-        </div>
-      </div>
-      <div className="ut-sunburst-prompts">
-        {SUNBURST_PROMPTS.map((p) => (url ? (
-          <button type="button" className="sun-prompt" key={p.kind} onClick={() => open(p.prompt)}>
-            {p.title}
-            {/* The one place the magenta appears on this band, besides a hover border. */}
-            <span>{copied === p.prompt ? "Copied" : "\u2192"}</span>
-          </button>
-        ) : (
-          <NavLink className="sun-prompt" key={p.kind} to="/sunburst">
-            {p.title}
-            <span>{"\u2192"}</span>
-          </NavLink>
-        )))}
-      </div>
-    </section>
-  );
-}
-
-/* ── Needs You Today and the Follow-ups page ────────────────────────────────────────────────
- *
- * WAS THREE ROWS COMPILED INTO THE PORTAL -- "New lead follow-up · Follow Up Boss · Source not
- * connected" -- under a kicker that compared the payload's "Connected" to "connected" and so said
- * "No CRM connected" whatever the workspace had done. Both read GET /intranet/follow-ups now: the
- * server applies the rules (services/follow_ups) and the permissions, and says which of six empties
- * this is, so nothing here decides who may see what.
- *
- * A ROW OPENS THE PERSON IN FOLLOW UP BOSS. The call happens there, where it is logged and where
- * "contacted" flips; a tel: link from here would dial around the CRM.
- */
-const KIND_BY_KEY = Object.fromEntries(FOLLOW_UP_KINDS.map((k) => [k.key, k]));
-const HOME_ROWS = 6;
-// Re-read while the page is open. The server refreshes from FUB every few minutes, so asking
-// more often than that would only re-read the same rows.
-const FOLLOW_UP_POLL_MS = 5 * 60 * 1000;
-
-// The offline preview has no server to ask. It shows the not-connected state, never invented
-// leads -- check-no-mock-data.sh holds the portal to that.
-const OFFLINE_FOLLOW_UPS = {
-  connection: { state: "not_connected", synced_at: null, sync_failed: false, error: null },
-  rules: null, own: null, own_reason: null, team: null, viewing: null,
-};
-
-function useFollowUps(agent) {
-  const [state, setState] = useState({ status: "loading", data: null, error: null });
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!API_BASE) {
-      setState({ status: "ready", data: OFFLINE_FOLLOW_UPS, error: null });
-      return undefined;
-    }
-    let alive = true;
-    setState((s) => ({ ...s, status: s.data ? "refreshing" : "loading" }));
-    const query = agent ? `?agent=${encodeURIComponent(agent)}` : "";
-    getJSON(`/intranet/follow-ups${query}`)
-      .then((data) => { if (alive) setState({ status: "ready", data, error: null }); })
-      .catch((error) => { if (alive) setState((s) => ({ status: "error", data: s.data, error })); });
-    return () => { alive = false; };
-  }, [agent, tick]);
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), FOLLOW_UP_POLL_MS);
-    return () => clearInterval(id);
-  }, []);
-  return { ...state, reload: () => setTick((t) => t + 1) };
-}
-
-function clockLabel(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const today = new Date();
-  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  if (d.toDateString() === today.toDateString()) return time;
-  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
-}
-
-function agoLabel(iso) {
-  if (!iso) return "";
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (minutes < 60) return `${Math.max(minutes, 1)}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
-}
-
-/* The task's day against the VIEWER's calendar, as every date in this portal is. */
-function dueLabel(task) {
-  if (!task) return "";
-  if (task.due_at) {
-    const at = new Date(task.due_at);
-    const sameDay = at.toDateString() === new Date().toDateString();
-    if (sameDay) return at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  }
-  const [y, m, d] = String(task.due_on || "").split("-").map(Number);
-  if (!y) return "";
-  const due = new Date(y, m - 1, d);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days = Math.round((today - due) / 86400000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Due yesterday";
-  if (days > 1 && days < 7) return `Due ${days} days ago`;
-  return `Due ${due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-}
-
-function quietLabel(iso) {
-  if (!iso) return "";
-  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86400000);
-  return `${days} days quiet`;
-}
-
-function followUpWhen(item) {
-  if (item.kind === "new_lead") return agoLabel(item.at);
-  if (item.kind === "going_cold") return quietLabel(item.at);
-  return dueLabel(item.task);
-}
-
-/* When a task is due, as the end of "Call due ...": "today", "at 2:00 PM", "yesterday". */
-function duePhrase(task) {
-  const label = dueLabel(task);
-  if (label.startsWith("Due ")) return label.slice(4);
-  if (label === "Today") return "today";
-  return label ? `at ${label}` : "";
-}
-
-function followUpDetail(item) {
-  const person = item.person || {};
-  const task = item.task;
-  const taskText = task ? (task.name || task.type || "Task") : "";
-  if (item.kind === "new_lead") {
-    const bits = [person.origin, person.stage].filter(Boolean);
-    if (task) bits.push(`${task.type || "Task"} due ${duePhrase(task)}`);
-    return bits.join(" · ");
-  }
-  if (item.kind === "going_cold") return person.stage || "";
-  return [task && task.type && task.name && task.type !== task.name ? `${task.type}: ${task.name}` : taskText,
-          person.stage].filter(Boolean).join(" · ");
-}
-
-// The other reasons a person is on the list, as the end of "also ...". A new lead's due task is
-// already in its detail line, so it is not said twice.
-const ALSO_PHRASE = { new_lead: "a new lead", overdue: "an overdue task",
-                      due_today: "a task due today", going_cold: "going cold" };
-
-function FollowUpRow({ item }) {
-  const kind = KIND_BY_KEY[item.kind] || { label: item.kind };
-  const also = (item.also || [])
-    .filter((k) => !(item.kind === "new_lead" && item.task && (k === "overdue" || k === "due_today")))
-    .map((k) => ALSO_PHRASE[k] || k);
-  const body = (
-    <>
-      <span className={`ut-fu-kind ${item.kind}`}>{kind.label}</span>
-      <div className="ut-fu-main">
-        <strong>{item.person?.name || "Unnamed person"}</strong>
-        <span>
-          {followUpDetail(item)}
-          {also.length ? <em className="ut-fu-also">{` · also ${also.join(", ")}`}</em> : null}
-        </span>
-      </div>
-      <em className="ut-fu-when">{followUpWhen(item)}</em>
-    </>
-  );
-  return item.url ? (
-    <a className="ut-fu-row" href={item.url} target="_blank" rel="noreferrer noopener"
-       title="Open in Follow Up Boss">{body}</a>
-  ) : (
-    <div className="ut-fu-row">{body}</div>
-  );
-}
-
-function FollowUpChips({ counts, rules }) {
-  const kinds = FOLLOW_UP_KINDS.filter((k) => k.key !== "going_cold"
-    || (rules && rules.cold_enabled) || counts?.going_cold);
-  return (
-    <div className="ut-fu-chips">
-      {kinds.map((k) => (
-        <span key={k.key} className={`ut-fu-chip ${k.key} ${counts?.[k.key] ? "" : "zero"}`}>
-          <strong>{counts?.[k.key] || 0}</strong> {k.chip}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/* Six different empties, each with its own sentence -- only "caught up" is good news, and each of
-   the others needs somebody different to act. */
-function followUpReason(data, me, canConfigure) {
-  const conn = data?.connection || {};
-  if (conn.state === "not_connected") {
-    return canConfigure
-      ? "This workspace has not connected Follow Up Boss. Connect it in the Axcion dashboard under Settings, Integrations, and the leads waiting on your team appear here after the first sync."
-      : "This workspace has not connected Follow Up Boss yet. Your follow-ups appear here once an admin connects it.";
-  }
-  if (conn.state === "not_synced") {
-    return "Follow Up Boss is connected, and the first sync has not finished yet. Your follow-ups appear here when it does.";
-  }
-  if (data?.own_reason === "not_on_roster") {
-    return canConfigure
-      ? "Your follow-ups come from the Follow Up Boss user linked to your roster entry, and this account does not have one. Add yourself under People & roster in the console."
-      : "Your follow-ups come from the Follow Up Boss user linked to your roster entry, and this account does not have one yet. An admin can add you.";
-  }
-  if (data?.own_reason === "unmatched") {
-    return canConfigure
-      ? `We could not match ${me?.email || "your account"} to a Follow Up Boss user. Link one in the console under People & roster.`
-      : `We could not match ${me?.email || "your account"} to a Follow Up Boss user. An admin can link yours in the console.`;
-  }
-  if (data?.own_reason === "denied") {
-    return "Your role does not include Win the Day, which is where follow-ups live.";
-  }
-  return "";
-}
-
-function SyncWarning({ conn }) {
-  if (!conn?.sync_failed) return null;
-  return (
-    <p className="ut-fu-warning">
-      {`The last Follow Up Boss sync failed${conn.error ? `: ${conn.error}` : ""}. `}
-      {conn.synced_at ? `Showing what it had at ${clockLabel(conn.synced_at)}.` : ""}
-    </p>
-  );
-}
-
-function followUpKicker(fu) {
-  const conn = fu.data?.connection;
-  if (!fu.data) return fu.status === "error" ? "Could not load" : "Checking Follow Up Boss";
-  if (conn?.state === "not_connected") return "No CRM connected";
-  if (conn?.state === "not_synced") return "Waiting for the first sync";
-  if (conn?.sync_failed) return "Follow Up Boss · last sync failed";
-  return `From Follow Up Boss · ${clockLabel(conn?.synced_at)}`;
-}
-
-function TeamGlance({ crew, limit = 4 }) {
-  if (!crew) return null;
-  const rows = crew.by_agent.filter((r) => r.total).slice(0, limit);
-  return (
-    <div className="ut-fu-team">
-      <FollowUpChips counts={crew.counts} />
-      {crew.unassigned_new_leads ? (
-        <NavLink className="ut-fu-agent unassigned" to="/follow-ups?agent=unassigned">
-          <strong>Unassigned new leads</strong>
-          <span>{crew.unassigned_new_leads}</span>
-        </NavLink>
-      ) : null}
-      {rows.map((r) => (
-        <NavLink className="ut-fu-agent" key={r.agent_id} to={`/follow-ups?agent=${r.agent_id}`}>
-          <strong>{r.name}</strong>
-          <span>{teamLine(r)}</span>
-        </NavLink>
-      ))}
-      {!rows.length && !crew.unassigned_new_leads
-        ? <p className="ut-empty">Nobody on the team has anything waiting in Follow Up Boss.</p>
-        : null}
-    </div>
-  );
-}
-
-function teamLine(r) {
-  return [r.new_lead ? `${r.new_lead} new` : "", r.overdue ? `${r.overdue} overdue` : "",
-          r.due_today ? `${r.due_today} today` : "", r.going_cold ? `${r.going_cold} cold` : ""]
-    .filter(Boolean).join(" · ");
-}
-
-function NeedsYouToday({ me, canConfigure }) {
-  const fu = useFollowUps(null);
-  const data = fu.data;
-  const conn = data?.connection;
-  const queue = data?.own;
-  const ready = conn?.state === "ready";
-  let body;
-  if (!data) {
-    body = fu.status === "error"
-      ? (
-        <p className="ut-empty">
-          Follow-ups could not be loaded. <button type="button" className="ut-link-button" onClick={fu.reload}>Try again</button>
-        </p>
-      )
-      : <p className="ut-empty">Loading your follow-ups…</p>;
-  } else if (ready && queue) {
-    const items = queue.items.slice(0, HOME_ROWS);
-    body = (
-      <>
-        <SyncWarning conn={conn} />
-        <FollowUpChips counts={queue.counts} rules={data.rules} />
-        {queue.counts.total ? (
-          <div className="ut-fu-list">
-            {items.map((item) => <FollowUpRow key={`${item.kind}:${item.person?.id}`} item={item} />)}
-          </div>
-        ) : (
-          <p className="ut-empty">You are caught up: nothing new, overdue or due today in Follow Up Boss.</p>
-        )}
-        {queue.counts.total > items.length ? (
-          <NavLink className="ut-fu-more" to="/follow-ups">{`See all ${queue.counts.total} ->`}</NavLink>
-        ) : null}
-      </>
-    );
-  } else if (ready && data.team) {
-    body = (
-      <>
-        <SyncWarning conn={conn} />
-        <TeamGlance crew={data.team} />
-        {data.own_reason ? <p className="ut-fu-note">{`Showing the team. ${followUpReason(data, me, canConfigure)}`}</p> : null}
-      </>
-    );
-  } else {
-    body = <p className="ut-empty">{followUpReason(data, me, canConfigure)}</p>;
-  }
-  return (
-    <Panel title="Needs you today" kicker={followUpKicker(fu)}
-           action={ready && (queue || data?.team) ? <NavLink to="/follow-ups">Open {"->"}</NavLink> : null}>
-      {body}
-    </Panel>
-  );
-}
 
 function FollowUpGroups({ queue, rules }) {
   if (!queue) return null;
@@ -1074,39 +569,6 @@ function ToolCard({ tool }) {
     : <div className="ut-quick-card muted">{body}</div>;
 }
 
-function QuickLaunch({ config }) {
-  // The first few tiles the workspace configured, in their own order. No separate "quick" list:
-  // a second list to curate is a second thing to forget, and the console has one ordering.
-  const tools = tilesFrom(config).flatMap((g) => g.tools).slice(0, 6);
-  return (
-    <Panel title="Quick launch" action={<NavLink to="/tools">All tools →</NavLink>}>
-      {tools.length === 0 ? (
-        <Empty title="No tools yet">
-          Tools added in the admin console under Tool launchpad will appear here.
-        </Empty>
-      ) : (
-        <div className="ut-quick-grid">
-          {tools.map((tool) => <ToolCard key={tool.key} tool={tool} />)}
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-function ProgressPanel({ label, done, total, secondary, pending = false }) {
-  return (
-    <Panel title={label} kicker={secondary || "Progress"}>
-      <div className="ut-progress-panel" aria-busy={pending ? "true" : undefined}>
-        <div>
-          <strong>{pending ? "\u2013" : `${done}/${total}`}</strong>
-          <span>Complete</span>
-        </div>
-        <Meter value={done} total={total} />
-      </div>
-    </Panel>
-  );
-}
-
 function Tools({ config, canConfigure }) {
   const groups = tilesFrom(config);
   const gap = rosterGap(config);
@@ -1133,43 +595,6 @@ function Tools({ config, canConfigure }) {
     </Page>
   );
 }
-
-function Onboarding({ state, setState, config }) {
-  const intro = useIntro("intro.onboarding");
-  const items = onboardingItems(config);
-  const done = items.filter((item) => state.done?.[item.key]).length;
-  const toggle = (key) => setState((s) => ({ ...s, done: { ...(s.done || {}), [key]: !s.done?.[key] } }));
-  return (
-    <Page navId="onboarding" title="Your first 30 days" subtitle={intro}>
-      <Panel title="First 30 days">
-        <p className="ut-onboard-intro">
-          The first month, one step at a time. Tick a step when it is done.
-          A step with a page opens it.
-        </p>
-        <div className="ut-onboard-progress">
-          <strong>{done} of {items.length}</strong>
-          <Meter value={done} total={items.length} />
-        </div>
-        <div className="ut-steps">
-          {items.map((item, idx) => (
-            <div key={item.key} className={`ut-step ${state.done?.[item.key] ? "done" : ""}`}>
-              <label>
-                <input type="checkbox" checked={Boolean(state.done?.[item.key])} onChange={() => toggle(item.key)} />
-                <span>{idx + 1}</span>
-              </label>
-              {item.to ? (
-                <NavLink to={item.to}>{item.title}</NavLink>
-              ) : (
-                <strong>{item.title}</strong>
-              )}
-            </div>
-          ))}
-        </div>
-      </Panel>
-    </Page>
-  );
-}
-
 
 /* A page the workspace wrote for itself.
  *
@@ -1701,71 +1126,6 @@ function Ask({ config, me }) {
 }
 
 
-/* THEIR ACTUAL LOGO, from the design pack -- assets/logos/sunburst-ondark.png, the variant drawn
- * for a dark panel, which is the only kind of panel we put it on.
- *
- * Two earlier versions of this were wrong in the same way: a CSS-bordered circle, then a ring
- * traced with stroke-dasharray. The second was close enough to read as their mark and was not it
- * -- the gaps sat on the wrong axis and the wordmark was DM Sans where theirs is custom lettering.
- * A trademark is the one thing in a UI you never approximate, because "nearly right" ships
- * looking legitimate.
- *
- * Imported rather than referenced by path so Vite fingerprints it and it cannot 404 after a
- * deploy. Sized by HEIGHT with width auto: the file is 200x56 and hard-coding both would squash
- * it the day they publish a logo with different proportions.
- */
-
-/* Sunburst.
- *
- * Sunburst ships with Sisu and Sisu ships with this product's customers, so it is part of the
- * platform: every workspace gets it and there is nothing to configure. The link is DERIVED per
- * member on the server (services/sunburst) and handed over ready to use -- this page never builds
- * a URL, which is why there is no template to interpolate here.
- *
- * TWO LINKS. "Open my check-in" reopens the person's own ongoing conversation. A prompt card or the
- * Ask box uses Sisu's question link where the server hands one over (`ask_url`): the question
- * travels in the link and is sent on arrival, one click. Where it does not -- the setting is off
- * until Sisu's link is live on the host -- a card copies its question to the clipboard and opens
- * the conversation for you to paste, which works everywhere.
- */
-/* Opening Sunburst, for the two screens that do it: the home band and this page.
- *
- * ONE IMPLEMENTATION. The band used to be four NavLinks to /sunburst, so a prompt on the home page
- * opened the tab, where the same prompt had to be clicked again to reach Sunburst. A prompt that
- * deep-links on one screen and navigates on the other is the kind of difference nobody notices
- * until somebody asks why their check-in takes three clicks.
- */
-function useSunburst(config) {
-  const url = (config?.sunburst?.url || "").trim();
-  const askUrl = (config?.sunburst?.ask_url || "").trim();
-  const carries = Boolean(config?.sunburst?.carries_prompt);
-  const [copied, setCopied] = useState("");
-
-  function open(prompt) {
-    const question = (prompt || "").trim();
-    // ONE CLICK where Sisu's question link exists: a new chat, asked on arrival. The question is
-    // encoded with encodeURIComponent because that is what Sisu decodes -- and the Ask box sends
-    // whatever somebody typed, apostrophes, ampersands and line breaks included.
-    if (question && askUrl) {
-      window.open(`${askUrl}?input=${encodeURIComponent(question)}&autosend=true&view=fullscreen`,
-                  "_blank", "noreferrer,noopener");
-      return;
-    }
-    if (!url) return;
-    if (!carries && prompt) {
-      // Best effort: a blocked clipboard must not stop the link from opening.
-      try {
-        navigator.clipboard?.writeText(prompt);
-        setCopied(prompt);
-        setTimeout(() => setCopied(""), 4000);
-      } catch { /* the window still opens */ }
-    }
-    window.open(url, "_blank", "noreferrer,noopener");
-  }
-
-  return { url, carries, copied, open };
-}
-
 function SunburstPage({ config, me, canConfigure }) {
   const numbers = config?.numbers || DEFAULT_CONFIG.numbers;
   const own = numbers.own;
@@ -1960,7 +1320,7 @@ export default function IntranetApp() {
   const day = useMemo(() => todayKey(), []);
   const [wtd, setWtd] = useScopedState("wtd", day, DEFAULT_WTD, ready);
   const [training, setTraining, trainingLoaded] = useScopedState("training", "global", DEFAULT_PROGRESS, ready);
-  const [onboarding, setOnboarding] = useScopedState("onboarding", "global", DEFAULT_PROGRESS, ready);
+  const [onboarding, setOnboarding, onboardingLoaded] = useScopedState("onboarding", "global", DEFAULT_PROGRESS, ready);
 
   if (boot.status === "loading") {
     return <AccessState title="Loading intranet" message="Checking your workspace access." />;
@@ -1982,7 +1342,7 @@ export default function IntranetApp() {
     <AppearanceContext.Provider value={appearance}>
     <Shell me={boot.me} config={boot.config}>
       <Routes>
-        <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} trainingLoaded={trainingLoaded} onboarding={onboarding} me={boot.me} canConfigure={boot.canConfigure} />} />
+        <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} trainingLoaded={trainingLoaded} onboarding={onboarding} onboardingLoaded={onboardingLoaded} me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/tools" element={<Tools config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/wtd" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/wtd/:tab" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
@@ -1991,7 +1351,7 @@ export default function IntranetApp() {
         <Route path="/training/:courseId" element={<Course state={training} loaded={trainingLoaded} config={boot.config} />} />
         <Route path="/training/:courseId/:lessonId" element={<Lesson state={training} setState={setTraining} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/p/:pageKey" element={<AuthoredPage config={boot.config} />} />
-        <Route path="/onboarding" element={<Onboarding state={onboarding} setState={setOnboarding} config={boot.config} />} />
+        <Route path="/onboarding" element={<First30 state={onboarding} setState={setOnboarding} loaded={onboardingLoaded} training={training} trainingLoaded={trainingLoaded} config={boot.config} me={boot.me} />} />
         <Route path="/search" element={<SearchResults config={boot.config} />} />
         <Route path="/sops" element={<Sops config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/sops/:id" element={<Procedure config={boot.config} />} />

@@ -11,6 +11,7 @@ import {
 } from "../constants.js";
 import { getCourseCover } from "../api.js";
 import LessonBody from "../LessonBody.jsx";
+import { taskButtonLabel } from "../../intranet/training.js";
 import { useAuthedImage } from "../../useAuthedImage.js";
 import {
   useAddLessonAttachment,
@@ -425,8 +426,8 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
                   </Field>
                   <Field span={5} label="Button label"
                          hint={draft.source_label.trim()
-                           ? `Shown as “${/^open\b/i.test(draft.source_label.trim()) ? draft.source_label.trim() : `Open ${draft.source_label.trim()}`} ↗”.`
-                           : "The place, as members know it. Left empty, the button reads “Open the link ↗”."}>
+                           ? `Shown as “${taskButtonLabel(draft.source_label)} ↗”.`
+                           : "The place, as members know it, or what to do (“Sign in to Sisu”). Left empty, the button reads “Open the link ↗”."}>
                     <input value={draft.source_label} onBlur={flush} placeholder="Follow Up Boss" maxLength={60}
                            onChange={(e) => update({ source_label: e.target.value })} />
                   </Field>

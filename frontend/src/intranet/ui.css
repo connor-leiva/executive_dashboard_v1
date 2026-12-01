@@ -166,11 +166,6 @@ input {
   gap: 19px;
 }
 
-/* Home's sections, in the workspace's order. A pair shares a row; each fills its half. */
-.ut-home-section { min-width: 0; display: flex; flex-direction: column; }
-.ut-home-section > * { flex: 1 1 auto; }
-.ut-home-stack { display: flex; flex-direction: column; gap: 19px; }
-
 .ut-hero,
 .ut-page-title {
   display: flex;
