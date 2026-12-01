@@ -80,6 +80,11 @@ def body_present(lesson) -> bool:
     return bool(re.sub(r"[\s*_>`#\[\]()\-]+", "", text))
 
 
+# A session somebody attends and a thing somebody does (migration 0111). Neither is a video,
+# whatever URL it carries: the URL is where to join or where to do it.
+NOT_VIDEO = {"live", "task"}
+
+
 def counts_toward_progress(lesson) -> bool:
     """A video with nothing to play and nothing to read is not a lesson yet.
 
@@ -102,7 +107,7 @@ def content_badge(lessons) -> str:
     for lesson in lessons or []:
         kind = (getattr(lesson, "kind", None) or "video").strip().lower()
         source = (getattr(lesson, "source_type", None) or "").strip().upper()
-        has_video = attached_video(lesson) and kind != "reading"
+        has_video = attached_video(lesson) and kind not in ("reading", *NOT_VIDEO)
         has_body = body_present(lesson) or kind == "reading"
         if kind == "document" or (source == "PDF" and kind != "reading"):
             pdf = True
@@ -133,7 +138,7 @@ def known_video_minutes(lessons) -> int | None:
     saw = False
     for lesson in lessons or []:
         kind = (getattr(lesson, "kind", None) or "video").strip().lower()
-        if kind in ("reading", "document") or not attached_video(lesson):
+        if kind in ("reading", "document", *NOT_VIDEO) or not attached_video(lesson):
             continue
         saw = True
         minutes = getattr(lesson, "duration_minutes", None)
@@ -187,10 +192,19 @@ def resolve(source_type: str | None, source_ref: str | None,
     apologising that it is unfinished. Any future caller would hit the same thing, and putting the
     check in the caller is how you get three callers and two checks.
     """
-    if (kind or "").strip().lower() == "reading":
+    lesson_kind = (kind or "").strip().lower()
+    if lesson_kind == "reading":
         return None
 
     url = _clean(source_ref)
+    # LIVE AND TASK ARE NEVER A PLAYER (spec 6). With a URL they are a link: where to join, or
+    # where to do the task. Without one there is nothing to open, and "no source attached yet"
+    # would be wrong: a task often needs no link at all.
+    if lesson_kind in NOT_VIDEO:
+        if not url:
+            return None
+        return {"mode": "link", "url": url, "label": source_name(source_type),
+                "reason": "This opens in a new tab."}
     kind = (source_type or "").strip().upper()
 
     name = source_name(source_type)

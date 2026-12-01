@@ -19,6 +19,61 @@ import {
 import { HostedVideo, LessonArticle, LessonAttachment, VideoPoster } from "./media.jsx";
 import { Bar, Crumbs, KindChip, StatusDot } from "./parts.jsx";
 
+/* A LIVE SESSION (board LessonLive): when and where, who hosts it, and where to join. */
+function LiveCard({ lesson, player }) {
+  const url = player?.mode === "link" ? player.url : null;
+  return (
+    <section className="ut-les-live">
+      <div className="ut-les-live-facts">
+        <div>
+          <span className="ut-eb">When</span>
+          <strong>{lesson.meets || "Time to be announced"}</strong>
+          {lesson.duration?.long ? <span>{lesson.duration.long}</span> : null}
+        </div>
+        <div>
+          <span className="ut-eb">Where</span>
+          <strong>{url ? "Online" : "In person"}</strong>
+          {url ? <span>Opens in a new tab</span> : null}
+        </div>
+        {lesson.taught_by ? (
+          <div>
+            <span className="ut-eb">Host</span>
+            <strong>{lesson.taught_by}</strong>
+          </div>
+        ) : null}
+      </div>
+      <div className="ut-les-live-join">
+        {url ? (
+          <a className="ut-button primary" href={url} target="_blank" rel="noopener noreferrer">
+            Join the session ↗
+          </a>
+        ) : null}
+        <span>Mark it attended once you have been.</span>
+      </div>
+    </section>
+  );
+}
+
+/* A TASK (board LessonTask): the thing to do, and where to do it if it lives somewhere else.
+   The title is the page's H1 already, so the card leads with what the author wrote about it. */
+function TaskCard({ lesson, player }) {
+  const url = player?.mode === "link" ? player.url : null;
+  const what = plainPreview(lesson.description || "");
+  return (
+    <section className="ut-les-task">
+      <div>
+        <span className="ut-eb">Your task</span>
+        <strong>{what || "Do this, then mark it done."}</strong>
+      </div>
+      {url ? (
+        <a className="ut-button secondary" href={url} target="_blank" rel="noopener noreferrer">
+          Open {player.label && player.label !== "PLACE" ? player.label : "it"} ↗
+        </a>
+      ) : null}
+    </section>
+  );
+}
+
 /* The outline: the lesson's own group open, every other group a single line with its count. */
 function outlineGroups(course, lessons, sections) {
   const groups = [];
@@ -152,10 +207,14 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   const player = lesson.player || { mode: "none" };
   const source = hasVideo(lesson);
   const body = hasBody(lesson);
-  // A written lesson is not an empty player, whatever its kind says.
-  const showPlayer = source && lesson.kind !== "reading";
+  // A written lesson is not an empty player, whatever its kind says, and a live session or a task
+  // is never a player at all: the server sends it as a link, shown on its own card.
+  const showPlayer = source && lesson.kind !== "reading" && !["live", "task"].includes(lesson.kind);
   const eyebrow = [section?.label, `Lesson ${index + 1} of ${lessons.length}`].filter(Boolean).join(" · ");
-  const length = (source || kind === "document") ? lessonLength(lesson, true) : readingLabel(lesson);
+  const live = kind === "live";
+  const task = kind === "task";
+  const length = live ? lessonLength(lesson, true)
+    : task ? "" : (source || kind === "document") ? lessonLength(lesson, true) : readingLabel(lesson);
   const crumbs = [
     { to: "/training", label: "Training library" },
     { to: `/training/${course.id}`, label: course.title },
@@ -231,9 +290,13 @@ export default function Lesson({ state, setState, config, canConfigure }) {
 
           {!st.locked ? (
             <>
+              {live ? <LiveCard lesson={lesson} player={lesson.player} /> : null}
+              {task ? <TaskCard lesson={lesson} player={lesson.player} /> : null}
+
               {/* A quiet notice, never a frame, and only for a lesson with nothing in it at all.
-                  The way to fix it is shown only to somebody who can. */}
-              {!source && !body ? (
+                  The way to fix it is shown only to somebody who can. A live session or a task
+                  needs no source, so it never gets one. */}
+              {!source && !body && !live && !task ? (
                 <p className="ut-note ut-note-empty">
                   <span>
                     {lesson.kind === "reading"
@@ -248,7 +311,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
                 </p>
               ) : null}
 
-              {lesson.description ? <p className="ut-les-lead">{plainPreview(lesson.description)}</p> : null}
+              {lesson.description && !task ? <p className="ut-les-lead">{plainPreview(lesson.description)}</p> : null}
               {lesson.body_html ? <LessonArticle html={lesson.body_html} /> : null}
 
               {lesson.attachments?.length > 0 ? (

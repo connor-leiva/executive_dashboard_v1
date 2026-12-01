@@ -68,6 +68,9 @@ def duration_of(kind: str | None, *, duration_minutes: int | None = None,
     format differently if you let them.
     """
     kind = (kind or "video").lower()
+    # A task has no length: it takes as long as it takes. A live session uses its stated minutes.
+    if kind == "task":
+        return None
     if kind == "reading":
         value, short, long = read_minutes, "{}m read", "{} min read"
     elif kind == "document":
@@ -87,7 +90,10 @@ def lesson_minutes(kind: str | None, duration_minutes: int | None,
     reading estimate would double-count the one lesson that has both because an author switched
     its kind. Pages are deliberately not minutes -- there is no honest conversion.
     """
-    if (kind or "video").lower() == "reading":
+    kind = (kind or "video").lower()
+    if kind == "task":
+        return 0                    # no length, and a guess would be a wrong one
+    if kind == "reading":
         return int(read_minutes or duration_minutes or 0)
     return int(duration_minutes or read_minutes or 0)
 

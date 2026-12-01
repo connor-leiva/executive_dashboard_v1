@@ -2,7 +2,8 @@
    Colours come from tokens only; nothing here names a tenant. */
 import { NavLink } from "react-router-dom";
 
-import { fileUrl } from "../../api.js";
+import { getBlob } from "../../api.js";
+import { useAuthedImage } from "../../useAuthedImage.js";
 import { Icon } from "../shell/icons.jsx";
 import { KINDS } from "../training.js";
 
@@ -22,10 +23,13 @@ export function Crumbs({ items }) {
 /* A course's cover: its uploaded image when there is one, otherwise a generated brand ground with
    the title as an oversized watermark one step off the ground (spec 4.3). */
 export function Cover({ n, mark, imageUrl, className = "", children }) {
+  // Behind the session, like a colleague's photo: an <img> sends no Authorization header, so the
+  // bytes are fetched with the member's own session. The generated cover shows until they arrive.
+  const src = useAuthedImage(imageUrl || null, getBlob);
   return (
     <div className={`ut-cover c${n} ${className}`}>
-      {imageUrl
-        ? <img className="ut-cover-img" src={fileUrl(imageUrl)} alt="" />
+      {src
+        ? <img className="ut-cover-img" src={src} alt="" />
         : <span className="ut-cover-mark" aria-hidden="true">{mark}</span>}
       {children}
     </div>

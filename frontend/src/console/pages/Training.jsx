@@ -9,9 +9,13 @@ import {
   SECTION_DUE_OPTIONS,
   SECTION_RELEASE_OPTIONS,
 } from "../constants.js";
+import { getCourseCover } from "../api.js";
 import LessonBody from "../LessonBody.jsx";
+import { useAuthedImage } from "../../useAuthedImage.js";
 import {
   useAddLessonAttachment,
+  useCourseCover,
+  useMembers,
   useArchiveCourse,
   useCourse,
   useCourses,
@@ -235,6 +239,7 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
       duration_minutes: values.duration_minutes === "" ? null : Number(values.duration_minutes),
       read_minutes: values.read_minutes === "" ? null : Number(values.read_minutes),
       page_count: values.page_count === "" ? null : Number(values.page_count),
+      meets: (values.meets || "").trim() || null,
       required: Boolean(values.required),
     });
   }, [lesson.id, lesson.title, onSave]);
@@ -249,6 +254,7 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
     duration_minutes: lesson.duration_minutes ?? "",
     read_minutes: lesson.read_minutes ?? "",
     page_count: lesson.page_count ?? "",
+    meets: lesson.meets || "",
     required: Boolean(lesson.required),
   }, lesson.id, save);
 
@@ -268,6 +274,8 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
   const kind = draft.kind || "video";
   const reading = kind === "reading";
   const document_ = kind === "document";
+  const live = kind === "live";
+  const task = kind === "task";
 
   const attachments = lesson.attachments || [];
   const attachLabel = attachments.length === 1
@@ -334,9 +342,30 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
                   ? "An article members read in the portal. No video, no player."
                   : document_
                     ? "A file members open or download."
-                    : "A video members watch in the portal."}
+                    : live
+                      ? "A session members attend. The link is where they join; they mark it attended."
+                      : task
+                        ? "Something members do. The link, if any, is where they do it; they mark it done."
+                        : "A video members watch in the portal."}
               </span>
             </div>
+            {/* Staged by the re-typing script (spec 6.1). It waits for Publish; Discard drops it. */}
+            {lesson.draft_kind && lesson.draft_kind !== kind ? (
+              <p className="cb-hint cb-staged">
+                Re-typed to {kindLabel(lesson.draft_kind)}. Members see it with the next Publish;
+                Discard keeps {kindLabel(kind)}.
+              </p>
+            ) : null}
+            {live ? (
+              <div className="cb-grid">
+                <Field span={12} label="When and where"
+                       hint="One line, as members should read it. Shown on the lesson page.">
+                  <input value={draft.meets} maxLength={200} onBlur={flush}
+                         placeholder="Tuesdays and Thursdays, 9am, on Zoom"
+                         onChange={(e) => update({ meets: e.target.value })} />
+                </Field>
+              </div>
+            ) : null}
 
             <div className="cb-grid">
               <Field span={7} label="Lesson title">
@@ -957,12 +986,55 @@ function LessonsTab({ detail, onSaveLesson, onAddLesson, onRemoveLesson, onReord
   );
 }
 
+/* The course's cover (spec 6): an uploaded image, or the portal's generated cover when there is
+   none. Fetched through the console's own authenticated route. */
+const coverBlob = (path) => getCourseCover(path.split("#")[0]);
+
+function CourseCover({ detail }) {
+  const cover = useCourseCover();
+  const [error, setError] = useState("");
+  const src = useAuthedImage(detail.has_cover ? `${detail.id}#${detail.updated_at}` : null, coverBlob);
+  const pick = async (file) => {
+    setError("");
+    try {
+      await cover.mutateAsync({ courseId: detail.id, file });
+    } catch (err) {
+      setError(err.message || "The cover did not save.");
+    }
+  };
+  return (
+    <div className="cb-cover">
+      <div className="cb-cover-preview">
+        {src ? <img src={src} alt="" /> : <span>Generated from the brand colours</span>}
+      </div>
+      <div className="cb-cover-actions">
+        <label className="console-button">
+          {detail.has_cover ? "Replace cover" : "Upload a cover"}
+          <input type="file" accept="image/png,image/jpeg,image/webp" hidden
+                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pick(f); }} />
+        </label>
+        {detail.has_cover ? (
+          <button type="button" className="console-button" onClick={() => pick(null)}>
+            Use the generated cover
+          </button>
+        ) : null}
+        <em>PNG, JPEG or WebP, up to 5 MB. Shown on the library card and the course page.</em>
+        {error ? <em className="cb-error">{error}</em> : null}
+      </div>
+    </div>
+  );
+}
+
 function SettingsTab({ detail, onSave, onArchive }) {
+  const members = useMembers({ filter: "active" }, true);
+  const people = (members.data?.items || []).filter((m) => (m.status || "Active") === "Active");
   const save = useCallback((values) => {
     onSave({
       title: (values.title || "").trim() || detail.title,
       category: (values.category || "").trim(),
       description: (values.description || "").trim() || null,
+      summary: (values.summary || "").trim() || null,
+      led_by_member_id: values.led_by_member_id || null,
       state: values.state,
       track_progress: Boolean(values.track_progress),
       required_for_onboarding: Boolean(values.required_for_onboarding),
@@ -977,6 +1049,8 @@ function SettingsTab({ detail, onSave, onArchive }) {
     title: detail.title || "",
     category: detail.category || "",
     description: detail.description || "",
+    summary: detail.summary || "",
+    led_by_member_id: detail.led_by_member_id || "",
     state: detail.state || "Draft",
     track_progress: detail.track_progress ?? true,
     required_for_onboarding: detail.required_for_onboarding ?? false,
@@ -1014,11 +1088,27 @@ function SettingsTab({ detail, onSave, onArchive }) {
           <Select value={draft.state} options={COURSE_STATE_OPTIONS}
                   onChange={(e) => update({ state: e.target.value })} />
         </Field>
+        <Field span={12} label="Summary"
+               hint="One line for the library card and the top of the course page. 200 characters.">
+          <input value={draft.summary} maxLength={200} onBlur={flush}
+                 placeholder="Your first week: meet the team and learn how we work."
+                 onChange={(e) => update({ summary: e.target.value })} />
+        </Field>
         <Field span={12} label="Description"
-               hint="One or two sentences. Shown on the course card in the portal.">
+               hint="As long as it needs to be. Shown under About this course on the course page.">
           <textarea rows="3" value={draft.description} onBlur={flush}
                     onChange={(e) => update({ description: e.target.value })} />
         </Field>
+        <Field span={6} label="Course lead"
+               hint="Someone on the roster. Shown as Led by on the course page while they are active.">
+          <Select value={draft.led_by_member_id}
+                  options={[{ key: "", label: "Nobody" },
+                            ...people.map((m) => ({ key: m.id, label: m.full_name }))]}
+                  onChange={(e) => update({ led_by_member_id: e.target.value })} />
+        </Field>
+        <FieldBlock span={6} label="Cover">
+          <CourseCover detail={detail} />
+        </FieldBlock>
       </div>
 
       <div className="cb-grouping">

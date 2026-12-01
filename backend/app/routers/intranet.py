@@ -314,6 +314,23 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
             published(IntranetCourse),
         ).order_by(IntranetCourse.sort))).scalars().all()
 
+    # COURSE LEADS, active ones only (spec 6: "a lead who is no longer an active member is not
+    # shown"). One query for the whole library rather than one per course.
+    leads: dict = {}
+    lead_ids = {c.led_by_member_id for c in courses if c.led_by_member_id}
+    if lead_ids:
+        for person in (await s.execute(select(IntranetMember).where(
+            IntranetMember.tenant_id == tenant_id,
+            IntranetMember.id.in_(lead_ids),
+            IntranetMember.status == "Active",
+        ))).scalars().all():
+            leads[person.id] = {
+                "member_id": str(person.id), "name": person.full_name,
+                "photo_url": (f"/intranet/directory/{person.id}/photo?v="
+                              f"{whos_who.photo_version(person.photo_key)}"
+                              if person.photo_key else None),
+            }
+
     lessons_by_course: dict = {}
     if courses:
         for lesson in (await s.execute(select(IntranetLesson).where(
@@ -611,6 +628,13 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
         # same answer, and the badge vocabulary already lives in lesson_media.
         "courses": [{"id": str(c.id), "title": c.title, "category": c.category,
                      "description": c.description,
+                     # The revamp's card and hero (migration 0111). The cover is served by an
+                     # authenticated route; `?v=` changes when the file does.
+                     "summary": c.summary,
+                     "cover_url": (f"/intranet/courses/{c.id}/cover?v="
+                                   f"{hashlib.sha256(c.cover_storage_key.encode()).hexdigest()[:12]}"
+                                   if c.cover_storage_key else None),
+                     "led_by": leads.get(c.led_by_member_id) if c.led_by_member_id else None,
                      # From what each lesson actually contains, not from the kind dropdown.
                      "media": lesson_media.content_badge(lessons_by_course.get(c.id, [])),
                      "total_duration_minutes": course_sections.total_minutes(
@@ -621,7 +645,7 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                          lessons_by_course.get(c.id, [])),
                      "has_video": any(
                          lesson_media.attached_video(le)
-                         and (le.kind or "video").lower() != "reading"
+                         and (le.kind or "video").lower() not in ("reading", *lesson_media.NOT_VIDEO)
                          for le in lessons_by_course.get(c.id, [])),
                      "required_for_onboarding": bool(c.required_for_onboarding),
                      "sequential": bool(c.sequential),
@@ -656,6 +680,8 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                                   "description": le.description,
                                   # The byline the player shows under the title.
                                   "taught_by": le.taught_by,
+                                  # `live` only: one free-text line for when and where.
+                                  "meets": le.meets,
                                   "duration_minutes": le.duration_minutes,
                                   # Sanitized on the way out as well as on the way in: the
                                   # allowlist can change, and a body stored under yesterday's
@@ -1617,6 +1643,39 @@ def _lesson_image_response(tenant_id, lesson_id, name: str) -> Response:
                  "X-Content-Type-Options": "nosniff",
                  "Cache-Control": "private, max-age=300"},
     )
+
+
+@router.get("/courses/{course_id}/cover")
+async def course_cover(course_id: uuid.UUID, user: User = Depends(current_user),
+                       s: AsyncSession = Depends(get_session)):
+    """A course's cover image, for a member who is allowed the course (spec 6).
+
+    The same checks as a lesson handout: on the roster, allowed the training library, the course
+    published and live, and the course's role audience re-checked rather than trusted from the
+    payload.
+    """
+    await _enabled_tenant(s, user)
+    member = await _member_for(s, user)
+    if member is None:
+        raise HTTPException(404, "Not found")
+    if not allows(await capability_levels(s, user.tenant_id, member.role_id), "training_library"):
+        raise HTTPException(404, "Not found")
+    course = (await s.execute(
+        select(IntranetCourse).where(IntranetCourse.tenant_id == user.tenant_id,
+                                     IntranetCourse.id == course_id,
+                                     IntranetCourse.state == "Live",
+                                     published(IntranetCourse))
+    )).scalars().first()
+    if course is None or not course.cover_storage_key:
+        raise HTTPException(404, "Not found")
+    audience = await _course_audience(s, user.tenant_id, [course.id])
+    if not _audience_allows(audience, course.id, member.role_id):
+        raise HTTPException(404, "Not found")
+    if not binder_storage.exists(course.cover_storage_key):
+        raise HTTPException(404, "Not found")
+    return Response(content=binder_storage.read(course.cover_storage_key),
+                    media_type=course.cover_content_type or "application/octet-stream",
+                    headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/lessons/{lesson_id}/attachments/{attachment_id}")

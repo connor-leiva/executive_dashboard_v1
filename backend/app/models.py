@@ -308,6 +308,9 @@ class IntranetWorkspace(Base):
     custom_domain: Mapped[str | None] = mapped_column(Text, nullable=True)
     custom_domain_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     palette: Mapped[dict] = mapped_column(JSONType, default=dict, server_default=text("'{}'"))
+    # How the portal looks beyond its colours (spec section 5): type, shape, wording, menu, Home
+    # and library settings. Validated in PATCH /console/workspace; live on save, like the palette.
+    appearance: Mapped[dict] = mapped_column(JSONType, default=dict, server_default=text("'{}'"))
     logo_light_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     logo_dark_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     logo_mark_key: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -490,6 +493,15 @@ class IntranetCourse(Base):
     lock_sections: Mapped[bool] = mapped_column(Boolean, default=False,
                                                 server_default=text("false"))
     sort: Mapped[int] = mapped_column(SmallInteger)
+    # The revamp's course card and hero (spec section 6, migration 0111). One line for the card,
+    # a cover image (an uploaded file; without one the portal generates a cover), and the person
+    # who leads it. A lead who leaves the roster is set null, never left pointing at nobody.
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cover_storage_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cover_content_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    led_by_member_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("intranet_member.id", ondelete="SET NULL",
+                           name="fk_intranet_course_led_by_member"), nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     draft_dirty: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
@@ -633,6 +645,12 @@ class IntranetLesson(Base):
     video_content_type: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_byte_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # `live` only: one free-text line for when and where ("Tuesdays and Thursdays, 9am, Zoom").
+    meets: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # A kind STAGED by scripts/retype_lessons.py, waiting for Publish. A published lesson's
+    # columns are what members see, so re-typing writes here instead of to `kind`; Publish copies
+    # it across and Discard clears it. Never sent to the portal.
+    draft_kind: Mapped[str | None] = mapped_column(Text, nullable=True)
     sort: Mapped[int] = mapped_column(SmallInteger)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     draft_dirty: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
@@ -642,7 +660,8 @@ class IntranetLesson(Base):
     __table_args__ = (
         CheckConstraint("source_type IN ('LOOM','SKOOL','HERE','PDF','EXP','PLACE')",
                         name="ck_intranet_lesson_source_type"),
-        CheckConstraint("kind IN ('video','reading','document')", name="ck_intranet_lesson_kind"),
+        CheckConstraint("kind IN ('video','reading','document','live','task')",
+                        name="ck_intranet_lesson_kind"),
         Index("ix_intranet_lesson_section", "section_id", "sort"),
     )
 

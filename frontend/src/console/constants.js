@@ -115,12 +115,16 @@ export const LESSON_KIND_OPTIONS = [
   { key: "video", label: "Video", glyph: "▶" },
   { key: "reading", label: "Reading", glyph: "¶" },
   { key: "document", label: "Document", glyph: "❐" },
+  { key: "live", label: "Live session", glyph: "◷" },
+  { key: "task", label: "Task", glyph: "☑" },
 ];
 
 export const LESSON_KIND_CHIP = {
   video: ["#E7EFF6", "#2F5B84"],
   reading: ["#EEE7F6", "#6B4E9E"],
   document: ["#F6E9E6", "#A44A33"],
+  live: ["#E6F2EC", "#2F6A4E"],
+  task: ["#F4EFE2", "#7A5A1C"],
 };
 
 export const SECTION_RELEASE_OPTIONS = [
