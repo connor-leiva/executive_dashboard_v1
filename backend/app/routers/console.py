@@ -1509,8 +1509,14 @@ async def patch_workspace(body: dict = Body(...),
     if "default_calendar_view" in body:
         view = _enum(body, "default_calendar_view", {"month", "week", "agenda"})
         row.default_calendar_view = view or row.default_calendar_view
-    row.draft_dirty = True
     fields = set(body)
+    # APPEARANCE IS LIVE ON SAVE (spec 5.1), so a save of it alone is not a change waiting for
+    # Publish: no pending change, and the row is not marked dirty. Counting it put "1 pending" on
+    # the publish strip for something members could already see, and Publish then did nothing.
+    # The audit entry is still written. Any other field saved alongside it keeps today's path.
+    appearance_only = fields == {"appearance"}
+    if not appearance_only:
+        row.draft_dirty = True
     calendar_fields = {"timezone", "week_starts_on", "default_calendar_view"}
     calendar_only = bool(fields) and fields <= calendar_fields
     pending = await _record_mutation(
@@ -1520,7 +1526,8 @@ async def patch_workspace(body: dict = Body(...),
         summary=("Updated calendar defaults" if calendar_only
                  else f"Updated portal appearance for {row.portal_name}" if fields == {"appearance"}
                  else f"Updated workspace identity for {row.portal_name}"),
-        target_type="workspace", target_id=row.id, entity_type="workspace", entity_id=row.id)
+        target_type="workspace", target_id=row.id, entity_type="workspace", entity_id=row.id,
+        pending=not appearance_only)
     return _with_pending(_workspace(row, await _slug(s, p.user.tenant_id)), pending)
 
 

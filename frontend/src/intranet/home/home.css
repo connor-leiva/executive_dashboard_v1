@@ -1,0 +1,303 @@
+/* HOME AND FIRST 30 DAYS (boards Home and First30). Tokens only: the workspace's colours, type,
+   corners and button shape arrive through tokens.css, palette.js and appearance.js. */
+
+.ut-hm,
+.ut-f30 {
+  width: min(1100px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* The page head: date or group, the title, the intro, and actions on the right. */
+.ut-hm-header,
+.ut-f30-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.ut-hm-header > div:first-child,
+.ut-f30-header > div:first-child { display: flex; flex-direction: column; gap: 8px; }
+.ut-hm-header h1,
+.ut-f30-header h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-hm-header p,
+.ut-f30-header p { margin: 0; font-size: 15px; color: var(--muted); }
+.ut-hm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ut-hm-outline.ut-button.secondary { border-color: var(--line); }
+.ut-hm-outline.ut-button.secondary:hover { border-color: var(--ink); }
+
+/* Rows: a wide column for a main section, a narrow one for the small sections beside it. */
+.ut-hm-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 22px; }
+.ut-hm-col { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.ut-hm-col.main { flex: 2 1 480px; }
+.ut-hm-col.side { flex: 1 1 280px; }
+.ut-hm-row.flat .ut-hm-col.side { flex: 1 1 260px; }
+.ut-hm-section { min-width: 0; display: flex; flex-direction: column; }
+.ut-hm-col > .ut-hm-section { flex: 1 1 auto; }
+.ut-hm-section > * { flex: 1 1 auto; }
+
+.ut-hm-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  color: var(--body);
+}
+.ut-hm-pad { padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+.ut-hm-pad-x { padding-left: 24px; padding-right: 24px; }
+.ut-hm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; }
+.ut-hm-head h2,
+.ut-hm-numbers h2,
+.ut-hm-needs h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-hm-head > span { font-size: 13px; color: var(--muted); }
+.ut-hm-link { font-size: 13.5px; font-weight: 600; color: var(--deep); text-decoration: none; }
+.ut-hm-link:hover { text-decoration: underline; }
+.ut-hm-pad > .ut-hm-link:last-child { margin-top: auto; }
+.ut-hm-mute { color: var(--muted); }
+.ut-hm-empty { margin: 0; padding: 4px 24px 18px; color: var(--muted); }
+
+/* A bar in steps. */
+.ut-hm-segs { display: grid; gap: 5px; }
+.ut-hm-segs span { height: 8px; border-radius: var(--rb); background: var(--soft); }
+.ut-hm-segs span.on { background: var(--bar); }
+
+/* Continue learning */
+.ut-hm-continue { display: flex; flex-wrap: wrap; overflow: hidden; }
+.ut-hm-continue .ut-hm-cover { flex: 1 1 180px; min-height: 150px; border-radius: 0; }
+.ut-hm-continue .ut-hm-cover .ut-cover-mark { font-size: 104px; bottom: -22px; left: 16px; }
+.ut-hm-body { flex: 2 1 300px; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; }
+.ut-hm-body h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-hm-continue.empty .ut-hm-body h2 { font-size: 18px; }
+.ut-hm-progress { display: flex; align-items: center; gap: 12px; }
+.ut-hm-progress .ut-bar { flex: 1; }
+.ut-hm-progress > span:last-child { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.ut-hm-cta { align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; gap: 8px; }
+
+/* Your first 30 days */
+.ut-hm-count { display: flex; align-items: baseline; gap: 8px; }
+.ut-hm-count strong {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-hm-count span { color: var(--muted); }
+.ut-hm-next strong { font-weight: 600; color: var(--ink); }
+
+/* My numbers */
+.ut-hm-numbers { display: flex; flex-direction: column; gap: 12px; }
+.ut-hm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
+.ut-hm-stat { padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.ut-hm-stat > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.ut-hm-src {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--rs);
+  font-family: var(--font-label);
+  font-size: 10px;
+  letter-spacing: var(--label-track, .14em);
+  text-transform: var(--label-case);
+}
+.ut-hm-stat strong {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-hm-stat > span:last-child { font-size: 12.5px; color: var(--muted); }
+.ut-hm-gap strong { font-weight: 600; color: var(--ink); }
+.ut-hm-gap p { margin: 0; color: var(--muted); }
+
+/* Needs you today */
+.ut-hm-needs { display: flex; flex-direction: column; overflow: hidden; }
+.ut-hm-needs > .ut-hm-head { padding-top: 20px; padding-bottom: 14px; }
+.ut-hm-needs .ut-fu-warning { margin: 0 24px 10px; }
+.ut-hm-leads { display: flex; flex-direction: column; }
+.ut-hm-lead {
+  min-height: 60px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+a.ut-hm-lead:hover { background: var(--wash); }
+.ut-hm-avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ut-hm-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ut-hm-who strong { font-weight: 600; color: var(--ink); }
+.ut-hm-who span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-hm-chip {
+  flex: 0 0 auto;
+  padding: 4px 11px;
+  border-radius: var(--rb);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+}
+.ut-hm-chip.new_lead { background: var(--brand); border-color: var(--brand); color: var(--onbrand); }
+.ut-hm-chip.overdue { background: var(--ink); border-color: var(--ink); color: var(--onink); }
+.ut-hm-chip.due_today { background: var(--soft); border-color: var(--soft); color: var(--deep); }
+.ut-hm-foot {
+  margin-top: auto;
+  padding: 12px 24px;
+  border-top: 1px solid var(--hair);
+  background: var(--wash);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ut-hm-needs .ut-fu-team { padding-bottom: 16px; }
+
+/* Win the Day */
+.ut-hm-line { color: var(--body); }
+.ut-hm-line strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+
+/* Quick launch */
+.ut-hm-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ut-hm-tool {
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rs);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.ut-hm-tool:hover { border-color: var(--ink); }
+.ut-hm-tool.muted { color: var(--muted); }
+.ut-hm-tool-mark {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--rs);
+  background: var(--ink);
+  color: var(--onink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+}
+.ut-hm-tool-mark span { position: absolute; inset: 0; background: #fff center / 80% no-repeat; }
+.ut-hm-tool-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+
+/* ─── Your first 30 days (board First30) ───────────────────────────────────────────────────── */
+.ut-f30-progress { flex: 0 1 320px; display: flex; flex-direction: column; gap: 8px; }
+.ut-f30-progress > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ut-f30-progress strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ut-f30-progress > div span { font-size: 13px; color: var(--muted); }
+/* The shared bar grows along a row (flex: 1); in these columns it keeps its own height. */
+.ut-f30-progress .ut-bar { flex: 0 0 auto; height: 8px; }
+.ut-f30-course .ut-bar { flex: 0 0 auto; }
+.ut-f30-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px; }
+.ut-f30-steps { flex: 999 1 480px; min-width: 0; overflow: hidden; }
+.ut-f30-step {
+  min-height: 68px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ut-f30-step:last-child { border-bottom: 0; }
+.ut-f30-step.current { background: var(--wash); }
+.ut-f30-dot {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ut-f30-step.current .ut-f30-dot { border-color: var(--bar); color: var(--ink); }
+.ut-f30-step.done .ut-f30-dot { border-color: var(--bar); background: var(--bar); color: #fff; }
+.ut-f30-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ut-f30-text strong,
+.ut-f30-text a { font-size: 15.5px; font-weight: 500; color: var(--ink); text-decoration: none; }
+.ut-f30-text a:hover { text-decoration: underline; }
+.ut-f30-step.current .ut-f30-text strong,
+.ut-f30-step.current .ut-f30-text a { font-weight: 600; }
+.ut-f30-text span { font-size: 13px; color: var(--muted); }
+.ut-f30-step .ut-button { flex: 0 0 auto; min-height: 44px; font-size: 13.5px; font-weight: 600; }
+.ut-f30-step .ut-button.secondary { border-color: var(--line); }
+.ut-f30-step.done .ut-button.secondary { color: var(--muted); }
+.ut-f30-aside { flex: 1 1 300px; max-width: 380px; display: flex; flex-direction: column; gap: 20px; }
+.ut-f30-aside .ut-hm-card { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.ut-f30-course { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; }
+.ut-f30-course + .ut-f30-course { padding-top: 14px; border-top: 1px solid var(--hair); }
+.ut-f30-course .ut-cover { flex: 0 0 64px; width: 64px; height: 48px; border-radius: var(--rs); }
+.ut-f30-course .ut-cover .ut-cover-mark { font-size: 34px; bottom: -8px; left: 6px; }
+.ut-f30-course > span:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.ut-f30-course strong { font-weight: 600; color: var(--ink); }
+.ut-f30-course em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.ut-f30-ask strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.ut-f30-ask > span { color: var(--muted); }

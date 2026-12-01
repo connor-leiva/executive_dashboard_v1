@@ -6,7 +6,7 @@ import {
   attachmentDownloadName, categoriesUniform, courseDayLabel, courseLength, courseShape,
   courseStatus, coverIndex, kindCounts, kindOf, lessonPlaceLabel, lessonPreview, lessonStates,
   markVerbs, orderNote, progressOf, requirementMixed, restoreRoleView, runtime, sectionPill,
-  TASK_FALLBACK, taskCard,
+  TASK_FALLBACK, taskButtonLabel, taskCard,
 } from "./training.js";
 
 test("a course is found even when its lessons would fill the cap", () => {
@@ -248,4 +248,19 @@ test("markdown and spacing in the description are plain text on the card", () =>
   const card = taskCard({ description: "  **Book** your   [first call](https://x.test)  \r\n- by Friday " }, null);
   assert.equal(card.headline, "Book your first call");
   assert.equal(card.note, "by Friday");
+});
+
+test("a button label that starts with a verb is used as written, without a trailing arrow", () => {
+  for (const label of ["Open Follow Up Boss", "Watch the Monday replay", "Read the handbook",
+    "Download the checklist", "View your pipeline", "Visit the MLS", "Join the Slack channel",
+    "Sign in to Sisu", "Set up your email signature", "Register for the class", "Go to SkySlope"]) {
+    assert.equal(taskButtonLabel(label), label);
+    assert.equal(taskButtonLabel(`${label} ↗`), label);
+    assert.equal(taskButtonLabel(`${label.toLowerCase()} →`), label.toLowerCase());
+  }
+  assert.equal(taskButtonLabel("Follow Up Boss ↗"), "Open Follow Up Boss");
+  assert.equal(taskButtonLabel("Opendoor"), "Open Opendoor");          // a word, not the verb
+  assert.equal(taskButtonLabel("  "), "Open the link");
+  assert.equal(taskCard({ source_label: "Watch the replay ↗" }, { mode: "link", url: "https://x.test" }).button.label,
+    "Watch the replay");
 });

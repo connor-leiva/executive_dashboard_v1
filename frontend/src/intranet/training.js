@@ -198,19 +198,28 @@ export function lessonStates(course, done) {
      reads "Open Follow Up Boss"), and only when there is a link. */
 export const TASK_FALLBACK = "Do this, then mark it done.";
 
+// A label that already starts with one of these says what to do, so it is used as written.
+const TASK_VERBS = /^(open|watch|read|download|view|visit|join|sign|set up|register|go to)\b/i;
+
+/** A task's button text from its source_label: "Follow Up Boss" reads "Open Follow Up Boss"; a
+    label that starts with a verb ("Watch the replay", "Sign in to Sisu") is used as written. A
+    trailing arrow is dropped, because the button draws its own. Empty: "Open the link". */
+export function taskButtonLabel(sourceLabel) {
+  const label = String(sourceLabel || "").replace(/\s*(↗|→|➔|➚|⇗|->)\s*$/, "").trim();
+  if (!label) return "Open the link";
+  return TASK_VERBS.test(label) ? label : `Open ${label}`;
+}
+
 export function taskCard(lesson, player) {
   const lines = String(lesson?.description || "")
     .split(/\r?\n/)
     .map((line) => plainPreview(line))
     .filter(Boolean);
   const url = player?.mode === "link" && player.url ? player.url : (lesson?.source_ref || "").trim();
-  const label = String(lesson?.source_label || "").replace(/\s*↗\s*$/, "").trim();
   return {
     headline: lines[0] || TASK_FALLBACK,
     note: lines.slice(1).join(" "),
-    button: url
-      ? { url, label: label ? (/^open\b/i.test(label) ? label : `Open ${label}`) : "Open the link" }
-      : null,
+    button: url ? { url, label: taskButtonLabel(lesson?.source_label) } : null,
   };
 }
 

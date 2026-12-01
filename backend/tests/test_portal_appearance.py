@@ -14,8 +14,8 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.main import app
-from app.models import (AuditLog, Domain, IntranetCourse, IntranetMember, IntranetRole,
-                        IntranetWorkspace, Tenant, User)
+from app.models import (AuditLog, Domain, IntranetCourse, IntranetMember, IntranetPendingChange,
+                        IntranetRole, IntranetWorkspace, Tenant, User)
 from app.security import hash_pw, make_token
 from app.services import portal_appearance as pa
 
@@ -285,4 +285,39 @@ async def test_the_other_workspace_fields_still_save_beside_appearance(ctx):
         r = await c.patch("/api/console/workspace",
                           json={"tagline": None, "appearance": {"defaults": None}}, headers=_H(ctx))
         assert r.status_code == 200, r.text
+    assert await _portal_appearance(ctx) == {}
+
+
+async def _pending_rows(ctx) -> int:
+    async with SessionLocal() as s:
+        return len((await s.execute(select(IntranetPendingChange).where(
+            IntranetPendingChange.tenant_id == ctx["tenant_id"],
+            IntranetPendingChange.publish_batch_id.is_(None)))).scalars().all())
+
+
+async def test_an_appearance_only_save_waits_for_no_publish(ctx):
+    """Live on save, so nothing for the publish strip: no pending change, the row not marked
+    dirty, and the audit entry still written. A save that also changes another field keeps the
+    old path."""
+    async with _client() as c:
+        await c.post("/api/console/publish", headers=_H(ctx), json={})
+        before = await _pending_rows(ctx)
+        r = await c.patch("/api/console/workspace", headers=_H(ctx),
+                          json={"appearance": {"shape": {"corners": "round"}}})
+        assert r.status_code == 200, r.text
+        assert r.json()["pending_changes"] == before
+        assert await _pending_rows(ctx) == before
+        async with SessionLocal() as s:
+            row = (await s.execute(select(IntranetWorkspace).where(
+                IntranetWorkspace.tenant_id == ctx["tenant_id"]))).scalar_one()
+            assert row.draft_dirty is False
+            entry = (await s.execute(select(AuditLog).where(
+                AuditLog.tenant_id == ctx["tenant_id"], AuditLog.action == "config.brand.updated")
+                .order_by(AuditLog.created_at.desc()).limit(1))).scalar_one()
+            assert "portal appearance" in entry.summary
+        r = await c.patch("/api/console/workspace", headers=_H(ctx),
+                          json={"tagline": "Mixed", "appearance": {"shape": None}})
+        assert r.status_code == 200, r.text
+        assert await _pending_rows(ctx) == before + 1
+        await c.patch("/api/console/workspace", headers=_H(ctx), json={"tagline": None})
     assert await _portal_appearance(ctx) == {}

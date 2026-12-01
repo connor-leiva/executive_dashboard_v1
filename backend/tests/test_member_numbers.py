@@ -447,7 +447,10 @@ async def test_every_number_the_portal_reads_is_one_the_server_sends():
             # The cards render either one, so they may only read what both carry.
             "figures": set(numbers["own"]) & set(numbers["team"]),
             "producer": set(numbers["team"]["by_agent"][0])}
-    reads = _reads((SRC / "intranet" / "IntranetApp.jsx").read_text(encoding="utf-8"))
+    # Every screen that reads the figures: My numbers (IntranetApp.jsx), Home's cards and the
+    # Sunburst band (home/, sunburst.jsx) and the shared "why there are none" (numbers-gap.js).
+    reads = _reads("\n".join((SRC / "intranet" / name).read_text(encoding="utf-8") for name in (
+        "IntranetApp.jsx", "home/Home.jsx", "numbers-gap.js", "sunburst.jsx")))
     for name in sent:
         assert reads.get(name), (f"the page no longer reads anything off `{name}` -- if it was "
                                  "renamed, rename it here rather than letting this pass empty")
