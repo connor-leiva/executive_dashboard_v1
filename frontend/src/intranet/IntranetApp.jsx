@@ -16,6 +16,7 @@ import {
 import {
   categoriesUniform,
   courseDayLabel,
+  courseStatus,
   coverFor,
   lessonPlaceLabel,
   lessonPreview,
@@ -65,6 +66,8 @@ const DEFAULT_CONFIG = {
 // The day, as Win the Day keeps it: blocks done, lists worked, minutes, tallies (WinTheDay.jsx).
 const DEFAULT_WTD = EMPTY_DAY;
 const DEFAULT_PROGRESS = { done: {} };
+// Reads of a member's saved state, before giving up for this page load. Nothing is saved meanwhile.
+const STATE_READ_RETRIES = 3;
 /* THE DATE LINE AND THE GREETING COME FROM THE VIEWER'S CLOCK.
  *
  * Both were the mockup's frozen moment: a MOCK_DATE constant holding the mockup's own weekday
@@ -271,13 +274,31 @@ function useBootstrap() {
   };
 }
 
+/* One per-member state blob (training ticks, onboarding, Win the Day), read once and then saved
+ * on change.
+ *
+ * NOTHING IS SAVED UNTIL IT HAS BEEN READ. A failed read used to count as loaded: the empty
+ * starting value then went straight back to the server, over the member's real progress, and
+ * every course card read "Not started" from then on. A failed read now retries and saves nothing.
+ *
+ * A TAB THAT COMES BACK READS AGAIN. Progress made in another tab used to stay invisible in a
+ * tab opened earlier, so the library could say "Not started" beside a course page reading
+ * "23/53". Skipped while a save from this tab is still on its way, so it cannot undo a tick.
+ *
+ * The third value is whether a read has ever succeeded, so a screen can show nothing rather than
+ * "Not started" while the member's progress is still on its way. */
 function useScopedState(scope, stateKey, initial, ready) {
   const [value, setValue] = useState(initial);
+  // `loaded` gates saving and resets on every read; `seen` is for display and stays true.
   const [loaded, setLoaded] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [reads, setReads] = useState(0);
+  const saving = useRef(false);
 
   useEffect(() => {
     if (!ready) return undefined;
     let alive = true;
+    let retry;
     setLoaded(false);
     if (!API_BASE) {
       try {
@@ -288,33 +309,53 @@ function useScopedState(scope, stateKey, initial, ready) {
         setValue(initial);
       }
       setLoaded(true);
+      setSeen(true);
       return undefined;
     }
-    getJSON(`/intranet/state/${scope}?state_key=${encodeURIComponent(stateKey)}`)
-      .then((res) => {
-        if (!alive) return;
-        setValue(mergeDeep(initial, res.value || {}));
-        setLoaded(true);
-      })
-      .catch(() => {
-        if (alive) setLoaded(true);
-      });
-    return () => { alive = false; };
-  }, [scope, stateKey, ready]);
+    const attempt = (n) => {
+      getJSON(`/intranet/state/${scope}?state_key=${encodeURIComponent(stateKey)}`)
+        .then((res) => {
+          if (!alive) return;
+          setValue(mergeDeep(initial, res.value || {}));
+          setLoaded(true);
+          setSeen(true);
+        })
+        .catch(() => {
+          if (alive && n < STATE_READ_RETRIES) {
+            retry = window.setTimeout(() => attempt(n + 1), 1000 * 2 ** n);
+          }
+        });
+    };
+    attempt(0);
+    return () => { alive = false; window.clearTimeout(retry); };
+  }, [scope, stateKey, ready, reads]);
+
+  useEffect(() => {
+    if (!ready || !API_BASE) return undefined;
+    const again = () => {
+      if (document.visibilityState === "visible" && !saving.current) setReads((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, [ready]);
 
   useEffect(() => {
     if (!ready || !loaded) return undefined;
+    saving.current = true;
     const t = window.setTimeout(() => {
       if (!API_BASE) {
         try { window.localStorage.setItem(`intranet:${scope}:${stateKey}`, JSON.stringify(value)); } catch { /* storage optional */ }
+        saving.current = false;
         return;
       }
-      putJSON(`/intranet/state/${scope}`, { state_key: stateKey, timezone: timezone(), value }).catch(() => {});
+      putJSON(`/intranet/state/${scope}`, { state_key: stateKey, timezone: timezone(), value })
+        .catch(() => {})
+        .finally(() => { saving.current = false; });
     }, 350);
     return () => window.clearTimeout(t);
   }, [scope, stateKey, value, ready, loaded]);
 
-  return [value, setValue, loaded];
+  return [value, setValue, seen];
 }
 
 /* WHOSE PORTAL THIS IS, when it is not the reader's own: an Axcion support view, opened from the
@@ -697,7 +738,7 @@ function Meter({ value, total, className = "" }) {
   );
 }
 
-function Home({ config, wtd, training, onboarding, me, canConfigure }) {
+function Home({ config, wtd, training, trainingLoaded, onboarding, me, canConfigure }) {
   const now = useLocalNow();
   const numbers = config.numbers || DEFAULT_CONFIG.numbers;
   // The day's blocks from the workspace's own playbook. It counted fifteen compiled-in
@@ -743,7 +784,8 @@ function Home({ config, wtd, training, onboarding, me, canConfigure }) {
       </section>
 
       <section className="ut-lower-grid">
-        <ProgressPanel label="Training library" done={lessonsDone} total={lessons.length} />
+        <ProgressPanel label="Training library" done={trainingLoaded ? lessonsDone : 0}
+                       total={lessons.length} pending={!trainingLoaded} />
         <ProgressPanel label="Your first 30 days" done={onboardDone} total={onboardList.length}
                        secondary={totalTasks ? `${doneToday}/${totalTasks} Win the Day blocks` : undefined} />
       </section>
@@ -1434,12 +1476,12 @@ function QuickLaunch({ config }) {
   );
 }
 
-function ProgressPanel({ label, done, total, secondary }) {
+function ProgressPanel({ label, done, total, secondary, pending = false }) {
   return (
     <Panel title={label} kicker={secondary || "Progress"}>
-      <div className="ut-progress-panel">
+      <div className="ut-progress-panel" aria-busy={pending ? "true" : undefined}>
         <div>
-          <strong>{done}/{total}</strong>
+          <strong>{pending ? "\u2013" : `${done}/${total}`}</strong>
           <span>Complete</span>
         </div>
         <Meter value={done} total={total} />
@@ -1501,7 +1543,7 @@ function runtime(minutes) {
  * "percent complete" column would be a second copy of a fact that is already true elsewhere, and
  * the day it disagreed the card would be the thing people believed.
  */
-function Training({ state, config, canConfigure }) {
+function Training({ state, loaded = true, config, canConfigure }) {
   const courses = (config?.content?.courses) || [];
   const [filter, setFilter] = useState("All");
   const done = state.done || {};
@@ -1520,12 +1562,13 @@ function Training({ state, config, canConfigure }) {
   // Furthest in without being finished. Somebody with three courses on the go wants the one they
   // were actually working through, not whichever the admin happened to sort first.
   const resume = useMemo(() => {
+    if (!loaded) return null;
     const started = courses
       .map((c) => ({ course: c, p: progressOf(c, done) }))
       .filter((x) => x.p.started && !x.p.finished && x.p.next);
     started.sort((a, b) => b.p.complete - a.p.complete);
     return started[0] || null;
-  }, [courses, done]);
+  }, [courses, done, loaded]);
 
   const shown = filter === "All"
     ? courses
@@ -1583,6 +1626,9 @@ function Training({ state, config, canConfigure }) {
       <div className="ut-course-grid">
         {shown.map((course) => {
           const p = progressOf(course, done);
+          // Nothing until this member's progress has arrived. "Not started" on every card is
+          // a claim about them, and it was being made before their ticks had loaded.
+          const status = courseStatus(p, loaded);
           // Video length only when the server knows it. A reading course keeps its
           // reading total. A video course with missing lengths shows no number.
           const length = course.has_video
@@ -1600,9 +1646,7 @@ function Training({ state, config, canConfigure }) {
                 )}
                 <span className="ut-course-tags">
                   <em>{course.media || "Course"}</em>
-                  <em>{p.finished ? "Complete"
-                    : p.started ? `${p.complete} of ${p.total}`
-                      : "Not started"}</em>
+                  {status.tag ? <em>{status.tag}</em> : null}
                 </span>
               </span>
               <span className="ut-course-body">
@@ -1614,8 +1658,8 @@ function Training({ state, config, canConfigure }) {
                 </em>
               </span>
               <span className="ut-course-foot">
-                <span className="ut-course-bar"><i style={{ width: `${p.pct}%` }} /></span>
-                <em>{p.finished ? "Complete" : p.started ? `${p.pct}% complete` : "Not started"}</em>
+                <span className="ut-course-bar"><i style={{ width: `${loaded ? p.pct : 0}%` }} /></span>
+                <em aria-busy={loaded ? undefined : "true"}>{status.foot}</em>
               </span>
             </NavLink>
           );
@@ -3246,7 +3290,7 @@ export default function IntranetApp() {
   const ready = boot.status === "ready";
   const day = useMemo(() => todayKey(), []);
   const [wtd, setWtd] = useScopedState("wtd", day, DEFAULT_WTD, ready);
-  const [training, setTraining] = useScopedState("training", "global", DEFAULT_PROGRESS, ready);
+  const [training, setTraining, trainingLoaded] = useScopedState("training", "global", DEFAULT_PROGRESS, ready);
   const [onboarding, setOnboarding] = useScopedState("onboarding", "global", DEFAULT_PROGRESS, ready);
 
   if (boot.status === "loading") {
@@ -3268,12 +3312,12 @@ export default function IntranetApp() {
   return (
     <Shell me={boot.me} config={boot.config}>
       <Routes>
-        <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} onboarding={onboarding} me={boot.me} canConfigure={boot.canConfigure} />} />
+        <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} trainingLoaded={trainingLoaded} onboarding={onboarding} me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/tools" element={<Tools config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/wtd" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/wtd/:tab" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/follow-ups" element={<FollowUpsPage me={boot.me} canConfigure={boot.canConfigure} />} />
-        <Route path="/training" element={<Training state={training} config={boot.config} canConfigure={boot.canConfigure} />} />
+        <Route path="/training" element={<Training state={training} loaded={trainingLoaded} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/training/:courseId" element={<CourseDetail state={training} setState={setTraining} config={boot.config} />} />
         <Route path="/training/:courseId/:lessonId" element={<LessonPlayer state={training} setState={setTraining} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/p/:pageKey" element={<AuthoredPage config={boot.config} />} />

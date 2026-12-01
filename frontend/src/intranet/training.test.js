@@ -6,6 +6,7 @@ import {
   attachmentDownloadName,
   categoriesUniform,
   courseDayLabel,
+  courseStatus,
   coverFor,
   lessonPlaceLabel,
   lessonPreview,
@@ -152,4 +153,15 @@ test("a rule never reaches a lesson-row preview", () => {
   const text = lessonPreview({ excerpt: "Required.\n---\nOn time.\n- Ready\n----" });
   assert.equal(text, "Required. On time. Ready");
   assert.equal(lessonPreview({ description: "<p>A<br>---<br>B</p>" }), "A B");
+});
+
+test("a library card says nothing about progress until the member's progress has loaded", () => {
+  const course = { lessons: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] };
+  const before = courseStatus(progressOf(course, {}), false);
+  assert.deepEqual(before, { tag: "", foot: "" });
+  // The same course, once the ticks arrive, agrees with the course page.
+  const after = courseStatus(progressOf(course, { a: true }), true);
+  assert.deepEqual(after, { tag: "1 of 4", foot: "25% complete" });
+  assert.equal(courseStatus(progressOf(course, {}), true).tag, "Not started");
+  assert.equal(courseStatus(progressOf(course, { a: 1, b: 1, c: 1, d: 1 }), true).tag, "Complete");
 });
