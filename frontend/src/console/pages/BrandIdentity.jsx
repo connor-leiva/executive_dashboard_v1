@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { BRAND_LOGO_SLOTS, BRAND_SWATCHES, COPY, DEFAULT_BRAND_PALETTE } from "../constants.js";
+import { contrastReport } from "../../intranet/tokens.js";
 import { usePatchWorkspace, useUploadWorkspaceLogo, useWorkspace } from "../queries.js";
 import { Button, ErrorState, Field, LoadingState, Panel } from "../ui.jsx";
 
+// Only the four swatches. A retired one (gold) is never shown and never sent back.
 function mergePalette(palette) {
-  return { ...DEFAULT_BRAND_PALETTE, ...(palette || {}) };
+  const out = { ...DEFAULT_BRAND_PALETTE };
+  BRAND_SWATCHES.forEach(({ key }) => { if (palette?.[key]) out[key] = palette[key]; });
+  return out;
 }
 
 function workspaceForm(workspace) {
@@ -100,6 +104,31 @@ function PaletteField({ swatch, value, onChange }) {
           />
         </div>
       </Field>
+      {swatch.role ? <small className="brand-swatch-role">{swatch.role}</small> : null}
+    </div>
+  );
+}
+
+/* The same checks the server runs on save and the portal relies on: button text on Brand,
+   ink on the canvas, labels on the rail and secondary text. A failing line says what fails
+   before Save is pressed, rather than after. */
+function ContrastChecks({ palette }) {
+  const valid = Object.values(palette).every((v) => /^#[0-9A-Fa-f]{6}$/.test(v || ""));
+  if (!valid) return <p className="brand-contrast">Enter all four colours as #RRGGBB to check them.</p>;
+  const rows = contrastReport(palette);
+  const failing = rows.filter((row) => !row.ok);
+  return (
+    <div className={`brand-contrast${failing.length ? " fail" : ""}`} role="status">
+      <strong>{failing.length ? "Not readable yet" : "Every check passes"}</strong>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.key} className={row.ok ? "ok" : "fail"}>
+            {/* Rounded down, so a 4.48 never displays as a passing 4.5. */}
+            {row.label} reads at {(Math.floor(row.ratio * 100) / 100).toFixed(row.ok ? 1 : 2)} : 1
+            {row.ok ? "" : ` (needs ${row.min} : 1)`}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -121,7 +150,6 @@ function BrandPreview({ form, domain }) {
     "--preview-brand": hexValue(palette.brand, DEFAULT_BRAND_PALETTE.brand),
     "--preview-accent": hexValue(palette.accent, DEFAULT_BRAND_PALETTE.accent),
     "--preview-canvas": hexValue(palette.canvas, DEFAULT_BRAND_PALETTE.canvas),
-    "--preview-gold": hexValue(palette.gold, DEFAULT_BRAND_PALETTE.gold),
   };
 
   return (
@@ -190,7 +218,7 @@ export default function BrandIdentity() {
   }
 
   async function submit(event) {
-    event.preventDefault();
+    event?.preventDefault?.();
     setError("");
     setMessage("");
     try {
@@ -251,6 +279,10 @@ export default function BrandIdentity() {
       </Panel>
 
       <Panel title={COPY.brandPalette}>
+        <p className="brand-palette-intro">
+          Four colours drive the whole portal. Everything else, including hover states, soft
+          fills and the text shades, is worked out from these.
+        </p>
         <div className="brand-palette">
           {BRAND_SWATCHES.map((swatch) => (
             <PaletteField
@@ -260,6 +292,14 @@ export default function BrandIdentity() {
               onChange={updatePalette}
             />
           ))}
+        </div>
+        <ContrastChecks palette={form.palette} />
+        <div className="brand-form-actions">
+          <Button type="button" tone="primary" busy={saveWorkspace.isPending} onClick={submit}>
+            {COPY.brandSaveColours}
+          </Button>
+          {error ? <span className="brand-error" role="alert">{error}</span>
+            : <span>{message || COPY.brandLiveOnSave}</span>}
         </div>
       </Panel>
 

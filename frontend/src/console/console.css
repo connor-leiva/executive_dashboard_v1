@@ -955,6 +955,33 @@ textarea {
   border-radius: 50%;
 }
 
+.brand-swatch-role {
+  grid-column: 2;
+  margin-top: -6px;
+  color: var(--console-muted, #5F645C);
+  font-size: 12px;
+}
+
+.brand-palette-intro {
+  margin: 0 0 14px;
+  color: var(--console-muted, #5F645C);
+  font-size: 13px;
+}
+
+/* The contrast checks under the swatches: a quiet pass, a clear fail. */
+.brand-contrast {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--console-lineSoft);
+  border-radius: 8px;
+  background: #F4F8F6;
+  font-size: 13px;
+}
+.brand-contrast.fail { background: #FBF1EF; border-color: #E8C9C2; }
+.brand-contrast strong { display: block; margin-bottom: 4px; }
+.brand-contrast ul { margin: 0; padding-left: 18px; }
+.brand-contrast li.fail { color: #93413A; font-weight: 600; }
+
 .brand-color-control {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);

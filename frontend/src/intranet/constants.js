@@ -1,47 +1,56 @@
+/* THE PRODUCT'S MENU (spec 5.3), and the registry of every page's id, label, icon and the
+   capability that gates it. A workspace will order, group, rename and hide these from its console
+   (phase 5); it never adds an id that is not here. The first group has no heading.
+
+   Not in the rail, on purpose: "Ask" lives in the top bar only (and keeps Ctrl K), and "My
+   settings" lives in the account menu. Both routes still exist. */
 export const NAV_GROUPS = [
   {
-    label: "Workspace",
+    label: "",
     items: [
-      { id: "home", label: "Home" },
-      { id: "ask", label: "Ask Utah Life" },
-      { id: "wtd", label: "Win the Day", capability: "wtd" },
-      { id: "follow-ups", label: "Follow-ups" },
-      { id: "sunburst", label: "Sunburst coaching" },
-      { id: "calendar", label: "Team calendar", capability: "team_calendar" },
-      { id: "tools", label: "Tool launchpad" },
-      { id: "numbers", label: "My numbers", capability: "own_numbers" },
+      { id: "home", label: "Home", icon: "home" },
+      { id: "wtd", label: "Win the Day", capability: "wtd", icon: "wtd" },
+      { id: "follow-ups", label: "Follow-ups", icon: "follow" },
     ],
   },
   {
     label: "Learn",
     items: [
-      { id: "onboarding", label: "Your first 30 days" },
-      { id: "training", label: "Training library", capability: "training_library" },
-      { id: "sops", label: "SOPs", capability: "sop_library" },
+      { id: "onboarding", label: "Your first 30 days", icon: "first30" },
+      { id: "training", label: "Training library", capability: "training_library", icon: "training" },
+      { id: "sops", label: "SOPs", capability: "sop_library", icon: "sops" },
+    ],
+  },
+  {
+    label: "Work",
+    items: [
+      { id: "calendar", label: "Team calendar", capability: "team_calendar", icon: "calendar" },
+      { id: "tools", label: "Tool launchpad", icon: "tools" },
+      { id: "numbers", label: "My numbers", capability: "own_numbers", icon: "numbers" },
+      { id: "sunburst", label: "Sunburst coaching", icon: "coach" },
     ],
   },
   {
     label: "Team",
     items: [
-      { id: "directory", label: "Who's Who" },
-      // Not gated on a capability. Editing your own entry is not a privilege a workspace grants;
-      // it is the minimum a person has over the thing the directory says about them.
-      { id: "settings", label: "My settings" },
-    ],
-  },
-  {
-    label: "Marketing",
-    items: [
-      { id: "brand", label: "Brand kit" },
-      { id: "marketing", label: "Requests", capability: "marketing_requests" },
-    ],
-  },
-  {
-    label: "Partners",
-    items: [
+      { id: "directory", label: "Who's Who", icon: "people" },
+      { id: "brand", label: "Brand kit", icon: "brand" },
+      { id: "marketing", label: "Requests", capability: "marketing_requests", icon: "requests" },
     ],
   },
 ];
+
+/* Pages that have a route but no place in the rail. They still count as "where you are". */
+export const ROUTE_ONLY = [
+  { id: "ask", label: "Ask" },
+  { id: "settings", label: "My settings" },
+  { id: "search", label: "Search" },
+];
+
+/* A page a workspace authored names a group by the heading it was filed under. Those headings
+   moved in the revamp's menu: "Workspace" is now the unheaded first group and Marketing's two
+   items are under Team. An authored page follows them rather than opening a group of one. */
+export const NAV_GROUP_ALIASES = { Workspace: "", Marketing: "Team" };
 
 export const ONBOARDING = [
   { key: "profile", title: "Profile and accounts", to: "/settings" },

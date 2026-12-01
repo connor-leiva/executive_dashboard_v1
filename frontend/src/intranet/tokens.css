@@ -1,0 +1,18 @@
+/* TOKENS THE REVAMP ADDS (spec 4.2), at the product's neutral defaults: what tokens.js derives
+ * from NEUTRAL (Axcion evergreen). ui.css keeps the older names (--ink, --primary, --page,
+ * --muted, --line, the rail steps). A workspace's own palette overrides all of them at runtime
+ * through palette.js. Corners and button shape become workspace settings with the appearance
+ * screen (spec 5); until then these are the product's own. */
+:root {
+  --brand: #3f6b66;        /* primary buttons, links, progress */
+  --onbrand: #ffffff;      /* text on --brand, checked at 4.5:1 */
+  --onink: #ffffff;        /* text on an ink fill (the Ask button) */
+  --card: #ffffff;         /* cards sit flatly white on the canvas */
+  --soft: #e5efed;         /* soft chip fill */
+  --deep: #325551;         /* text on --soft */
+  --bar: #3f6b66;          /* progress fill */
+  --rail-hi: #bdd5d0;      /* the rail's active icon */
+  --r: 12px;               /* cards and panels */
+  --rs: 8px;               /* small controls, rail items */
+  --rb: 10px;              /* buttons */
+}

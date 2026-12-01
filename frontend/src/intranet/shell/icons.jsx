@@ -1,0 +1,33 @@
+/* Line icons for the rail, 24px grid, 1.6 stroke, drawn in the text colour. Keyed by the `icon`
+   field of each NAV_GROUPS item. An unknown key falls back to a plain page. */
+const PATHS = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  wtd: "M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  follow: "M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+  first30: "M5 21V4m0 0h12l-2 4 2 4H5",
+  training: "M3 9l9-5 9 5-9 5-9-5zm4 2.5V16c1.5 1.5 3.2 2 5 2s3.5-.5 5-2v-4.5",
+  sops: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 13h6m-6 4h6",
+  calendar: "M4 6h16v14H4zm0 4h16M8 3v4m8-4v4",
+  tools: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z",
+  numbers: "M5 20V10m7 10V4m7 16v-7",
+  coach: "M4 5h16v11H9l-5 4z",
+  people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6 9c0-3.3 2.7-6 6-6s6 2.7 6 6m1-15.5a3.5 3.5 0 0 1 0 6.5m2 3.5c1.8.9 3 2.8 3 5",
+  brand: "M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z",
+  requests: "M4 13l3-8h10l3 8v6H4zm0 0h5l1 2h4l1-2h5",
+  page: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4",
+  ask: "M4 5h16v11H9l-5 4z",
+  chevron: "M6 9l6 6 6-6",
+  collapse: "M15 6l-6 6 6 6",
+  expand: "M9 6l6 6-6 6",
+};
+
+export function Icon({ name, size = 18, stroke = 1.6, className = "" }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round"
+         aria-hidden="true" focusable="false">
+      <path d={PATHS[name] || PATHS.page} />
+    </svg>
+  );
+}

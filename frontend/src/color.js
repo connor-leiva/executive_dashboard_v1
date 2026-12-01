@@ -45,3 +45,15 @@ export function contrast(a, b) {
   const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
 }
+
+/* Text on a filled button must reach 4.5:1 (WCAG AA). The server refuses a Brand that fails
+   this on write (routers/console.on_brand), so the two sides use the same rule. */
+export const MIN_TEXT_CONTRAST = 4.5;
+
+/** Button text on a Brand fill: white when it reads, else the ink. Null when neither does. */
+export function onBrand(brand, ink) {
+  for (const candidate of [WHITE, ink]) {
+    if (candidate && contrast(candidate, brand) >= MIN_TEXT_CONTRAST) return candidate;
+  }
+  return null;
+}

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { API_BASE, endViewAs, fileUrl, getBlob, getJSON, hasToken, logout, patchJSON, postJSON, putJSON, uploadFile, viewingAs, wasViewingAs } from "../api.js";
+import { API_BASE, endViewAs, fileUrl, getBlob, getJSON, hasToken, logout, patchJSON, postJSON, putJSON, uploadFile, wasViewingAs } from "../api.js";
 import { applyPortalPalette } from "./palette.js";
 import { search as search_ } from "./search.js";
+import Shell from "./shell/Shell.jsx";
+import { displayName, initials } from "./people.js";
 import { logoFor } from "./vendor-logos.js";
 import sunburstLogo from "./assets/sunburst-ondark.png";
 import {
   FOLLOW_UP_KINDS,
-  NAV_GROUPS,
-  ASK_ABOUT,
   SUNBURST_PROMPTS,
   onboardingItems,
 } from "./constants.js";
@@ -24,8 +24,6 @@ import {
   attachmentDownloadName,
   progressOf,
   requirementMixed,
-  restoreRoleView,
-  roleViewStorageKey,
   sectionPill,
 } from "./training.js";
 import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
@@ -86,16 +84,6 @@ function localDateLine(now) {
   return now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 }
 
-/* A plain speech-bubble line icon for the Ask controls. Replaces a filled grey dot that read as a
-   missing avatar. 16px, 1.5 stroke, takes the text colour. */
-function AskIcon() {
-  return (
-    <svg className="ut-ask-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden
-         stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-    </svg>
-  );
-}
 
 /* A tab left open overnight would otherwise still say Thursday at nine the next morning -- this
    product is one people leave open all day. The tick is a minute, and it only re-renders when the
@@ -111,8 +99,6 @@ function useLocalNow() {
   }, []);
   return stamp;
 }
-
-const ALL_NAV = NAV_GROUPS.flatMap((group) => group.items);
 
 function todayKey() {
   const d = new Date();
@@ -148,36 +134,12 @@ function formatMoney(value) {
   return `$${formatNumber(n)}`;
 }
 
-/* A REAL PERSON, OR NOTHING INVENTED. This fell back to "Jordan Hale" -- a name belonging to
-   nobody -- so an account whose name was never filled in was greeted, labelled and initialled as
-   somebody who does not exist. The email's local part is the honest next-best thing: it is
-   theirs, and they recognise it. */
-function displayName(me) {
-  const name = (me?.name || "").trim();
-  if (name && name !== "Preview") return name;
-  const email = (me?.email || "").trim();
-  return email ? email.split("@")[0] : "";
-}
-
-function initials(name) {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  // One initial is correct for a one-word name, and an empty avatar is better than somebody
-  // else's monogram. "JH" was Jordan Hale's.
-  return (parts.slice(0, 2).map((p) => p[0]).join("") || "").toUpperCase();
-}
 
 /* The library's own sentence. Generic on purpose -- this ships to every workspace, so it says
    something true of any team's training rather than anything about one of them. */
 const TRAINING_BLURB =
   "Everything we teach, in the order we teach it. Start where you are, not where you think you should be.";
 
-function activeIdForPath(pathname) {
-  const parts = pathname.split("/").filter(Boolean);
-  // An authored page is /p/<key>, and its nav item is identified the same way -- the first
-  // segment alone would be "p" for every one of them and highlight nothing.
-  if (parts[0] === "p" && parts[1]) return `p/${parts[1]}`;
-  return parts[0] || "home";
-}
 
 function useBootstrap() {
   const [status, setStatus] = useState("loading");
@@ -356,286 +318,6 @@ function useScopedState(scope, stateKey, initial, ready) {
   }, [scope, stateKey, value, ready, loaded]);
 
   return [value, setValue, seen];
-}
-
-/* WHOSE PORTAL THIS IS, when it is not the reader's own: an Axcion support view, opened from the
-   operator console inside a support session. Always on screen, because everything below it is
-   somebody else's page -- and it says the view is read-only before a click has to. */
-function ViewAsBanner({ me }) {
-  const view = me?.view_as;
-  if (!view) return null;
-  const ends = view.expires_at
-    ? new Date(view.expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : "";
-  return (
-    <div className="ut-viewas" role="status">
-      <span>
-        <strong>{`Viewing ${view.name}'s portal`}</strong>
-        {` \u00b7 read-only support view by ${view.by}${ends ? ` \u00b7 ends ${ends}` : ""}. They are not told, and nothing here is saved.`}
-      </span>
-      <button type="button" onClick={leaveView}>End view</button>
-    </div>
-  );
-}
-
-function leaveView() {
-  endViewAs();
-  // Opened by the operator console, so the tab it came from can close it. If it cannot, the
-  // portal reloads as whoever is signed in on this machine -- which is not the person viewed.
-  window.close();
-  window.location.replace("/intranet/");
-}
-
-function Shell({ me, config, children }) {
-  // The workspace's own name, from its console configuration. Never a constant: this string
-  // appears in the rail, the tab title and the assistant button, and it belongs to whoever
-  // bought the product rather than to the customer it was first built for.
-  const workspaceName = config?.workspace?.name || me?.tenant_name || "Intranet";
-  // The offline preview's placeholder name is a description, not a proper noun.
-  const askLabel = workspaceName === "Your workspace" ? "Ask your workspace" : `Ask ${workspaceName}`;
-  const ws = config?.workspace || {};
-  // fileUrl prefixes the API base; the payload sends a path so there is one place that knows
-  // where the API lives. Empty string rather than undefined so the fallback below is a clean
-  // boolean rather than "undefined" reaching an <img src>.
-  const logoUrl = fileUrl(ws.logo_light_url || ws.logo_mark_url || "") || "";
-  // Two reasons a nav item is not offered, applied together: the workspace has not connected the
-  // vendor behind it, or this role's capability level is None. The server filters the content
-  // either way -- this stops the rail advertising a page it would then refuse, which reads as the
-  // product being broken rather than as access somebody was never given.
-  /* THE RAIL IS PART BUILT-IN, PART THE WORKSPACE'S. NAV_GROUPS is the product's own structure;
-     authored pages join the group each one names, so a workspace can add "JV Partners" under
-     Partners without us shipping a screen for it. A group nobody built in -- a name a workspace
-     invented -- becomes a group of its own rather than being dropped, because refusing to show
-     a page because its heading is unfamiliar is the same failure as hardcoding the headings. */
-  const authored = config?.content?.pages || [];
-  const navGroups = useMemo(() => {
-    const groups = NAV_GROUPS.map((g) => ({ ...g, items: [...g.items] }));
-    const byLabel = new Map(groups.map((g) => [g.label, g]));
-    [...authored].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)).forEach((page) => {
-      const item = { id: `p/${page.key}`, label: page.title };
-      const label = page.nav_group || "Workspace";
-      const group = byLabel.get(label);
-      if (group) {
-        group.items.push(item);
-      } else {
-        const created = { label, items: [item] };
-        byLabel.set(label, created);
-        groups.push(created);
-      }
-    });
-    return groups;
-  }, [authored]);
-
-  const levels = config?.content?.capabilities || {};
-  const visible = (item) =>
-    (!VENDOR_READY[item.id] || VENDOR_READY[item.id](config))
-    && (!item.capability || levels[item.capability] !== "None");
-  const [navOpen, setNavOpen] = useState(false);
-  // The workspace's own roles. ROLE_OPTIONS was four real-estate titles compiled in, so a
-  // salon or a law firm buying this product got "Buyer Agent" in their role switcher.
-  const roleOptions = (config?.content?.roles || []).map((r) => r.name);
-  // THEIR OWN ROLE first. This settled on the first role in the list for everybody, so the label
-  // under an agent's name read "Owner" -- and in a support view of an agent's portal it named a
-  // role they do not have. Their own role when they have one, the list's first otherwise.
-  const myRoleName = (config?.content?.roles || []).find((r) => r.key === config?.content?.my_role)?.name || null;
-  // More than one role, and not a support view of somebody else's portal. A member who
-  // cannot switch must not have a stored "Owner" applied on the next load.
-  const canToggleRoles = roleOptions.length > 1 && !viewingAs();
-  const roleKey = roleViewStorageKey(typeof window !== "undefined" ? window.location.host : "");
-  const [roleView, setRoleView] = useState(null);
-  // Settle once the workspace's own roles arrive. Not a default in useState: the config is
-  // fetched, so at first render there are no roles to choose from yet. A saved choice wins
-  // over their own role, so a reload does not snap the preview back to Owner.
-  useEffect(() => {
-    let saved = null;
-    if (canToggleRoles) {
-      try { saved = window.localStorage.getItem(roleKey); } catch { saved = null; }
-    }
-    setRoleView((prev) => (
-      prev && roleOptions.includes(prev)
-        ? prev
-        : restoreRoleView(saved, roleOptions, myRoleName, canToggleRoles)
-    ));
-  }, [roleOptions.join("|"), myRoleName, canToggleRoles, roleKey]);
-  const chooseRole = (role) => {
-    setRoleView(role);
-    if (!canToggleRoles) return;
-    try { window.localStorage.setItem(roleKey, role); } catch { /* private mode */ }
-  };
-  // The outline sticks below the real header. The bar wraps when the role switcher
-  // is wide, so a fixed 78px leaves the course title under it.
-  useEffect(() => {
-    const bar = document.querySelector(".ut-topbar");
-    if (!bar || typeof ResizeObserver === "undefined") return undefined;
-    const apply = () => {
-      const height = Math.ceil(bar.getBoundingClientRect().height);
-      document.documentElement.style.setProperty("--ut-topbar-h", `${height}px`);
-    };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, []);
-  // Empty, not "buyer consultation". That was the mockup's sample query sitting in the box as a
-  // real value, so every user opened the intranet with somebody else's search already typed in --
-  // and pressing enter would have run it. The mockup's text belongs in the placeholder.
-  const [search, setSearch] = useState("");
-  // Searched in the browser, over the payload the server already filtered -- see search.js for
-  // why that is the design and not a shortcut. useMemo because this runs on every keystroke.
-  const results = useMemo(() => search_(config?.content, search), [config, search]);
-  const searching = search.trim().length >= 2;
-  const location = useLocation();
-  const active = activeIdForPath(location.pathname);
-  const current = ALL_NAV.find((item) => item.id === active) || ALL_NAV[0];
-  const name = displayName(me);
-
-  const signOut = () => {
-    if (viewingAs()) {
-      leaveView();
-      return;
-    }
-    logout();
-    window.location.href = "/";
-  };
-
-  return (
-    <div className="ut-shell">
-      {navOpen && <button className="ut-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
-      <aside className={`ut-rail ${navOpen ? "open" : ""}`} aria-label={`${workspaceName} intranet navigation`}>
-        <div className="ut-logo-lockup">
-          {/* The uploaded mark if there is one, the workspace's name set in type if not. The
-              rail is dark, so the LIGHT wordmark is the one that belongs on it -- falling back
-              to the standalone mark, then to text. alt is empty because the name is already
-              read out by the kicker below and by the rail's own aria-label; announcing it twice
-              is noise to a screen reader. */}
-          {logoUrl
-            ? <img className="ut-logo-img" src={logoUrl} alt=""
-                   onError={(e) => { e.currentTarget.style.display = "none"; }} />
-            : <div className="ut-logo-text">{workspaceName}</div>}
-          <div className="ut-logo-kicker">Team intranet</div>
-        </div>
-        <nav className="ut-nav">
-          {/* The nav STRUCTURE is the product's -- every workspace gets Home, Training,
-              SOPs and so on. The assistant's LABEL is the workspace's, because it carries
-              their name. Anything below that is content, and comes from their console. */}
-          {navGroups.map((group) => ({ ...group, items: group.items.filter(visible) }))
-            .filter((group) => group.items.length)
-            .map((group) => (
-            <div className="ut-nav-group" key={group.label}>
-              <div className="ut-nav-label">{group.label}</div>
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.id}
-                  to={item.id === "home" ? "/" : `/${item.id}`}
-                  end={item.id === "home"}
-                  onClick={() => setNavOpen(false)}
-                  className={({ isActive }) => `ut-nav-item ${isActive || active === item.id ? "active" : ""}`}
-                >
-                  <span>{item.id === "ask" ? askLabel : item.label}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-        {/* The mockup's rail footer, which had no counterpart here. It is the one place in the
-            product that tells somebody what to do when the intranet does not answer their
-            question, and on a tool aimed at new agents that is not decoration. Sits below the nav
-            on margin-top:auto, so it stays pinned to the bottom of a short rail and scrolls
-            naturally on a tall one. */}
-        <div className="ut-rail-footer">
-          <div className="ut-rail-footer-label">Need a hand?</div>
-          <p>
-            {/* `#help` is emphasised text, not an anchor. The mockup links it, but no help
-                channel is configured for this workspace and an <a href="#"> that goes nowhere is
-                a link that lies about being one. It becomes a real link when there is somewhere
-                to point it. */}
-            Ask in the <b>#help</b> channel or text ops. Someone always answers.
-          </p>
-        </div>
-      </aside>
-      <main className="ut-main">
-        <ViewAsBanner me={me} />
-        <header className="ut-topbar">
-          <button className="ut-menu" type="button" onClick={() => setNavOpen(true)} aria-label="Open navigation">
-            <span /><span /><span />
-          </button>
-          <label className="ut-search">
-            <span aria-hidden />
-            <input value={search} onChange={(e) => setSearch(e.target.value)}
-                   onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
-                   placeholder="Search training, SOPs, people, tools…" aria-label="Search" />
-            {results.length ? (
-              <div className="ut-search-results" role="listbox">
-                {results.map((group) => (
-                  <div className="ut-search-group" key={group.type}>
-                    <p>{group.type}</p>
-                    {group.items.map((item) => (
-                      <NavLink key={`${item.type}:${item.title}:${item.to}`} to={item.to}
-                               onClick={() => setSearch("")}>
-                        <strong>{item.title}</strong>
-                        {item.detail ? <em>{item.detail}</em> : null}
-                      </NavLink>
-                    ))}
-                    {group.total > group.items.length ? (
-                      <NavLink className="ut-search-more"
-                               to={`/search?q=${encodeURIComponent(search.trim())}`}
-                               onClick={() => setSearch("")}>
-                        See all {group.total}
-                      </NavLink>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : searching ? (
-              <div className="ut-search-results">
-                <p className="ut-search-none">Nothing matches “{search.trim()}”.</p>
-              </div>
-            ) : null}
-          </label>
-          <NavLink className="ut-ask-top" to="/ask" title={askLabel}>
-            <AskIcon />
-            {/* Truncated in CSS rather than shortened here. The mockup's "Ask Utah Life" fits
-                because that name is short; a product cannot assume every customer's is, and
-                guessing at an abbreviation would mangle somebody's name. A configurable
-                assistant label is the real fix. */}
-            <b>{askLabel}</b>
-            <kbd>Ctrl K</kbd>
-          </NavLink>
-          {/* Hidden entirely when the workspace has no published roles yet. A "Viewing As"
-              label with nothing after it reads as broken rather than as unconfigured. */}
-          {roleOptions.length > 0 && (
-          <div className="ut-role-control" role="group" aria-label="Viewing as">
-            <span>Viewing as</span>
-            <div>
-              {roleOptions.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  className={role === roleView ? "active" : ""}
-                  onClick={() => chooseRole(role)}
-                >
-                  {role}
-                </button>
-              ))}
-            </div>
-          </div>
-          )}
-          <button className="ut-profile" type="button" onClick={signOut} title="Sign out">
-            <span>{initials(name)}</span>
-            <strong>{name}</strong>
-            <em>{roleView}</em>
-          </button>
-        </header>
-        <div className="ut-page-frame" data-page={current?.id || "home"}>
-          {children}
-        </div>
-        <NavLink className="ut-floating-ask" to="/ask">
-          <AskIcon />
-          {`Ask about ${ASK_ABOUT[current?.id] || "anything"}`}
-        </NavLink>
-      </main>
-    </div>
-  );
 }
 
 function AccessState({ title, message, action }) {
@@ -945,14 +627,6 @@ function GoalSnapshot({ numbers }) {
   );
 }
 
-/* Nav items that belong to a VENDOR rather than to the product. Each appears only where that
-   workspace has the relevant integration connected -- Sunburst is a coaching product sold inside
-   Sisu, and a permanent nav entry for it would put one customer's vendor in everybody's rail. */
-/* Nothing is gated on a vendor any more. Sunburst was hidden unless Sisu was connected, then
-   unless a link was configured; it ships with the platform for every workspace, so both gates are
-   gone. Kept as an empty map rather than deleted because the nav filter reads it, and a page that
-   genuinely needs a precondition later belongs here rather than in a new mechanism. */
-const VENDOR_READY = {};
 
 function SunburstBanner({ config, me, canConfigure }) {
   const numbers = config?.numbers || DEFAULT_CONFIG.numbers;

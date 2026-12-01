@@ -520,6 +520,7 @@ async def test_workspace_brand_update_and_logo_upload_use_spec_audit_actions(ctx
         "brand": "#395262",
         "accent": "#AECBD4",
         "canvas": "#F4F1ED",
+        # Retired (spec 4.1): still accepted from an old tab, never stored or served.
         "gold": "#C9A227",
     }
     async with _client() as c:
@@ -543,7 +544,7 @@ async def test_workspace_brand_update_and_logo_upload_use_spec_audit_actions(ctx
     assert upload.status_code == 200, upload.text
     assert refreshed.status_code == 200, refreshed.text
     assert refreshed.json()["portal_name"] == "Utah Life Test Intranet"
-    assert refreshed.json()["palette"] == palette
+    assert refreshed.json()["palette"] == {k: v for k, v in palette.items() if k != "gold"}
     key = upload.json()["item"]["logo_mark_key"]
     assert key.startswith(f"intranet/{ctx['a']['tenant_id']}/workspace/mark-")
     assert not key.startswith("data:")

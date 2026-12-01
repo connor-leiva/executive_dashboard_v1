@@ -154,25 +154,25 @@ export const DEFAULT_TILE_GROUP = "Tools";
 export const DEFAULT_TILE_AUTH = "Link";
 
 export const BRAND_SWATCHES = [
-  { key: "ink", label: "Ink" },
-  { key: "brand", label: "Brand" },
-  { key: "accent", label: "Accent" },
-  { key: "canvas", label: "Canvas" },
-  { key: "gold", label: "Gold" },
+  { key: "ink", label: "Ink", role: "Navigation rail, headings" },
+  { key: "brand", label: "Brand", role: "Buttons, links, progress" },
+  { key: "accent", label: "Accent", role: "Highlights on the rail" },
+  { key: "canvas", label: "Canvas", role: "Page background" },
 ];
 
 export const BRAND_LOGO_SLOTS = [
-  { kind: "light", key: "logo_light_key", label: "Light wordmark" },
-  { kind: "dark", key: "logo_dark_key", label: "Dark wordmark" },
-  { kind: "mark", key: "logo_mark_key", label: "Mark" },
+  { kind: "light", key: "logo_light_key", label: "Navigation rail (light logo)" },
+  { kind: "dark", key: "logo_dark_key", label: "Light surfaces (dark logo)" },
+  { kind: "mark", key: "logo_mark_key", label: "Mark (collapsed rail and phones)" },
 ];
 
+/* What a workspace with no saved colours wears: the product's own neutral palette, Axcion
+   evergreen (spec 4.3). Never a customer's colours. A workspace's own are saved from this tab. */
 export const DEFAULT_BRAND_PALETTE = {
-  ink: "#171E22",
-  brand: "#395262",
-  accent: "#AECBD4",
-  canvas: "#EAE7E6",
-  gold: "#C9A227",
+  ink: "#16201F",
+  brand: "#3F6B66",
+  accent: "#BDD5D0",
+  canvas: "#F5F6F3",
 };
 
 export const CALENDAR_VIEW_OPTIONS = [
@@ -408,6 +408,8 @@ export const COPY = {
   brandCustomDomain: "Custom domain",
   brandDomainStatus: "Domain status",
   brandSave: "Save brand",
+  brandSaveColours: "Save colours",
+  brandLiveOnSave: "Members see this as soon as you save.",
   brandSaved: "Brand saved",
   brandUpload: "Upload",
   brandLogoLight: "Light wordmark",
