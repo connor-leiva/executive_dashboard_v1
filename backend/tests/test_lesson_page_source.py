@@ -54,3 +54,12 @@ def test_the_lesson_title_renders_once_as_the_only_h1():
     assert len(re.findall(r"<h[1-6][^>]*>\s*\{lesson\.title\}", source)) == 1
     # The not-found state has its own H1 and returns early, so the two never render together.
     assert "<Page " not in source
+
+
+def test_optional_is_still_marked_on_a_mixed_course_after_the_course_page_moved():
+    """Spec 8 fix 7 (#37) moved with the course rows into training/Course.jsx in phase 3."""
+    course = (LESSON.parent / "Course.jsx").read_text(encoding="utf-8")
+    row = course[course.index("function LessonRow("):course.index("function SectionCard(")]
+    assert "requirementMixed(course) && !lesson.required" in row
+    assert ">Optional</span>" in row
+    assert ">Required</span>" not in row

@@ -370,6 +370,14 @@
 .ut-crs-ltext strong { color: var(--ink); font-weight: 500; }
 .ut-crs-lesson.next .ut-crs-ltext strong { font-weight: 600; }
 .ut-crs-ltext span { font-size: 12.5px; color: var(--muted); }
+.ut-crs-optional {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--rb);
+  color: var(--muted);
+  font-size: 12px;
+}
 .ut-crs-dur { flex: 0 0 64px; text-align: right; font-size: 12.5px; color: var(--muted); }
 .ut-crs-emptysection { margin: 0; padding: 16px 20px; color: var(--muted); }
 

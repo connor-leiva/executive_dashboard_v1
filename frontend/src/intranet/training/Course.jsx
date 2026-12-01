@@ -15,7 +15,7 @@ import { postJSON } from "../../api.js";
 import { Icon } from "../shell/icons.jsx";
 import {
   courseDayLabel, courseLength, courseShape, coverIndex, hasVideo, kindCounts, kindOf, lessonLength,
-  lessonStates, orderNote, progressOf, sectionMinutes, sectionPill,
+  lessonStates, orderNote, progressOf, requirementMixed, sectionMinutes, sectionPill,
 } from "../training.js";
 import { Bar, Cover, Crumbs, KindChip, StatusDot } from "./parts.jsx";
 import { whereIs } from "./Library.jsx";
@@ -28,6 +28,8 @@ function rowLength(lesson) {
 
 function LessonRow({ course, lesson, st }) {
   const kind = kindOf(lesson);
+  // Spec 8 fix 7: mark the exception, not the rule. Only a course mixing both names its optional ones.
+  const optional = requirementMixed(course) && !lesson.required;
   const sub = st.locked ? st.reason
     : st.next ? ["Up next", lesson.taught_by ? `with ${lesson.taught_by}` : ""].filter(Boolean).join(" · ")
       : lesson.taught_by ? `With ${lesson.taught_by}` : "";
@@ -39,6 +41,7 @@ function LessonRow({ course, lesson, st }) {
         <strong>{lesson.title}</strong>
         {sub ? <span>{sub}</span> : null}
       </span>
+      {optional ? <span className="ut-crs-optional">Optional</span> : null}
       {kind ? <KindChip kind={kind} /> : null}
       <span className="ut-crs-dur">{rowLength(lesson)}</span>
     </>
