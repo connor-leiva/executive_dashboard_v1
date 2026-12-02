@@ -1452,8 +1452,17 @@ async def get_config(p: ConsolePrincipal = Depends(require_console_access),
 async def get_overview(p: ConsolePrincipal = Depends(require_console_access),
                        s: AsyncSession = Depends(get_session)):
     tid = p.user.tenant_id
-    setup_total = await _count(s, IntranetSetupTask, tid)
-    setup_done = await _count(s, IntranetSetupTask, tid, IntranetSetupTask.completed_at.is_not(None))
+    # THE CHECKLIST'S PERCENTAGE COUNTS WHAT IS CONFIGURED, not only what somebody ticked. It
+    # counted ticks alone, so a workspace with seventeen tiles, courses and SOPs that nobody had
+    # gone back to tick read "0% complete" beside a card saying 17 tiles. A task is done when it
+    # was ticked, or when its configuration verifiably exists (_setup_evidence); a task that
+    # cannot be derived still needs its tick.
+    setup_rows = (await s.execute(select(IntranetSetupTask).where(
+        IntranetSetupTask.tenant_id == tid))).scalars().all()
+    evidence = await _setup_evidence(s, tid)
+    setup_total = len(setup_rows)
+    setup_done = sum(1 for row in setup_rows
+                     if row.completed_at is not None or evidence.get(row.key) is True)
     counts = {
         "courses": await _count(s, IntranetCourse, tid, IntranetCourse.archived_at.is_(None)),
         "lessons": await _count(s, IntranetLesson, tid),
@@ -6021,15 +6030,22 @@ async def get_preview(role: str = Query(...), p: ConsolePrincipal = Depends(requ
     bundle = await _config_bundle(s, p.user.tenant_id)
     role_id = _id(role_row.id)
     bundle["preview_role"] = _role_out(role_row)
-    bundle["courses"]["items"] = [item for item in bundle["courses"]["items"]
-                                  if role_id in item.get("role_ids", [])]
+    # THE PORTAL'S OWN AUDIENCE RULE (routers/intranet.py): something with NO audience rows is
+    # visible to everyone, and one with rows is visible to those roles. This filtered on
+    # `role_id in role_ids` alone, so a workspace that never restricted its tiles previewed as
+    # "0 tiles" for every role while the portal showed all of them.
+    def seen(item) -> bool:
+        audience = item.get("role_ids") or []
+        return not audience or role_id in audience
+
+    bundle["courses"]["items"] = [item for item in bundle["courses"]["items"] if seen(item)]
     bundle["courses"]["total"] = len(bundle["courses"]["items"])
     bundle["tiles"]["items"] = [item for item in bundle["tiles"]["items"]
-                                if item["active"] and role_id in item.get("role_ids", [])]
+                                if item["active"] and seen(item)]
     bundle["tiles"]["total"] = len(bundle["tiles"]["items"])
     bundle["calendar_categories"]["items"] = [
         item for item in bundle["calendar_categories"]["items"]
-        if item["active"] and role_id in item.get("role_ids", [])
+        if item["active"] and seen(item)
     ]
     bundle["calendar_categories"]["total"] = len(bundle["calendar_categories"]["items"])
     return bundle

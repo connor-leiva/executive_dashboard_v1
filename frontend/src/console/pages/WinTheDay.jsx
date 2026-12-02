@@ -903,7 +903,7 @@ function PersonRow({ person, tallies }) {
 function PeopleTargets() {
   const people = useWtdPeople();
   if (people.isPending) return <Panel title="Each Person&rsquo;s Targets"><LoadingState /></Panel>;
-  if (people.error) return <Panel title="Each person's targets"><ErrorState onRetry={() => people.refetch()} /></Panel>;
+  if (people.error) return <Panel title="Each Person&rsquo;s Targets"><ErrorState onRetry={() => people.refetch()} /></Panel>;
   const { tallies, items } = people.data;
   return (
     <Panel title="Each Person&rsquo;s Targets">

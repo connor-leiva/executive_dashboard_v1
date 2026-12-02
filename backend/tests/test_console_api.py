@@ -1894,3 +1894,62 @@ async def test_a_failing_dashboard_sync_reads_as_action_needed_in_the_portal(ctx
         await s.commit()
         conns = await dashboard_connections(s, t.id)
     assert conns["follow_up_boss"] == "Action Needed"
+
+
+async def test_the_overview_percentage_counts_what_is_configured_not_only_what_was_ticked(ctx):
+    """The checklist read "0% complete" beside a card counting seventeen tiles: the percentage
+    counted ticks, and nobody had gone back to tick what they had already built. A task is done
+    when it was ticked OR its configuration verifiably exists, which is what each row reports."""
+    async with _client() as c:
+        h = _H(ctx["b"]["admin"], ctx["b"]["host"])
+        tasks = (await c.get("/api/console/setup-tasks", headers=h)).json()["items"]
+        overview = (await c.get("/api/console/overview", headers=h)).json()
+    done = [t for t in tasks if t["completed_at"] or t["satisfied"] is True]
+    assert overview["setup"]["total"] == len(tasks)
+    assert overview["setup"]["completed"] == len(done)
+    assert overview["setup"]["percent"] == round(len(done) / len(tasks) * 100)
+    # The case that prompted it: tiles exist, the task was never ticked, and it still counts.
+    launchpad = next(t for t in tasks if t["key"] == "launchpad")
+    if overview["counts"]["tiles"] and not launchpad["completed_at"]:
+        assert launchpad["satisfied"] is True and launchpad in done
+
+
+async def test_the_role_preview_uses_the_portals_audience_rule(ctx):
+    """A tile with NO audience rows is visible to everyone in the portal. The preview filtered
+    on `role in audience` alone, so an unrestricted launchpad previewed as "0 tiles" for every
+    role while the portal showed all of them."""
+    from app.models import IntranetLaunchpadTile, IntranetLaunchpadTileRole
+    tenant_id = uuid.UUID(ctx["b"]["tenant_id"])
+    async with _client() as c:
+        h = _H(ctx["b"]["admin"], ctx["b"]["host"])
+        roles = (await c.get("/api/console/roles", headers=h)).json()["items"]
+        assert len(roles) >= 2
+        mine, other = roles[0], roles[1]
+        async with SessionLocal() as s:
+            open_tile = IntranetLaunchpadTile(
+                tenant_id=tenant_id, name="Open To Everyone", tile_group="Preview Rule",
+                url="https://example.test/open", auth_type="Link", sort=90, active=True)
+            limited = IntranetLaunchpadTile(
+                tenant_id=tenant_id, name="One Role Only", tile_group="Preview Rule",
+                url="https://example.test/limited", auth_type="Link", sort=91, active=True)
+            s.add_all([open_tile, limited])
+            await s.flush()
+            s.add(IntranetLaunchpadTileRole(tenant_id=tenant_id, tile_id=limited.id,
+                                            role_id=uuid.UUID(other["id"])))
+            await s.commit()
+            ids = (open_tile.id, limited.id)
+        try:
+            def names(body):
+                return {t["name"] for t in body["tiles"]["items"] if t["tile_group"] == "Preview Rule"}
+            as_mine = (await c.get(f"/api/console/preview?role={mine['key']}", headers=h)).json()
+            as_other = (await c.get(f"/api/console/preview?role={other['key']}", headers=h)).json()
+            assert names(as_mine) == {"Open To Everyone"}
+            assert names(as_other) == {"Open To Everyone", "One Role Only"}
+            assert as_mine["tiles"]["total"] == len(as_mine["tiles"]["items"])
+        finally:
+            async with SessionLocal() as s:
+                for model, col in ((IntranetLaunchpadTileRole, IntranetLaunchpadTileRole.tile_id),
+                                   (IntranetLaunchpadTile, IntranetLaunchpadTile.id)):
+                    for row in (await s.execute(select(model).where(col.in_(ids)))).scalars():
+                        await s.delete(row)
+                await s.commit()
