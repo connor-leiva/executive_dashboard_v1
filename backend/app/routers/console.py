@@ -67,7 +67,7 @@ from ..security import enc
 from .. import plans
 from ..security import new_action_token
 from ..integrations import fub
-from ..services import (binder_storage, course_sections, follow_ups, google_auth,
+from ..services import (ai_studio, binder_storage, course_sections, follow_ups, google_auth,
                         launchpad, lesson_richtext, lesson_video, mail_templates,
                         mailer, member_identity, portal_appearance, uploads,
                         marketing_delivery, member_numbers, sop_drafting, sop_library,
@@ -545,6 +545,7 @@ def _workspace(row: IntranetWorkspace, slug: str | None = None) -> dict:
             for kind, field in LOGO_KINDS.items()
         },
         "id": _id(row.id),
+        "slug": slug,
         "portal_name": row.portal_name,
         "tagline": row.tagline,
         "subdomain": row.subdomain,
@@ -6032,3 +6033,42 @@ async def get_preview(role: str = Query(...), p: ConsolePrincipal = Depends(requ
     ]
     bundle["calendar_categories"]["total"] = len(bundle["calendar_categories"]["items"])
     return bundle
+
+
+def _utah_life_console(p: ConsolePrincipal) -> None:
+    if p.tenant.slug != ai_studio.UTAH_LIFE_SLUG:
+        raise HTTPException(404, "Not found")
+
+
+@router.get("/ai-skill")
+async def get_ai_skill(p: ConsolePrincipal = Depends(require_console_access),
+                       s: AsyncSession = Depends(get_session)):
+    """The skill versions uploaded for this workspace. Newest first. Utah Life only."""
+    _utah_life_console(p)
+    return await ai_studio.console_payload(s, p.user.tenant_id)
+
+
+@router.post("/ai-skill")
+async def upload_ai_skill(file: UploadFile = File(...), version_label: str = Form(""),
+                          changelog: str = Form(""),
+                          p: ConsolePrincipal = Depends(require_console_access),
+                          s: AsyncSession = Depends(get_session)):
+    """Store a new skill zip. The previous zip stays. Agents download the newest one."""
+    _utah_life_console(p)
+    tenant_id = p.user.tenant_id
+    data = await file.read()
+    try:
+        row = await ai_studio.add_release(
+            s, tenant_id=tenant_id, user_id=p.user.id, data=data,
+            filename=file.filename or "skill.zip", version_label=version_label,
+            changelog=changelog)
+    except ai_studio.SkillFileError as err:
+        _unprocessable(err.field, err.message)
+    label, filename, size, release_id = row.version_label, row.filename, row.byte_size, row.id
+    await _record_mutation(
+        s, p, action="ai.skill.uploaded", category="AI",
+        summary=f"Uploaded AI skill {label}",
+        target_type="ai_skill_release", target_id=release_id,
+        detail={"version_label": label, "filename": filename, "bytes": size},
+        pending=False)
+    return await ai_studio.console_payload(s, tenant_id)

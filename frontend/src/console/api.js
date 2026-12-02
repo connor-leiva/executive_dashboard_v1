@@ -195,6 +195,8 @@ export async function getPublic(path) {
 export const getConfig = () => consoleGet("/config");
 export const getOverview = () => consoleGet("/overview");
 export const getWorkspace = () => consoleGet("/workspace");
+export const getAiSkill = () => consoleGet("/ai-skill");
+export const uploadAiSkill = (fields) => consoleUpload("/ai-skill", fields);
 export const patchWorkspace = (body) => consoleSend("PATCH", "/workspace", body);
 export const uploadWorkspaceLogo = (kind, file) => consoleUpload("/workspace/logo", { kind, file });
 export const uploadCourseCover = (courseId, file) => consoleUpload(`/courses/${courseId}/cover`, { file });

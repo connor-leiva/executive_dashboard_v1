@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { activeIdForPath, buildNav } from "./nav.js";
+import { activeIdForPath, buildNav, withAiStudio } from "./nav.js";
 
 test("the default menu is spec 5.3: an unheaded top group, then Learn, Work and Team", () => {
   const groups = buildNav([]);
@@ -42,4 +42,16 @@ test("the active id comes from the path", () => {
   assert.equal(activeIdForPath("/"), "home");
   assert.equal(activeIdForPath("/training/abc/def"), "training");
   assert.equal(activeIdForPath("/p/jv"), "p/jv");
+  assert.equal(activeIdForPath("/ai-studio"), "ai-studio");
+});
+
+test("AI Studio sits beside Brand kit for one workspace and nowhere else", () => {
+  const plain = buildNav([]);
+  assert.equal(plain.flatMap((g) => g.items).some((i) => i.id === "ai-studio"), false);
+  assert.equal(withAiStudio(plain, "other").flatMap((g) => g.items).some((i) => i.id === "ai-studio"), false);
+  const team = withAiStudio(plain, "utah-life").find((g) => g.label === "Team");
+  assert.deepEqual(team.items.map((i) => i.id), ["directory", "brand", "ai-studio", "marketing"]);
+  assert.equal(team.items.find((i) => i.id === "ai-studio").label, "AI Studio");
+  const again = withAiStudio(withAiStudio(plain, "utah-life"), "utah-life");
+  assert.equal(again.flatMap((g) => g.items).filter((i) => i.id === "ai-studio").length, 1);
 });

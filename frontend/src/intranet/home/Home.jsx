@@ -28,6 +28,7 @@ import { SunburstBanner } from "../sunburst.jsx";
 import { courseNumber, coverIndex } from "../training.js";
 import { Bar, Cover } from "../training/parts.jsx";
 import { RosterNotice, useLocalNow } from "../ui.jsx";
+import SkillNotice from "./SkillNotice.jsx";
 import { useAppearance, useIntro } from "../useAppearance.js";
 import { logoFor } from "../vendor-logos.js";
 import {
@@ -459,6 +460,7 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
         </div>
       </header>
 
+      <SkillNotice tenant={me?.tenant} />
       <RosterNotice config={config} canConfigure={canConfigure} />
 
       {homeRows(homeSections(appearance).filter((key) => homeSectionVisible(key, config, new Date()))).map((row) => (row.type === "wide" ? (

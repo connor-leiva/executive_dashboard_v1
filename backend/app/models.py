@@ -4751,3 +4751,41 @@ class SkyslopeAgentLink(Base):
         GUID(), ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (UniqueConstraint("tenant_id", "user_guid", name="uq_skyslope_agent_link"),)
+
+
+class IntranetAiSkillRelease(Base):
+    """One uploaded zip of the Utah Life Claude skill. A new upload adds a row. The newest
+    row is the one agents download. Older rows stay."""
+    __tablename__ = "intranet_ai_skill_release"
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("tenant.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_label: Mapped[str] = mapped_column(Text)
+    changelog: Mapped[str | None] = mapped_column(Text, nullable=True)
+    storage_key: Mapped[str] = mapped_column(Text)
+    filename: Mapped[str] = mapped_column(Text)
+    content_type: Mapped[str] = mapped_column(Text)
+    byte_size: Mapped[int] = mapped_column(Integer)
+    uploaded_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        Index("ix_intranet_ai_skill_release_tenant_created", "tenant_id", "created_at"),
+    )
+
+
+class IntranetAiSkillDownload(Base):
+    """The skill release a person last downloaded. One row per person. The Home notice
+    compares this release with the newest one."""
+    __tablename__ = "intranet_ai_skill_download"
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("tenant.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    release_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("intranet_ai_skill_release.id"), nullable=False)
+    downloaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "user_id", name="uq_intranet_ai_skill_download_user"),
+    )
