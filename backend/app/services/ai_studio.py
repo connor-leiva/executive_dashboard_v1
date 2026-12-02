@@ -87,6 +87,35 @@ def profile_block(member: IntranetMember | None) -> str:
     )
 
 
+# The same profile, a field per line, for the AI Studio page: what the roster has, and which
+# fields are still the blanks the person fills after pasting. The copied text stays
+# profile_block() above, because that sentence is the one the skill's setup reads.
+_PROFILE_ROWS = (
+    ("Name", "full_name", "name"),
+    ("Title", "title", "title"),
+    ("Office", "office", "office"),
+    ("Phone", "phone", "phone"),
+    ("Email", "email", "email"),
+    ("Website", None, "site"),
+    ("Instagram", None, "instagram"),
+    ("Signature Look 1", None, "look_1"),
+    ("Signature Look 2", None, "look_2"),
+    ("Headshot", None, "headshot"),
+)
+
+
+def profile_fields(member: IntranetMember | None) -> list[dict]:
+    """Each line of the profile: its label, its value, and whether that value is a blank.
+    `on_roster` is false for a field the roster has no column for, so the page can tell
+    "missing from your roster entry" from "always yours to fill"."""
+    rows = []
+    for label, attr, key in _PROFILE_ROWS:
+        value = _text(getattr(member, attr, None)) if (member is not None and attr) else None
+        rows.append({"label": label, "value": value or _BLANKS[key], "blank": value is None,
+                     "on_roster": attr is not None})
+    return rows
+
+
 def project_name(member: IntranetMember | None) -> str:
     name = _text(getattr(member, "full_name", None)) if member is not None else None
     return f"Utah Life Content Studio — {name or '<Name>'}"
@@ -221,7 +250,18 @@ async def portal_payload(s: AsyncSession, user: User) -> dict:
         if downloaded_release is not None and downloaded_release.tenant_id != user.tenant_id:
             downloaded_release = None
     filename = headshot_filename(member)
+    earlier = (await s.execute(select(IntranetAiSkillRelease).where(
+        IntranetAiSkillRelease.tenant_id == user.tenant_id,
+    ).order_by(IntranetAiSkillRelease.created_at.desc(),
+               IntranetAiSkillRelease.id.desc()).limit(11))).scalars().all()
     return {
+        # What changed before the current file, newest first, for "Earlier Versions".
+        "earlier_versions": [
+            {"version_label": row.version_label, "changelog": row.changelog,
+             "updated_at": _iso(row.created_at)}
+            for row in earlier if current is None or row.id != current.id][:10],
+        "downloaded_at": _iso(downloaded.downloaded_at) if downloaded is not None else None,
+        "profile_fields": profile_fields(member),
         "skill_key": SKILL_KEY,
         "training_url": TRAINING_URL,
         "current": _release_out(current) if current is not None else None,

@@ -78,3 +78,21 @@ export function withAiStudio(groups, tenantSlug) {
     return { ...group, items };
   });
 }
+
+/* Our Joint Ventures is that same workspace's page, in a Partners group of its own at the foot of
+   the menu (reference/jv-partners-mockup.png). */
+const JV_PARTNERS = { id: "jv-partners", label: "JV Partners", icon: "partners" };
+
+export function withJvPartners(groups, tenantSlug) {
+  if (tenantSlug !== "utah-life") return groups;
+  const list = groups || [];
+  if (list.some((group) => group.items.some((item) => item.id === JV_PARTNERS.id))) return list;
+  const at = list.findIndex((group) => group.label === "Partners");
+  if (at === -1) return [...list, { label: "Partners", items: [{ ...JV_PARTNERS }] }];
+  return list.map((group, i) => (i === at ? { ...group, items: [...group.items, { ...JV_PARTNERS }] } : group));
+}
+
+/** Everything one workspace's menu gains beyond the product's pages. */
+export function withWorkspacePages(groups, tenantSlug) {
+  return withJvPartners(withAiStudio(groups, tenantSlug), tenantSlug);
+}

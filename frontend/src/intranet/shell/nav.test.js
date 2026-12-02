@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { activeIdForPath, buildNav, withAiStudio } from "./nav.js";
+import { activeIdForPath, buildNav, withAiStudio, withJvPartners, withWorkspacePages } from "./nav.js";
 
 test("the default menu is spec 5.3: an unheaded top group, then Learn, Work and Team", () => {
   const groups = buildNav([]);
   assert.deepEqual(groups.map((g) => g.label), ["", "Learn", "Work", "Team"]);
-  assert.deepEqual(groups[0].items.map((i) => i.label), ["Home", "Win the Day", "Follow-ups"]);
+  assert.deepEqual(groups[0].items.map((i) => i.label), ["Home", "Win the Day", "Follow-Ups"]);
   assert.deepEqual(groups[1].items.map((i) => i.label),
-    ["Your first 30 days", "Training library", "SOPs"]);
+    ["Your First 30 Days", "Training Library", "SOPs"]);
   assert.deepEqual(groups[2].items.map((i) => i.label),
-    ["Team calendar", "Tool launchpad", "My numbers", "Sunburst coaching"]);
-  assert.deepEqual(groups[3].items.map((i) => i.label), ["Who's Who", "Brand kit", "Requests"]);
+    ["Team Calendar", "Tool Launchpad", "My Numbers", "Sunburst Coaching"]);
+  assert.deepEqual(groups[3].items.map((i) => i.label), ["Who's Who", "Brand Kit", "Requests"]);
 });
 
 test("Ask and My settings are not in the rail, and no workspace name is compiled in", () => {
   const labels = buildNav([]).flatMap((g) => g.items.map((i) => i.label));
   assert.equal(labels.some((l) => /^Ask\b/.test(l)), false);
-  assert.equal(labels.includes("My settings"), false);
+  assert.equal(labels.includes("My Settings"), false);
   assert.equal(labels.some((l) => /Utah|Sympli/.test(l)), false);
   assert.equal(buildNav([]).flatMap((g) => g.items).every((i) => i.icon), true);
 });
@@ -54,4 +54,21 @@ test("AI Studio sits beside Brand kit for one workspace and nowhere else", () =>
   assert.equal(team.items.find((i) => i.id === "ai-studio").label, "AI Studio");
   const again = withAiStudio(withAiStudio(plain, "utah-life"), "utah-life");
   assert.equal(again.flatMap((g) => g.items).filter((i) => i.id === "ai-studio").length, 1);
+});
+
+test("JV Partners is one workspace's page, in a Partners group of its own, added once", () => {
+  const plain = buildNav([], () => true, {});
+  assert.equal(withJvPartners(plain, "other").some((g) => g.label === "Partners"), false);
+  const menu = withWorkspacePages(plain, "utah-life");
+  const partners = menu[menu.length - 1];
+  assert.equal(partners.label, "Partners");
+  assert.deepEqual(partners.items.map((i) => i.id), ["jv-partners"]);
+  assert.equal(activeIdForPath("/jv-partners"), "jv-partners");
+  const again = withWorkspacePages(menu, "utah-life").flatMap((g) => g.items).filter((i) => i.id === "jv-partners");
+  assert.equal(again.length, 1);
+  // A workspace that already has a Partners group (an authored page) gains the item there.
+  const authored = buildNav([{ key: "vendors", title: "Vendors", nav_group: "Partners" }], () => true, {});
+  const merged = withJvPartners(authored, "utah-life").filter((g) => g.label === "Partners");
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].items.map((i) => i.id), ["p/vendors", "jv-partners"]);
 });

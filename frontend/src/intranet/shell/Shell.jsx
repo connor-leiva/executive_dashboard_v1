@@ -8,7 +8,7 @@
  * `shell`), so it follows them between devices. Collapsed, every item is still a link, named for
  * screen readers and shown in a tooltip on hover or keyboard focus.
  *
- * "Ask" is a top-bar button only, and Ctrl K (or Cmd K) opens it from anywhere. "My settings" is in
+ * "Ask" is a top-bar button only, and Ctrl K (or Cmd K) opens it from anywhere. "My Settings" is in
  * the account menu. There is no role switcher in this bar. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -21,7 +21,7 @@ import { displayName, initials } from "../people.js";
 import { search as search_ } from "../search.js";
 import { useAppearance } from "../useAppearance.js";
 import { Icon } from "./icons.jsx";
-import { VENDOR_READY, activeIdForPath, buildNav, routeFor, withAiStudio } from "./nav.js";
+import { VENDOR_READY, activeIdForPath, buildNav, routeFor, withWorkspacePages } from "./nav.js";
 
 /* WHOSE PORTAL THIS IS, when it is not the reader's own: an Axcion support view, opened from the
    operator console inside a support session. Always on screen, and read-only. */
@@ -37,7 +37,7 @@ function ViewAsBanner({ me }) {
         <strong>{`Viewing ${view.name}'s portal`}</strong>
         {` · read-only support view by ${view.by}${ends ? ` · ends ${ends}` : ""}. They are not told, and nothing here is saved.`}
       </span>
-      <button type="button" onClick={leaveView}>End view</button>
+      <button type="button" onClick={leaveView}>End View</button>
     </div>
   );
 }
@@ -93,7 +93,7 @@ function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onTog
     && (!item.capability || levels[item.capability] !== "None");
   const authored = config?.content?.pages || [];
   const groups = useMemo(
-    () => withAiStudio(buildNav(authored, visible, appearance), tenantSlug),
+    () => withWorkspacePages(buildNav(authored, visible, appearance), tenantSlug),
     [authored, levels, config, appearance, tenantSlug],
   );
   const location = useLocation();
@@ -152,7 +152,7 @@ function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onTog
         ))}
       </nav>
       <div className="ut-rail-footer">
-        <strong>Need a hand?</strong>
+        <strong>Need A Hand?</strong>
         <p>Ask a question and get an answer from your team&apos;s own training and SOPs.</p>
         <NavLink to="/ask" onClick={onClose}>{askLabel} →</NavLink>
       </div>
@@ -205,9 +205,9 @@ function AccountMenu({ name, role, photoUrl }) {
       </button>
       {open ? (
         <div className="ut-account-menu" role="menu">
-          <NavLink role="menuitem" to="/settings" onClick={() => setOpen(false)}>My settings</NavLink>
+          <NavLink role="menuitem" to="/settings" onClick={() => setOpen(false)}>My Settings</NavLink>
           <button role="menuitem" type="button" onClick={signOut}>
-            {viewingAs() ? "End view" : "Sign out"}
+            {viewingAs() ? "End View" : "Sign Out"}
           </button>
         </div>
       ) : null}
