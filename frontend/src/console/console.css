@@ -2484,8 +2484,23 @@ textarea {
 }
 
 .tile-form .console-field input,
-.tile-form .console-field select {
+.tile-form .console-field select,
+.tile-form .console-field textarea {
   width: 100%;
+}
+
+.tile-form .console-field small {
+  color: var(--console-faint);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.leadership-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.4fr) minmax(0, 0.6fr);
+  gap: 18px;
+  align-items: start;
 }
 
 .tile-active,
@@ -2649,7 +2664,8 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  .launchpad-grid {
+  .launchpad-grid,
+  .leadership-grid {
     grid-template-columns: 1fr;
   }
 

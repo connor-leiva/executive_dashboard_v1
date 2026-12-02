@@ -37,6 +37,7 @@ from ..models import (
     IntranetMarketingSetting,
     IntranetLaunchpadTile,
     IntranetLaunchpadTileRole,
+    IntranetLeadershipPost,
     IntranetLesson,
     IntranetCourseSection,
     IntranetLessonAttachment,
@@ -67,7 +68,7 @@ from .. import plans
 from ..security import new_action_token
 from ..integrations import fub
 from ..services import (binder_storage, course_sections, follow_ups, google_auth,
-                        lesson_richtext, lesson_video, mail_templates,
+                        launchpad, lesson_richtext, lesson_video, mail_templates,
                         mailer, member_identity, portal_appearance, uploads,
                         marketing_delivery, member_numbers, sop_drafting, sop_library,
                         whos_who, wtd_playbook)
@@ -952,10 +953,28 @@ def _tile(row: IntranetLaunchpadTile, roles: dict[uuid.UUID, list[str]] | None =
     return {
         "id": _id(row.id), "name": row.name, "logo_key": row.logo_key,
         "tile_group": row.tile_group, "url": row.url, "auth_type": row.auth_type,
+        "description": row.description,
+        "sign_in_label": row.sign_in_label,
+        "sign_in_tag": launchpad.sign_in_tag(row.auth_type, row.sign_in_label),
         "sort": row.sort, "active": bool(row.active),
         "role_ids": (roles or {}).get(row.id, []),
         "published_at": _iso(row.published_at), "draft_dirty": bool(row.draft_dirty),
     }
+
+
+def _leadership_post(row: IntranetLeadershipPost) -> dict:
+    return {
+        "id": _id(row.id), "title": row.title, "body": row.body, "author": row.author,
+        "posted_on": _iso(row.posted_on), "link_url": row.link_url,
+        "active": bool(row.active),
+        "published_at": _iso(row.published_at), "draft_dirty": bool(row.draft_dirty),
+    }
+
+
+def _optional_text(body: dict, field: str, *, max_len: int) -> str | None:
+    """A blank string is stored as null, so clearing the field means 'not set'."""
+    value = _text(body, field, nullable=True, max_len=max_len)
+    return value or None
 
 
 async def _calendar_roles(s: AsyncSession, tenant_id, category_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
@@ -1390,6 +1409,7 @@ async def _config_bundle(s: AsyncSession, tenant_id) -> dict:
         "wtd_playbook": wtd_playbook.current(wtd_book.content) if wtd_book else None,
         "wtd_scripts": _list([_wtd_script(r) for r in wtd_scripts]),
         "tiles": _list([_tile(r, tile_roles) for r in tiles]),
+        "leadership_posts": await _leadership_bundle(s, tenant_id),
         "calendar_categories": _list([_calendar_category(r, cal_roles) for r in cals]),
         "integrations": _list([_integration(r, inherited_conn) for r in integrations]),
         "ai": {"settings": _ai_settings(ai_setting),
@@ -5229,7 +5249,8 @@ async def get_tiles(p: ConsolePrincipal = Depends(require_console_access),
 async def create_tile(body: dict = Body(...), p: ConsolePrincipal = Depends(require_console_access),
                       s: AsyncSession = Depends(get_session)):
     body = _body(body)
-    _unknown(body, {"name", "logo_key", "tile_group", "url", "auth_type", "sort", "active"})
+    _unknown(body, {"name", "logo_key", "tile_group", "url", "auth_type", "sort", "active",
+                    "description", "sign_in_label"})
     row = IntranetLaunchpadTile(
         tenant_id=p.user.tenant_id,
         name=_text(body, "name", required=True) or "",
@@ -5237,6 +5258,8 @@ async def create_tile(body: dict = Body(...), p: ConsolePrincipal = Depends(requ
         tile_group=_text(body, "tile_group") or "Tools",
         url=_https_url(body, "url", required=True) or "",
         auth_type=_enum(body, "auth_type", TILE_AUTH_TYPES, "Link") or "Link",
+        description=_optional_text(body, "description", max_len=280) if "description" in body else None,
+        sign_in_label=_optional_text(body, "sign_in_label", max_len=40) if "sign_in_label" in body else None,
         sort=_int(body, "sort", default=await _count(s, IntranetLaunchpadTile, p.user.tenant_id), min_value=0) or 0,
         active=_bool(body, "active", True),
     )
@@ -5254,7 +5277,8 @@ async def patch_tile(tile_id: uuid.UUID, body: dict = Body(...),
                      s: AsyncSession = Depends(get_session)):
     row = await _one(s, IntranetLaunchpadTile, p.user.tenant_id, tile_id)
     body = _body(body)
-    _unknown(body, {"name", "logo_key", "tile_group", "url", "auth_type", "sort", "active"})
+    _unknown(body, {"name", "logo_key", "tile_group", "url", "auth_type", "sort", "active",
+                    "description", "sign_in_label"})
     if "name" in body:
         row.name = _text(body, "name", required=True) or row.name
     if "logo_key" in body:
@@ -5265,6 +5289,10 @@ async def patch_tile(tile_id: uuid.UUID, body: dict = Body(...),
         row.url = _https_url(body, "url", required=True) or row.url
     if "auth_type" in body:
         row.auth_type = _enum(body, "auth_type", TILE_AUTH_TYPES) or row.auth_type
+    if "description" in body:
+        row.description = _optional_text(body, "description", max_len=280)
+    if "sign_in_label" in body:
+        row.sign_in_label = _optional_text(body, "sign_in_label", max_len=40)
     if "sort" in body:
         row.sort = _int(body, "sort", min_value=0) or 0
     if "active" in body:
@@ -5339,6 +5367,93 @@ async def put_tile_order(body: dict = Body(...), p: ConsolePrincipal = Depends(r
         s, p, action="config.tile.reordered", category="Launchpad",
         summary="Reordered launchpad tiles", target_type="tile", entity_type="tile")
     return {**(await get_tiles(p, s)), "pending_changes": pending}
+
+
+async def _leadership_bundle(s: AsyncSession, tenant_id) -> dict:
+    rows = (await s.execute(select(IntranetLeadershipPost).where(
+        IntranetLeadershipPost.tenant_id == tenant_id).order_by(
+            IntranetLeadershipPost.posted_on.desc(),
+            IntranetLeadershipPost.created_at.desc()))).scalars().all()
+    return _list([_leadership_post(r) for r in rows])
+
+
+def _post_fields(body: dict, *, creating: bool) -> dict:
+    title = _text(body, "title", required=creating, max_len=160)
+    text = _text(body, "body", required=creating, max_len=2000)
+    author = _text(body, "author", required=creating, max_len=80)
+    posted = _date_value(body, "posted_on") if "posted_on" in body or creating else None
+    if creating and posted is None:
+        _unprocessable("posted_on", "Required.")
+    link = None
+    if "link_url" in body:
+        if body.get("link_url") in (None, ""):
+            link = None
+        else:
+            link = _https_url(body, "link_url", required=True)
+    return {"title": title, "body": text, "author": author, "posted_on": posted, "link_url": link}
+
+
+@router.get("/leadership-posts")
+async def get_leadership_posts(p: ConsolePrincipal = Depends(require_console_access),
+                               s: AsyncSession = Depends(get_session)):
+    return await _leadership_bundle(s, p.user.tenant_id)
+
+
+@router.post("/leadership-posts")
+async def create_leadership_post(body: dict = Body(...),
+                                 p: ConsolePrincipal = Depends(require_console_access),
+                                 s: AsyncSession = Depends(get_session)):
+    body = _body(body)
+    _unknown(body, {"title", "body", "author", "posted_on", "link_url", "active"})
+    fields = _post_fields(body, creating=True)
+    row = IntranetLeadershipPost(
+        tenant_id=p.user.tenant_id,
+        title=fields["title"] or "",
+        body=fields["body"] or "",
+        author=fields["author"] or "",
+        posted_on=fields["posted_on"],
+        link_url=fields["link_url"],
+        active=_bool(body, "active", True),
+    )
+    s.add(row)
+    pending = await _record_mutation(
+        s, p, action="config.leadership_post.created", category="Leadership",
+        summary=f"Created leadership post {row.title}", target_type="leadership_post",
+        target_id=row.id, entity_type="leadership_post", entity_id=row.id, change_kind="created")
+    return _with_pending(_leadership_post(row), pending)
+
+
+@router.patch("/leadership-posts/{post_id}")
+async def patch_leadership_post(post_id: uuid.UUID, body: dict = Body(...),
+                                p: ConsolePrincipal = Depends(require_console_access),
+                                s: AsyncSession = Depends(get_session)):
+    row = await _one(s, IntranetLeadershipPost, p.user.tenant_id, post_id)
+    body = _body(body)
+    _unknown(body, {"title", "body", "author", "posted_on", "link_url", "active"})
+    if "title" in body:
+        row.title = _text(body, "title", required=True, max_len=160) or row.title
+    if "body" in body:
+        row.body = _text(body, "body", required=True, max_len=2000) or row.body
+    if "author" in body:
+        row.author = _text(body, "author", required=True, max_len=80) or row.author
+    if "posted_on" in body:
+        posted = _date_value(body, "posted_on")
+        if posted is None:
+            _unprocessable("posted_on", "Required.")
+        row.posted_on = posted
+    if "link_url" in body:
+        if body.get("link_url") in (None, ""):
+            row.link_url = None
+        else:
+            row.link_url = _https_url(body, "link_url", required=True)
+    if "active" in body:
+        row.active = bool(_bool(body, "active"))
+    row.draft_dirty = True
+    pending = await _record_mutation(
+        s, p, action="config.leadership_post.updated", category="Leadership",
+        summary=f"Updated leadership post {row.title}", target_type="leadership_post",
+        target_id=row.id, entity_type="leadership_post", entity_id=row.id)
+    return _with_pending(_leadership_post(row), pending)
 
 
 @router.get("/calendar-categories")

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  continueCourse, experiencedCourse, firstName, greeting, homeRows, onboardingSteps,
-  onboardingSummary, quickTools, requiredTraining, wtdToday,
+  continueCourse, experiencedCourse, firstName, greeting, homeRows, homeSectionVisible,
+  leadershipPosts, onboardingSteps, onboardingSummary, postDate, quickTools, requiredTraining,
+  thisWeekItems, wtdToday,
 } from "./home.js";
 
 const at = (h) => new Date(2026, 0, 5, h, 0);
@@ -60,16 +61,53 @@ test("first 30 days: the first step left is singled out, and nothing is until pr
   assert.equal(onboardingSummary(items, { a: true, b: true, c: true }).next, null);
 });
 
-test("required training, today's blocks and the first six tools come from the workspace's own data", () => {
+test("required training, today's blocks and the first nine tools come from the workspace's own data", () => {
   const courses = [course("a", ["a1", "a2"], { required_for_onboarding: true }), course("b", ["b1"])];
   const req = requiredTraining(courses, { a1: true });
   assert.deepEqual(req.map((r) => [r.course.id, r.p.complete, r.p.total]), [["a", 1, 2]]);
+  const tools = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ key: `t${n}` }));
   const config = { content: { wtd: { run: { blocks: [{ key: "x" }, { key: "y" }] } },
-    tool_groups: [{ tools: [1, 2, 3, 4].map((n) => ({ key: `t${n}` })) }, { tools: [5, 6, 7].map((n) => ({ key: `t${n}` })) }] } };
+    tool_groups: [{ tools: tools.slice(0, 4) }, { tools: tools.slice(4) }] } };
   assert.deepEqual(wtdToday(config, { blocks: { x: true } }),
     { total: 2, done: 1, next: { key: "y" } });
-  assert.deepEqual(quickTools(config).map((t) => t.key), ["t1", "t2", "t3", "t4", "t5", "t6"]);
+  assert.deepEqual(quickTools(config).map((t) => t.key),
+    ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"]);
   assert.deepEqual(wtdToday({}, {}), { total: 0, done: 0, next: null });
+});
+
+test("leadership and this week use real rows only, and disappear when there are none", () => {
+  assert.deepEqual(leadershipPosts({}), []);
+  assert.deepEqual(leadershipPosts({ content: { leadership_posts: [{ title: " ", body: "Hi" }] } }), []);
+  const kept = leadershipPosts({ content: { leadership_posts: [
+    { id: "1", title: "Moved", body: "Thursday.", author: "Spring" },
+  ] } });
+  assert.equal(kept.length, 1);
+  assert.equal(postDate("2026-08-20", new Date(2026, 7, 1)), "Aug 20");
+  assert.equal(postDate("2025-08-20", new Date(2026, 7, 1)), "Aug 20, 2025");
+  assert.equal(postDate(""), "");
+
+  const wednesday = new Date(2026, 11, 2);
+  const config = { content: {
+    courses: [{ id: "c1", lessons: [
+      { id: "l1", kind: "live", title: "Contracts clinic", meets: "Tuesdays and Thursdays, 9am" },
+      { id: "l2", kind: "live", title: "No day", meets: "See you there, in the sun" },
+      { id: "l3", kind: "video", title: "Recording", meets: "Mondays, 8am" },
+    ] }],
+    wtd: { run: { blocks: [{ key: "b1", title: "Prospecting", minutes: 25 }, { key: "b2", title: " " }] } },
+  } };
+  const week = thisWeekItems(config, wednesday);
+  assert.deepEqual(week.map((item) => [item.day, item.title, item.time]), [
+    ["Tue", "Contracts clinic", "9:00am"],
+    ["Wed", "Prospecting", "25 min"],
+    ["Thu", "Contracts clinic", "9:00am"],
+  ]);
+  assert.equal(week[0].href, "/training/c1/l1");
+  assert.equal(week[1].href, "/wtd");
+  assert.deepEqual(thisWeekItems({ content: {} }, wednesday), []);
+  assert.equal(homeSectionVisible("leadership", {}), false);
+  assert.equal(homeSectionVisible("this_week", { content: {} }, wednesday), false);
+  assert.equal(homeSectionVisible("quick_launch", {}), true);
+  assert.equal(homeSectionVisible("this_week", config, wednesday), true);
 });
 
 test("an experienced home offers the course in progress, not an unstarted onboarding course", () => {

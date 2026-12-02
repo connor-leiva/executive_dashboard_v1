@@ -37,8 +37,10 @@ DEFAULT_NAV_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
 NAV_IDS = tuple(i for _, items in DEFAULT_NAV_GROUPS for i in items)
 NEVER_HIDDEN = {"home"}            # Home is never hideable from the menu (spec 5.2)
 
-HOME_SECTIONS = ("continue", "first30", "numbers", "sunburst", "needs_you", "wtd", "quick_launch")
-DEFAULT_HOME_ORDER = ("continue", "first30", "numbers", "needs_you", "wtd", "quick_launch")
+HOME_SECTIONS = ("continue", "first30", "numbers", "sunburst", "needs_you", "wtd", "quick_launch",
+                  "leadership", "this_week")
+DEFAULT_HOME_ORDER = ("continue", "first30", "numbers", "needs_you", "wtd", "quick_launch",
+                      "leadership", "this_week")
 OPT_IN_HOME = set(HOME_SECTIONS) - set(DEFAULT_HOME_ORDER)      # {"sunburst"}
 
 RAIL_DEFAULTS = ("expanded", "collapsed")

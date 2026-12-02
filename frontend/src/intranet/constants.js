@@ -310,6 +310,8 @@ export const HOME_SECTIONS = [
   { key: "needs_you", label: "Needs you today", source: "From Follow Up Boss" },
   { key: "wtd", label: "Win the Day progress", source: "Today's blocks" },
   { key: "quick_launch", label: "Quick launch", source: "Pinned tools" },
+  { key: "leadership", label: "From Leadership", source: "Posts from the console" },
+  { key: "this_week", label: "This Week", source: "Live lessons and today's blocks" },
 ];
 
 export const RAIL_DEFAULTS = [

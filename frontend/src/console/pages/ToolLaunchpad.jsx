@@ -32,6 +32,8 @@ function formFromTile(tile, roles) {
     tile_group: tile?.tile_group || DEFAULT_TILE_GROUP,
     url: tile?.url || "",
     auth_type: tile?.auth_type || DEFAULT_TILE_AUTH,
+    description: tile?.description || "",
+    sign_in_label: tile?.sign_in_label || "",
     active: tile?.active ?? true,
     role_ids: tile?.role_ids || roles.map((role) => role.id),
   };
@@ -48,6 +50,8 @@ function tilePayload(form) {
     tile_group: form.tile_group.trim() || DEFAULT_TILE_GROUP,
     url: form.url.trim(),
     auth_type: form.auth_type,
+    description: form.description.trim() || null,
+    sign_in_label: form.sign_in_label.trim() || null,
     active: Boolean(form.active),
   };
 }
@@ -108,7 +112,8 @@ function PreviewTile({ tile }) {
       <span className="tile-mark">{tile.logo_key ? tile.logo_key.slice(0, 2).toUpperCase() : initials(tile.name)}</span>
       <span>
         <strong>{tile.name}</strong>
-        <small>{tile.tile_group} - {tile.auth_type}</small>
+        <small>{tile.description || tile.tile_group}</small>
+        {tile.sign_in_tag ? <small>{tile.sign_in_tag}</small> : null}
       </span>
     </a>
   );
@@ -297,6 +302,23 @@ export default function ToolLaunchpad({ selectedRole, preview, previewLoading })
                   <option key={option.key} value={option.key}>{option.label}</option>
                 ))}
               </select>
+            </Field>
+            <Field label={COPY.launchpadDescription}>
+              <textarea
+                value={form.description}
+                maxLength={280}
+                rows={3}
+                onChange={(event) => updateField("description", event.target.value)}
+              />
+            </Field>
+            <Field label={COPY.launchpadSignIn}>
+              <input
+                value={form.sign_in_label}
+                maxLength={40}
+                placeholder={COPY.launchpadSignInPlaceholder}
+                onChange={(event) => updateField("sign_in_label", event.target.value)}
+              />
+              <small>{COPY.launchpadSignInHint}</small>
             </Field>
             <label className="tile-active">
               <input

@@ -10,6 +10,7 @@ import {
   createPageSection,
   createSop,
   createSopCategory,
+  createLeadershipPost,
   createTile,
   deleteCalendarCategory,
   deleteCourse,
@@ -51,6 +52,7 @@ import {
   getSopReaders,
   getSopSuggestions,
   getSopVersions,
+  getLeadershipPosts,
   getTiles,
   getWorkspace,
   getWtdLists,
@@ -96,6 +98,7 @@ import {
   patchSlack,
   patchSop,
   patchSopCategory,
+  patchLeadershipPost,
   patchTile,
   patchWorkspace,
   patchWtdList,
@@ -148,6 +151,7 @@ export const keys = {
   permissions: ["console", "permissions"],
   roles: ["console", "roles"],
   tiles: ["console", "tiles"],
+  leadershipPosts: ["console", "leadership-posts"],
   courses: ["console", "courses"],
   course: (courseId) => ["console", "courses", courseId],
   sopCategories: ["console", "sop-categories"],
@@ -201,6 +205,11 @@ function invalidateAi(queryClient) {
   queryClient.invalidateQueries({ queryKey: keys.ai });
   queryClient.invalidateQueries({ queryKey: keys.contentGaps });
   queryClient.invalidateQueries({ queryKey: ["console", "preview"] });
+}
+
+function invalidateLeadership(queryClient) {
+  invalidateOverview(queryClient);
+  queryClient.invalidateQueries({ queryKey: keys.leadershipPosts });
 }
 
 function invalidateLaunchpad(queryClient) {
@@ -730,6 +739,30 @@ export function useSavePermissions() {
       invalidateOverview(queryClient);
       queryClient.invalidateQueries({ queryKey: keys.permissions });
     },
+  });
+}
+
+export function useLeadershipPosts(enabled) {
+  return useQuery({
+    queryKey: keys.leadershipPosts,
+    queryFn: getLeadershipPosts,
+    enabled,
+  });
+}
+
+export function useCreateLeadershipPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createLeadershipPost,
+    onSuccess: () => invalidateLeadership(queryClient),
+  });
+}
+
+export function usePatchLeadershipPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, body }) => patchLeadershipPost(postId, body),
+    onSuccess: () => invalidateLeadership(queryClient),
   });
 }
 

@@ -148,6 +148,110 @@ export function experiencedCourse(courses, done) {
 }
 
 /** The first tools the workspace configured, in its own order: Quick launch has no list of its own. */
-export function quickTools(config, limit = 6) {
+export const QUICK_LAUNCH_LIMIT = 9;
+
+export function quickTools(config, limit = QUICK_LAUNCH_LIMIT) {
   return (config?.content?.tool_groups || []).flatMap((g) => g.tools || []).slice(0, limit);
+}
+
+/* ─── from leadership, this week ──────────────────────────────────────────────────────────── */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Aug 20", or with the year when it is not the viewer's year. Empty when the date is missing. */
+export function postDate(iso, now = new Date()) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+  const label = `${MONTHS[month - 1]} ${day}`;
+  return year === now.getFullYear() ? label : `${label}, ${year}`;
+}
+
+/** Published posts, already filtered by the server. A blank title or body is not a post. */
+export function leadershipPosts(config) {
+  return (config?.content?.leadership_posts || []).filter((post) =>
+    String(post?.title || "").trim() && String(post?.body || "").trim());
+}
+
+/* Weekday names a live lesson's free-text "meets" line can name. A line with no weekday is not
+   placed on a day: inventing one would put a class on the wrong morning. */
+const WEEKDAYS = [
+  { index: 0, label: "Sun", re: /\bsundays?\b/i },
+  { index: 1, label: "Mon", re: /\bmondays?\b|\bmon\b/i },
+  { index: 2, label: "Tue", re: /\btuesdays?\b|\btues\b|\btue\b/i },
+  { index: 3, label: "Wed", re: /\bwednesdays?\b|\bwed\b/i },
+  { index: 4, label: "Thu", re: /\bthursdays?\b|\bthurs\b|\bthu\b/i },
+  { index: 5, label: "Fri", re: /\bfridays?\b|\bfri\b/i },
+  { index: 6, label: "Sat", re: /\bsaturdays?\b|\bsat\b/i },
+];
+
+function clockOf(text) {
+  const match = String(text || "").match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i);
+  if (!match) return { label: "", minutes: null };
+  const hour = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  if (hour < 1 || hour > 12 || minute > 59) return { label: "", minutes: null };
+  const pm = match[3].toLowerCase().startsWith("p");
+  return {
+    label: `${hour}:${String(minute).padStart(2, "0")}${pm ? "pm" : "am"}`,
+    minutes: ((hour % 12) + (pm ? 12 : 0)) * 60 + minute,
+  };
+}
+
+function weekOrder(index) {
+  return (index + 6) % 7;
+}
+
+/** This week's rows: live lessons whose meets line names a weekday, and today's Win the Day
+ *  blocks. The calendar embed has no event list, so it contributes nothing. Empty means hide. */
+export function thisWeekItems(config, now = new Date()) {
+  const items = [];
+  (config?.content?.courses || []).forEach((course) => {
+    (course.lessons || []).forEach((lesson) => {
+      if ((lesson.kind || "") !== "live") return;
+      const meets = String(lesson.meets || "");
+      const days = WEEKDAYS.filter((day) => day.re.test(meets));
+      if (!days.length) return;
+      const clock = clockOf(meets);
+      const title = String(lesson.title || "").trim();
+      if (!title) return;
+      days.forEach((day) => {
+        items.push({
+          key: `lesson:${lesson.id}:${day.label}`,
+          day: day.label,
+          order: weekOrder(day.index),
+          minutes: clock.minutes === null ? 24 * 60 : clock.minutes,
+          time: clock.label,
+          title,
+          href: course.id && lesson.id ? `/training/${course.id}/${lesson.id}` : "",
+        });
+      });
+    });
+  });
+  const today = WEEKDAYS[now.getDay()];
+  (config?.content?.wtd?.run?.blocks || []).forEach((block, i) => {
+    const title = String(block?.title || "").trim();
+    if (!title) return;
+    const minutes = Number(block.minutes);
+    items.push({
+      key: `block:${block.key || i}`,
+      day: today.label,
+      order: weekOrder(today.index),
+      minutes: 24 * 60 + (Number.isFinite(minutes) ? minutes : 0),
+      time: Number.isFinite(minutes) && minutes > 0 ? `${minutes} min` : "",
+      title,
+      href: "/wtd",
+    });
+  });
+  return items.sort((a, b) => a.order - b.order || a.minutes - b.minutes || a.title.localeCompare(b.title));
+}
+
+/** Leadership and This Week take no space when they have nothing real to show. */
+export function homeSectionVisible(key, config, now = new Date()) {
+  if (key === "leadership") return leadershipPosts(config).length > 0;
+  if (key === "this_week") return thisWeekItems(config, now).length > 0;
+  return true;
 }

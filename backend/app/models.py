@@ -1007,6 +1007,10 @@ class IntranetLaunchpadTile(Base):
     tile_group: Mapped[str] = mapped_column(Text)
     url: Mapped[str] = mapped_column(Text)
     auth_type: Mapped[str] = mapped_column(Text)
+    # One line under the name on the launchpad card. Null means the card has no description.
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Overrides the tag derived from auth_type ("SSO", "Invite", "Own login"). Null uses that.
+    sign_in_label: Mapped[str | None] = mapped_column(Text, nullable=True)
     sort: Mapped[int] = mapped_column(SmallInteger)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -1018,6 +1022,29 @@ class IntranetLaunchpadTile(Base):
         CheckConstraint("auth_type IN ('SSO','Deeplink','Invite','Link')",
                         name="ck_intranet_launchpad_auth_type"),
     )
+
+
+class IntranetLeadershipPost(Base):
+    """A note from leadership on Home.
+
+    The card is hidden when no active, published post exists. There is no sample copy: an empty
+    table is an empty Home. Inactive is how a post comes off Home; the row stays.
+    """
+    __tablename__ = "intranet_leadership_post"
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("tenant.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    author: Mapped[str] = mapped_column(Text)
+    posted_on: Mapped[date] = mapped_column(Date)
+    link_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    draft_dirty: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class IntranetLaunchpadTileRole(Base):

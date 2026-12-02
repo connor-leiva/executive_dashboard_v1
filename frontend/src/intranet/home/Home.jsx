@@ -2,7 +2,8 @@
  *
  * A greeting, then the workspace's sections in the workspace's order (appearance.home, set from the
  * console's Layout tab): Continue learning, Your first 30 days, My numbers, Sunburst, Needs you
- * today, Win the Day and Quick launch. A section that is switched off is not rendered, so it makes
+ * today, Win the Day, Quick launch, From Leadership and This Week. A section that is switched off,
+ * or that has nothing real to show, is not rendered, so it makes
  * no request. Sunburst's band is opt-in and keeps its own look (spec 5.2): the board shows its
  * place and copy, not its styling.
  *
@@ -30,8 +31,8 @@ import { RosterNotice, useLocalNow } from "../ui.jsx";
 import { useAppearance, useIntro } from "../useAppearance.js";
 import { logoFor } from "../vendor-logos.js";
 import {
-  continueCourse, experiencedCourse, firstName, greeting, homeRows, onboardingSummary, quickTools,
-  wtdToday,
+  continueCourse, experiencedCourse, firstName, greeting, homeRows, homeSectionVisible,
+  leadershipPosts, onboardingSummary, postDate, quickTools, thisWeekItems, wtdToday,
 } from "./home.js";
 import "./home.css";
 
@@ -366,6 +367,53 @@ function QuickLaunchCard({ config }) {
   );
 }
 
+function LeadershipCard({ config }) {
+  const posts = leadershipPosts(config);
+  if (!posts.length) return null;
+  const now = new Date();
+  return (
+    <section className="ut-hm-card ut-hm-pad ut-hm-posts">
+      <h2>From Leadership</h2>
+      {posts.map((post) => (
+        <article key={post.id} className="ut-hm-post">
+          {post.url
+            ? <a href={post.url} target="_blank" rel="noreferrer noopener">{post.title}</a>
+            : <strong>{post.title}</strong>}
+          <p>{post.body}</p>
+          <span className="ut-hm-byline">
+            <span className="ut-eb">{post.author}</span>
+            {postDate(post.posted_on, now) ? <span>{postDate(post.posted_on, now)}</span> : null}
+          </span>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function ThisWeekCard({ config }) {
+  const items = thisWeekItems(config, new Date());
+  if (!items.length) return null;
+  return (
+    <section className="ut-hm-card ut-hm-pad ut-hm-week">
+      <h2>This Week</h2>
+      <div>
+        {items.map((item) => {
+          const inner = (
+            <>
+              <span className="ut-hm-week-day">{item.day}</span>
+              <span className="ut-hm-week-title">{item.title}</span>
+              {item.time ? <span className="ut-hm-week-time">{item.time}</span> : null}
+            </>
+          );
+          return item.href
+            ? <NavLink key={item.key} to={item.href} className="ut-hm-week-row">{inner}</NavLink>
+            : <div key={item.key} className="ut-hm-week-row">{inner}</div>;
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function Home({ config, wtd, training, trainingLoaded, onboarding, onboardingLoaded = true, me, canConfigure }) {
   const now = useLocalNow();
   const appearance = useAppearance();
@@ -393,6 +441,8 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
     needs_you: () => <NeedsYouCard me={me} canConfigure={canConfigure} label={label("follow-ups")} />,
     wtd: () => <WtdCard config={config} wtd={wtd} label={label("wtd")} />,
     quick_launch: () => <QuickLaunchCard config={config} />,
+    leadership: () => <LeadershipCard config={config} />,
+    this_week: () => <ThisWeekCard config={config} />,
   };
 
   return (
@@ -411,7 +461,7 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
 
       <RosterNotice config={config} canConfigure={canConfigure} />
 
-      {homeRows(homeSections(appearance)).map((row) => (row.type === "wide" ? (
+      {homeRows(homeSections(appearance).filter((key) => homeSectionVisible(key, config, new Date()))).map((row) => (row.type === "wide" ? (
         <div key={row.key} className="ut-hm-section" data-section={row.key}>{render[row.key]()}</div>
       ) : (
         <div key={row.columns.map((c) => c.keys.join("+")).join("|")} className={`ut-hm-row${row.flat ? " flat" : ""}`}>

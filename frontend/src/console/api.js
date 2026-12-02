@@ -458,6 +458,9 @@ export const patchTile = (tileId, body) => consoleSend("PATCH", `/tiles/${tileId
 export const deleteTile = (tileId) => consoleSend("DELETE", `/tiles/${tileId}`);
 export const putTileRoles = (tileId, body) => consoleSend("PUT", `/tiles/${tileId}/roles`, body);
 export const putTileOrder = (body) => consoleSend("PUT", "/tiles/order", body);
+export const getLeadershipPosts = () => consoleGet("/leadership-posts");
+export const createLeadershipPost = (body) => consoleSend("POST", "/leadership-posts", body);
+export const patchLeadershipPost = (postId, body) => consoleSend("PATCH", `/leadership-posts/${postId}`, body);
 export const getCalendarCategories = () => consoleGet("/calendar-categories");
 export const createCalendarCategory = (body) => consoleSend("POST", "/calendar-categories", body);
 export const patchCalendarCategory = (categoryId, body) => consoleSend("PATCH", `/calendar-categories/${categoryId}`, body);

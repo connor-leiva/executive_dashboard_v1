@@ -32,6 +32,7 @@ import AiAssistant from "./pages/AiAssistant.jsx";
 import AuditLog from "./pages/AuditLog.jsx";
 import BrandIdentity from "./pages/BrandIdentity.jsx";
 import Integrations from "./pages/Integrations.jsx";
+import Leadership from "./pages/Leadership.jsx";
 import MarketingRequests from "./pages/MarketingRequests.jsx";
 import Overview from "./pages/Overview.jsx";
 import RolesPermissions from "./pages/RolesPermissions.jsx";
@@ -461,6 +462,7 @@ export default function Console() {
               />
             )}
           />
+          <Route path="/leadership" element={<Leadership />} />
           <Route path="/pages" element={<Pages />} />
           <Route path="/calendar" element={<TeamCalendar />} />
           <Route path="/integrations" element={<Integrations />} />

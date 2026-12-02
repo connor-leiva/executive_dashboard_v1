@@ -17,6 +17,7 @@ from .. import plans
 from ..db import get_session
 from ..deps import current_user, require_role
 from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTileRole,
+                      IntranetLeadershipPost,
                       IntranetLesson, IntranetMarketingAttachment, IntranetMarketingRequest,
                       IntranetMarketingSetting, IntranetMember, IntranetRole, IntranetSop,
                       IntranetCourseRole, IntranetCourseSection, IntranetCourseEnrolment,
@@ -30,9 +31,9 @@ from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTi
                       IntranetDirectorySetting, Tenant, User,
                       Agent)
 from ..services import (binder_storage, course_sections, download_names, follow_ups,
-                        home_audience, intranet_assistant, lesson_media, lesson_richtext,
-                        lesson_video, mailer, member_numbers, portal_appearance, sop_library,
-                        sunburst, uploads, whos_who, wtd_playbook)
+                        home_audience, intranet_assistant, launchpad, lesson_media,
+                        lesson_richtext, lesson_video, mailer, member_numbers, portal_appearance,
+                        sop_library, sunburst, uploads, whos_who, wtd_playbook)
 from ..services.inheritance import dashboard_connections
 from ..services import member_identity
 from ..services.portal_palette import public_palette
@@ -577,7 +578,16 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
     for tile in visible:
         groups.setdefault(tile.tile_group or "Tools", []).append(
             {"key": str(tile.id), "name": tile.name, "url": tile.url,
-             "auth_type": tile.auth_type})
+             "auth_type": tile.auth_type,
+             "description": tile.description,
+             "sign_in_tag": launchpad.sign_in_tag(tile.auth_type, tile.sign_in_label)})
+
+    posts = (await s.execute(select(IntranetLeadershipPost).where(
+        IntranetLeadershipPost.tenant_id == tenant_id,
+        IntranetLeadershipPost.active.is_(True),
+        published(IntranetLeadershipPost),
+    ).order_by(IntranetLeadershipPost.posted_on.desc(),
+               IntranetLeadershipPost.created_at.desc()).limit(5))).scalars().all()
 
     # Handouts for every lesson in one query rather than per lesson. `published` is applied here
     # like every other content type -- a draft handout on a live lesson would otherwise be visible
@@ -607,6 +617,12 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
         "on_roster": member is not None,
         "tool_groups": [{"id": name.lower().replace(" ", "_"), "label": name, "tools": items}
                         for name, items in groups.items()],
+        "leadership_posts": [{
+            "id": str(post.id), "title": post.title, "body": post.body,
+            "author": post.author,
+            "posted_on": post.posted_on.isoformat() if post.posted_on else None,
+            "url": post.link_url or None,
+        } for post in posts],
         # THE PAGE, READY TO DRAW (services/wtd_playbook): counts filled in, lists numbered,
         # grouped and linked, scripts joined, and this person's targets for today worked out --
         # on the server, so the on-ramp is counted in the office's calendar, not the browser's.

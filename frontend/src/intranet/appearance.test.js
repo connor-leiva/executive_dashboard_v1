@@ -11,7 +11,7 @@ import { buildNav } from "./shell/nav.js";
 
 test("an empty appearance is the product's defaults, and Sunburst is not on Home", () => {
   assert.deepEqual(homeSections({}),
-    ["continue", "first30", "numbers", "needs_you", "wtd", "quick_launch"]);
+    ["continue", "first30", "numbers", "needs_you", "wtd", "quick_launch", "leadership", "this_week"]);
   assert.equal(homeLayout({}).find((s) => s.key === "sunburst").on, false);
   assert.equal(navLabel({}, "sops"), "SOPs");
   assert.equal(introFor({}, "intro.training"), INTRO_DEFAULTS["intro.training"]);
@@ -27,7 +27,7 @@ test("an empty appearance is the product's defaults, and Sunburst is not on Home
 test("Sunburst shows only where a workspace put it in its order, and hidden beats order", () => {
   const on = { home: { order: ["continue", "first30", "numbers", "sunburst", "needs_you", "wtd", "quick_launch"], hidden: [] } };
   assert.deepEqual(homeSections(on),
-    ["continue", "first30", "numbers", "sunburst", "needs_you", "wtd", "quick_launch"]);
+    ["continue", "first30", "numbers", "sunburst", "needs_you", "wtd", "quick_launch", "leadership", "this_week"]);
   assert.equal(homeSections({ home: { order: on.home.order, hidden: ["sunburst"] } }).includes("sunburst"), false);
   // A workspace that reordered its Home but never added Sunburst does not get it.
   assert.equal(homeSections({ home: { order: ["numbers", "continue"] } }).includes("sunburst"), false);
@@ -36,7 +36,7 @@ test("Sunburst shows only where a workspace put it in its order, and hidden beat
 test("Home keeps the workspace's order and fills in sections it never placed", () => {
   const layout = homeLayout({ home: { order: ["quick_launch", "numbers"], hidden: ["wtd"] } });
   assert.deepEqual(layout.map((s) => s.key),
-    ["quick_launch", "numbers", "continue", "first30", "needs_you", "wtd", "sunburst"]);
+    ["quick_launch", "numbers", "continue", "first30", "needs_you", "wtd", "leadership", "this_week", "sunburst"]);
   assert.deepEqual(layout.filter((s) => !s.on).map((s) => s.key), ["wtd", "sunburst"]);
   assert.deepEqual(homeSections({ home: { order: ["nope", "numbers", "numbers"] } })[0], "numbers");
 });

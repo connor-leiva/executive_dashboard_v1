@@ -604,19 +604,21 @@ function ToolCard({ tool }) {
   const logo = logoFor(tool.name);
   const body = (
     <>
-      <span className="ut-tool-mark">
-        {tool.name.slice(0, 2)}
-        {logo ? <span style={{ backgroundImage: `url(${logo})` }} /> : null}
-      </span>
-      <div>
-        <strong>{tool.name}</strong>
-        <em>{tool.url ? "Open tool" : "No destination set"}</em>
+      <div className="ut-tool-top">
+        <span className="ut-tool-mark">
+          {tool.name.slice(0, 2)}
+          {logo ? <span style={{ backgroundImage: `url(${logo})` }} /> : null}
+        </span>
+        {tool.sign_in_tag ? <span className="ut-tool-tag">{tool.sign_in_tag}</span> : null}
       </div>
+      <strong>{tool.name}</strong>
+      {tool.description ? <p>{tool.description}</p> : null}
+      <span className="ut-tool-open">{tool.url ? "Open" : "No destination set"}</span>
     </>
   );
   return tool.url
-    ? <a className="ut-quick-card" href={tool.url} target="_blank" rel="noreferrer">{body}</a>
-    : <div className="ut-quick-card muted">{body}</div>;
+    ? <a className="ut-tool-card" href={tool.url} target="_blank" rel="noreferrer">{body}</a>
+    : <div className="ut-tool-card muted">{body}</div>;
 }
 
 function Tools({ config, canConfigure }) {
