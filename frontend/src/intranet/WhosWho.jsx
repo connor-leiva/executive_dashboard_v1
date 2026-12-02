@@ -17,9 +17,8 @@ import { useGroupLabel, useLabel } from "./useAppearance.js";
  * /intranet/directory/:id for a profile (services/whos_who).
  *
  * WHERE THE MOCKUP IS A PICTURE (spec 7.3): Agents can be expanded ("Show all"), an agent card
- * opens that person's profile, and the headings follow each person's pronoun. The agents grid
- * keeps the mockup's initials rather than photos -- a photo there would be one full-size fetch
- * per agent, for a 44px circle. */
+ * opens that person's profile. A photo shows wherever the roster has one; initials are the
+ * fallback, including while the photo is still loading. */
 
 function initials(name) {
   const parts = (name || "").trim().split(/\s+/).filter(Boolean);
@@ -40,10 +39,8 @@ const isWeb = (url) => /^https?:\/\//i.test(url || "");
    sends none. Nothing until it arrives; `fallback` for somebody with no photo at all. */
 function Photo({ person, className, fallback = null }) {
   const src = useAuthedImage(person.photo_url || null, getBlob);
-  if (!person.photo_url) return fallback;
-  return src
-    ? <img className={className} src={src} alt="" style={{ objectPosition: person.photo_focus || "50% 12%" }} />
-    : null;
+  if (!src) return fallback;
+  return <img className={className} src={src} alt="" style={{ objectPosition: person.photo_focus || "50% 12%" }} />;
 }
 
 function Head({ intro }) {
@@ -113,7 +110,10 @@ function Agent({ person, onOpen }) {
   const tag = person.is_you ? "You" : person.tag;
   return (
     <button type="button" className="ut-who-agent" onClick={onOpen}>
-      <span className="ut-who-initials">{initials(person.name)}</span>
+      <span className="ut-who-initials">
+        <Photo person={person} className="ut-who-face"
+               fallback={<span>{initials(person.name)}</span>} />
+      </span>
       <span className="ut-who-agent-text">
         <span className="ut-who-agent-name">{person.name}</span>
         {agentLine(person) ? <span className="ut-who-agent-line">{agentLine(person)}</span> : null}

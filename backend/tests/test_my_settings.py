@@ -212,6 +212,17 @@ async def test_a_photo_is_re_encoded_stored_and_can_be_taken_down_again():
             key = (await s.get(IntranetMember, me["id"])).photo_key
         assert key and key.endswith(".jpg"), "stored re-encoded as JPEG, never as sent"
 
+        got = await c.get("/api/v1" + r.json()["photo_url"], headers=_H(me["token"], ws["host"]))
+        assert got.status_code == 200, got.text
+        assert got.headers["content-type"].startswith("image/")
+
+        async with SessionLocal() as s:
+            row = await s.get(IntranetMember, me["id"])
+            row.directory_placement = "hidden"
+            await s.commit()
+        hidden = await c.get("/api/v1" + r.json()["photo_url"], headers=_H(me["token"], ws["host"]))
+        assert hidden.status_code == 200, "a hidden member still sees the photo they saved"
+
         r = await c.delete("/api/v1/intranet/me/photo", headers=_H(me["token"], ws["host"]))
         assert r.status_code == 200 and r.json()["photo_url"] is None
 

@@ -212,11 +212,16 @@ function ListCard({ item, kind, today, change, readOnly }) {
   const on = Boolean(today.lists[item.id]);
   const minutes = today.minutes[item.id] ?? "";
   const toggle = () => change((d) => ({ ...d, lists: { ...d.lists, [item.id]: !d.lists[item.id] } }));
+  const onRow = (event) => {
+    if (readOnly) return;
+    if (event.target.closest("a, input, button")) return;
+    toggle();
+  };
   const setMinutes = (value) => change((d) => ({
     ...d, minutes: { ...d.minutes, [item.id]: value.replace(/[^0-9]/g, "").slice(0, 3) },
   }));
   return (
-    <div id={`list-${item.no}`} className={`ut-wtd-list ${on ? "done" : ""}`}>
+    <div id={`list-${item.no}`} className={`ut-wtd-list ${on ? "done" : ""}`} onClick={onRow}>
       <button type="button" className="ut-wtd-check" aria-pressed={on}
               aria-label={`${item.name}: worked today`} aria-disabled={readOnly || undefined}
               onClick={toggle}>{on ? "✓" : ""}</button>
@@ -469,7 +474,7 @@ function Tools({ wtd }) {
 
 // ── the page ──────────────────────────────────────────────────────────────────────────────
 
-export default function WinTheDay({ state, setState, config, canConfigure }) {
+export default function WinTheDay({ state, setState, saveError, config, canConfigure }) {
   // The workspace's own name for this page (the console's Wording tab), over the playbook's.
   const ownTitle = useOwnLabel("wtd");
   const wtd = config?.content?.wtd;
@@ -543,6 +548,8 @@ export default function WinTheDay({ state, setState, config, canConfigure }) {
         </div>
       ) : null}
 
+      {saveError ? <p className="ut-wtd-save-error" role="status">{saveError}</p> : null}
+      {readOnly ? <p className="ut-wtd-save-error">This support view does not save progress. Sign in as yourself to check off a list.</p> : null}
       <nav className="ut-wtd-tabs" aria-label="Win the Day">
         {wtd.tabs.map((t) => (
           <button key={t.key} type="button" className={t.key === active ? "on" : ""}

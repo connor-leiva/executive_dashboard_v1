@@ -9,16 +9,16 @@
  * screen readers and shown in a tooltip on hover or keyboard focus.
  *
  * "Ask" is a top-bar button only, and Ctrl K (or Cmd K) opens it from anywhere. "My settings" is in
- * the account menu. "Viewing as" is one control. */
+ * the account menu. There is no role switcher in this bar. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import { API_BASE, endViewAs, fileUrl, getJSON, logout, putJSON, viewingAs } from "../../api.js";
+import { API_BASE, endViewAs, fileUrl, getBlob, getJSON, logout, putJSON, viewingAs } from "../../api.js";
+import { useAuthedImage } from "../../useAuthedImage.js";
 import { assistantName, railStartsCollapsed } from "../appearance.js";
 import { displayName, initials } from "../people.js";
 import { search as search_ } from "../search.js";
-import { restoreRoleView, roleViewStorageKey } from "../training.js";
 import { useAppearance } from "../useAppearance.js";
 import { Icon } from "./icons.jsx";
 import { VENDOR_READY, activeIdForPath, buildNav, routeFor } from "./nav.js";
@@ -165,7 +165,8 @@ function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onTog
   );
 }
 
-function AccountMenu({ name, role }) {
+function AccountMenu({ name, role, photoUrl }) {
+  const photo = useAuthedImage(photoUrl || null, getBlob);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -191,7 +192,9 @@ function AccountMenu({ name, role }) {
     <div className="ut-account" ref={box}>
       <button className="ut-profile" type="button" aria-haspopup="menu" aria-expanded={open}
               aria-label={`Account menu for ${name || "you"}`} onClick={() => setOpen((v) => !v)}>
-        <span className="ut-profile-avatar" aria-hidden="true">{initials(name)}</span>
+        <span className="ut-profile-avatar" aria-hidden="true">
+          {photo ? <img src={photo} alt="" /> : initials(name)}
+        </span>
         <span className="ut-profile-text">
           <strong>{name}</strong>
           <em>{role}</em>
@@ -252,32 +255,8 @@ function SearchBox({ config }) {
   );
 }
 
-/* The workspace's own roles, one control. A saved preview survives a reload only for somebody
-   allowed to switch; a support view never stores one. */
-function useRoleView(config) {
-  const roleOptions = (config?.content?.roles || []).map((r) => r.name);
-  const myRoleName = (config?.content?.roles || [])
-    .find((r) => r.key === config?.content?.my_role)?.name || null;
-  const canToggleRoles = roleOptions.length > 1 && !viewingAs();
-  const roleKey = roleViewStorageKey(typeof window !== "undefined" ? window.location.host : "");
-  const [roleView, setRoleView] = useState(null);
-  useEffect(() => {
-    let saved = null;
-    if (canToggleRoles) {
-      try { saved = window.localStorage.getItem(roleKey); } catch { saved = null; }
-    }
-    setRoleView((prev) => (
-      prev && roleOptions.includes(prev)
-        ? prev
-        : restoreRoleView(saved, roleOptions, myRoleName, canToggleRoles)
-    ));
-  }, [roleOptions.join("|"), myRoleName, canToggleRoles, roleKey]);
-  const chooseRole = (role) => {
-    setRoleView(role);
-    if (!canToggleRoles) return;
-    try { window.localStorage.setItem(roleKey, role); } catch { /* private mode */ }
-  };
-  return { roleOptions, myRoleName, roleView, chooseRole };
+function myRoleName(config) {
+  return (config?.content?.roles || []).find((r) => r.key === config?.content?.my_role)?.name || "";
 }
 
 export default function Shell({ me, config, children }) {
@@ -291,7 +270,7 @@ export default function Shell({ me, config, children }) {
   const [topLogoBroken, setTopLogoBroken] = useState(false);
   const topLogo = fileUrl(config?.workspace?.logo_dark_url || "") || "";
   const [collapsed, toggleRail] = useRailState(railStartsCollapsed(appearance));
-  const { roleOptions, myRoleName, roleView, chooseRole } = useRoleView(config);
+  const roleName = myRoleName(config);
   const navigate = useNavigate();
   const location = useLocation();
   const name = displayName(me);
@@ -357,16 +336,7 @@ export default function Shell({ me, config, children }) {
             <kbd>Ctrl K</kbd>
           </NavLink>
           <span className="ut-topbar-gap" aria-hidden="true" />
-          {roleOptions.length > 1 ? (
-            <label className="ut-viewing">
-              <span>Viewing as</span>
-              <select value={roleView || ""} onChange={(e) => chooseRole(e.target.value)}>
-                {roleOptions.map((role) => <option key={role} value={role}>{role}</option>)}
-              </select>
-              <Icon name="chevron" size={14} stroke={2} />
-            </label>
-          ) : null}
-          <AccountMenu name={name} role={myRoleName || roleView || ""} />
+          <AccountMenu name={name} role={roleName} photoUrl={config?.viewer?.photo_url} />
         </header>
         <div className="ut-page-frame" id="ut-content" tabIndex={-1} data-page={activeIdForPath(location.pathname)}>
           {children}

@@ -422,7 +422,7 @@ class IntranetMember(Base):
     quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     bring: Mapped[list | None] = mapped_column(JSONType, nullable=True)   # ["A goal you want to raise…"]
     office: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Picks the headings: Bring Her / Reach Him / They Own. "they" until somebody says otherwise.
+    # Kept on the roster. The profile headings no longer change with it.
     pronoun: Mapped[str] = mapped_column(Text, default="they", server_default="they")
     message_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The typed half of "She Owns" -- [{label, url?}]. The other half is the SOPs they own.
@@ -430,6 +430,9 @@ class IntranetMember(Base):
     photo_focus: Mapped[str | None] = mapped_column(Text, nullable=True)  # "50% 12%"
     # auto (a leadership role -> Leadership, anyone else -> Agents) | leadership | agents | hidden.
     directory_placement: Mapped[str] = mapped_column(Text, default="auto", server_default="auto")
+    # Home's onboarding blocks: auto (the workspace window decides), show, or hide.
+    # See services/home_audience. Existing rows are auto; nothing else on the row changes.
+    home_onboarding: Mapped[str] = mapped_column(Text, default="auto", server_default="auto")
     directory_order: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     auth_source: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text)
@@ -446,6 +449,8 @@ class IntranetMember(Base):
         CheckConstraint("pronoun IN ('she','he','they')", name="ck_intranet_member_pronoun"),
         CheckConstraint("directory_placement IN ('auto','leadership','agents','hidden')",
                         name="ck_intranet_member_placement"),
+        CheckConstraint("home_onboarding IN ('auto','show','hide')",
+                        name="ck_intranet_member_home_onboarding"),
         UniqueConstraint("tenant_id", "email", name="uq_intranet_member_tenant_email"),
     )
 

@@ -143,6 +143,10 @@ def test_menu_and_home_only_take_registry_keys_and_home_stays_in_the_menu():
 
 def test_defaults_and_library():
     refused({"defaults": {"rail": "hidden"}}, "defaults.rail")
+    refused({"defaults": {"onboarding_days": -1}}, "defaults.onboarding_days")
+    refused({"defaults": {"onboarding_days": "soon"}}, "defaults.onboarding_days")
+    assert pa.clean({"defaults": {"onboarding_days": 60}})["defaults"]["onboarding_days"] == 60
+    assert pa.clean({"defaults": {"onboarding_days": 0}})["defaults"]["onboarding_days"] == 0
     refused({"defaults": {"landing": "numbers"}}, "defaults.landing")
     refused({"library": {"cover_style": "photo"}}, "library.cover_style")
     refused({"library": {"card_fields": {"price": True}}}, "library.card_fields.price")

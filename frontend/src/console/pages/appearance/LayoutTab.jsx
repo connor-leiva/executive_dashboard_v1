@@ -129,6 +129,15 @@ export default function LayoutTab({ draft, setDraft }) {
                 {LANDING_OPTIONS.map((id) => <option key={id} value={id}>{navLabel(a, id)}</option>)}
               </select>
             </label>
+            <label className="pa-field">
+              <span className="pa-label">New-agent home, days</span>
+              <input type="number" min={0} max={365} value={defaults.onboarding_days ?? 90}
+                     onChange={(e) => {
+                       const days = Math.max(0, Math.min(365, Number(e.target.value) || 0));
+                       setDraft((d) => ({ ...d, appearance: setChoice(d.appearance, "defaults", "onboarding_days", days) }));
+                     }} />
+              <span className="pa-hint">Home shows Start learning and Your first 30 days while someone is inside this window and has not finished onboarding. 0 turns that off. Each person can override it under Win the Day.</span>
+            </label>
           </div>
         </Card>
       </div>

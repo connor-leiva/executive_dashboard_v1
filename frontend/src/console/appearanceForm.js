@@ -270,7 +270,7 @@ export function setCardField(appearance, key, on) {
 }
 
 /* A choice that IS the product's default is stored as nothing. */
-export const PRODUCT_DEFAULTS = { rail: "expanded", landing: "home", cover_style: "title" };
+export const PRODUCT_DEFAULTS = { rail: "expanded", landing: "home", cover_style: "title", onboarding_days: 90 };
 
 export function setChoice(appearance, section, key, value) {
   return setSetting(appearance, section, key, value === PRODUCT_DEFAULTS[key] ? null : value);
