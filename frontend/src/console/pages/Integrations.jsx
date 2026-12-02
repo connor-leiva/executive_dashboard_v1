@@ -313,7 +313,7 @@ function GoogleSignInPanel() {
 
   const on = Boolean(item?.enabled);
   return (
-    <Panel title="Google sign-in">
+    <Panel title="Google Sign-In">
       <p className="console-help">
         Let your team sign in with the Google accounts they already have. There is nothing to set
         up in Google — it is on for every workspace unless you turn it off here.
@@ -370,7 +370,7 @@ function GoogleSignInPanel() {
         <Button onClick={() => submit(on)} busy={save.isPending}>Save</Button>
         <Button tone={on ? "danger" : "primary"} busy={save.isPending}
                 onClick={() => submit(!on)}>
-          {on ? "Turn off Google sign-in" : "Turn on Google sign-in"}
+          {on ? "Turn Off Google Sign-In" : "Turn On Google Sign-In"}
         </Button>
       </div>
       <p className="console-help">

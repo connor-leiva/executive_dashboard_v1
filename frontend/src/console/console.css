@@ -5039,3 +5039,62 @@ textarea {
 
 /* Preview watermarks are decoration, drawn by CSS rather than written as text (as in the portal). */
 .pa-mark::before { content: attr(data-mark); }
+
+/* ── Motion ──────────────────────────────────────────────────────────────────────────────────
+   The shared motion tokens, the same values the portal uses. Appended last on purpose: nothing
+   above is restructured, these only add timing to what was already there. */
+:root{--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+
+.console-button,
+.pa-mini-button,
+.pa-tabs button,
+.pa-seg button,
+.pa-move button,
+.pa-covers button,
+.roster-tabs button,
+.audit-filterbar button,
+.role-switch button,
+.tile-actions button,
+.wtdc-sections button,
+.cb-reqbtn,
+.cb-kindbtn,
+.cb-rte-btn,
+.nav-item,
+.ask-link,
+.pa-link,
+.wtdc-link,
+.console-invite-link,
+.attachment-link,
+.console-metric {
+  transition: background-color var(--t1) var(--ease), border-color var(--t1) var(--ease),
+    color var(--t1) var(--ease), box-shadow var(--t1) var(--ease), transform var(--t1) var(--ease);
+}
+
+.console-button:active:not(:disabled),
+.pa-mini-button:active:not(:disabled),
+.pa-seg button:active:not(:disabled),
+.cb-reqbtn:active:not(:disabled),
+.cb-kindbtn:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+/* Each page fades in when its route mounts. No fill mode: once it has run the element carries no
+   transform, so a fixed-position dialog inside a page is still positioned against the viewport. */
+@keyframes console-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.console-content > * {
+  animation: console-in var(--t3) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

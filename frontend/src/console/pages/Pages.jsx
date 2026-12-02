@@ -60,7 +60,7 @@ function NewPage({ onCreate, busy }) {
   }
 
   return (
-    <Panel title="New page">
+    <Panel title="New Page">
       <form className="roster-form" onSubmit={submit}>
         <Field label="Title">
           <input value={title} onChange={(e) => setTitle(e.target.value)} required
@@ -80,7 +80,7 @@ function NewPage({ onCreate, busy }) {
           </select>
         </Field>
         {error ? <p className="console-form-error">{error}</p> : null}
-        <Button type="submit" tone="primary" busy={busy}>Create page</Button>
+        <Button type="submit" tone="primary" busy={busy}>Create Page</Button>
       </form>
     </Panel>
   );
@@ -137,10 +137,10 @@ function SectionEditor({ page, section, onSave, onDelete, busy }) {
       ))}
       <div className="console-actions">
         <Button type="button" onClick={() => setLinks((rows) => [...rows, { label: "", url: "" }])}>
-          Add link
+          Add Link
         </Button>
-        <Button type="button" tone="primary" busy={busy} onClick={save}>Save section</Button>
-        <Button type="button" tone="danger" onClick={onDelete}>Delete section</Button>
+        <Button type="button" tone="primary" busy={busy} onClick={save}>Save Section</Button>
+        <Button type="button" tone="danger" onClick={onDelete}>Delete Section</Button>
       </div>
       {error ? <p className="console-form-error">{error}</p> : null}
       {saved && !error ? <p className="console-help">Saved.</p> : null}
@@ -178,7 +178,7 @@ function PageEditor({ page, roles, mutations }) {
 
   return (
     <Panel title={page.title}
-           action={<Button tone="danger" onClick={() => deletePage.mutate(page.id)}>Delete page</Button>}>
+           action={<Button tone="danger" onClick={() => deletePage.mutate(page.id)}>Delete Page</Button>}>
       <p className="console-help">
         <code>/intranet/p/{page.key}</code>
         {page.draft_dirty ? " · unpublished changes" : page.published_at ? " · live" : " · never published"}
@@ -211,7 +211,7 @@ function PageEditor({ page, roles, mutations }) {
       </div>
       {error ? <p className="console-form-error">{error}</p> : null}
       <div className="console-actions">
-        <Button tone="primary" busy={patchPage.isPending} onClick={saveDetails}>Save page</Button>
+        <Button tone="primary" busy={patchPage.isPending} onClick={saveDetails}>Save Page</Button>
       </div>
 
       {(page.sections || []).map((section) => (
@@ -227,7 +227,7 @@ function PageEditor({ page, roles, mutations }) {
       <div className="console-actions">
         <Button busy={createSection.isPending}
                 onClick={() => createSection.mutate({ pageId: page.id, body: {} })}>
-          Add section
+          Add Section
         </Button>
       </div>
     </Panel>
@@ -257,7 +257,7 @@ export default function Pages() {
       <NewPage busy={createPage.isPending}
                onCreate={(body) => createPage.mutateAsync(body)} />
       {!items.length ? (
-        <Panel title="No pages yet">
+        <Panel title="No Pages Yet">
           <p className="console-help">
             Add one above. Pages appear in your team&rsquo;s sidebar under the group you choose,
             and are the place for anything the built-in screens do not cover — partners,

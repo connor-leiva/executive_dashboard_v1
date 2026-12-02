@@ -64,7 +64,7 @@ function PageSettings({ directory, onSaved }) {
     }
   }
   return (
-    <Panel title="The page">
+    <Panel title="The Page">
       <form className="wtdc-form" onSubmit={submit}>
         <Field label="Intro under the title">
           <textarea value={intro} maxLength={300} rows={2}
@@ -143,7 +143,7 @@ function Featured({ directory, onSaved }) {
             <input value={label} maxLength={60} placeholder="Team Leader" onChange={(e) => setLabel(e.target.value)} />
           </Field>
         </div>
-        <h3 className="wtdc-subhead">The team&rsquo;s numbers (up to three)</h3>
+        <h3 className="wtdc-subhead">The Team&rsquo;s Numbers (Up To Three)</h3>
         {!directory.sisu_connected ? (
           <p className="followup-hint">Sisu is not connected to this workspace, so its totals are not offered. Type a figure instead.</p>
         ) : null}
@@ -170,7 +170,7 @@ function Featured({ directory, onSaved }) {
             </div>
           ))}
           {stats.length < 3 ? (
-            <div><Button type="button" onClick={() => setStats((all) => [...all, { label: "", source: "manual", value: "" }])}>Add a number</Button></div>
+            <div><Button type="button" onClick={() => setStats((all) => [...all, { label: "", source: "manual", value: "" }])}>Add A Number</Button></div>
           ) : null}
         </div>
         <div className="followup-actions">
@@ -210,7 +210,7 @@ function Leadership({ directory, onEdit, onSaved }) {
         {`The dark cards under the band, in this order. People in a leadership role (${directory.leadership_roles.join(", ") || "none"}) land here automatically; move anyone in or out with Shown in.`}
       </p>
       {error ? <p className="console-form-error">{error}</p> : null}
-      {!leaders.length ? <EmptyState title="Nobody is in Leadership." /> : null}
+      {!leaders.length ? <EmptyState title="Nobody Is In Leadership." /> : null}
       <div className="wtdc-lists">
         {leaders.map((p, i) => (
           <div className="wtdc-list whoc-row" key={p.id}>
@@ -221,7 +221,7 @@ function Leadership({ directory, onEdit, onSaved }) {
                 <button type="button" disabled={order.isPending || i === 0} onClick={() => move(i, i - 1)}>{COPY.moveUp}</button>
                 <button type="button" disabled={order.isPending || i === leaders.length - 1} onClick={() => move(i, i + 1)}>{COPY.moveDown}</button>
               </div>
-              <Button type="button" onClick={() => onEdit(p.id)}>Edit profile</Button>
+              <Button type="button" onClick={() => onEdit(p.id)}>Edit Profile</Button>
             </div>
           </div>
         ))}
@@ -252,7 +252,7 @@ function Everyone({ directory, onEdit, onSaved }) {
   }
 
   return (
-    <Panel title="Everyone on the roster">
+    <Panel title="Everyone On The Roster">
       <div className="wtdc-form">
       <p className="followup-intro">
         Everyone not removed is on Who&rsquo;s Who, whether or not they have signed in yet. Hide
@@ -265,7 +265,7 @@ function Everyone({ directory, onEdit, onSaved }) {
       <div className="wtdc-table-wrap">
         <table className="wtdc-table">
           <thead>
-            <tr><th>Person</th><th>Shown in</th><th>Tag</th><th>Photo</th><th /></tr>
+            <tr><th>Person</th><th>Shown In</th><th>Tag</th><th>Photo</th><th /></tr>
           </thead>
           <tbody>
             {shown.map((p) => (
@@ -285,7 +285,7 @@ function Everyone({ directory, onEdit, onSaved }) {
                 </td>
                 <td>{p.tag || ""}</td>
                 <td>{p.has_photo ? "Yes" : "—"}</td>
-                <td><Button type="button" onClick={() => onEdit(p.id)}>Edit profile</Button></td>
+                <td><Button type="button" onClick={() => onEdit(p.id)}>Edit Profile</Button></td>
               </tr>
             ))}
           </tbody>

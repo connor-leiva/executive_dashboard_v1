@@ -121,7 +121,7 @@ function Photo({ member, focus, onFocus }) {
         )}
         <div className="followup-actions">
           <Button type="button" onClick={() => fileRef.current?.click()} busy={upload.isPending}>
-            {member.has_photo ? "Replace photo" : "Upload a photo"}
+            {member.has_photo ? "Replace Photo" : "Upload A Photo"}
           </Button>
           {member.has_photo ? <Button type="button" onClick={drop} busy={remove.isPending}>Remove</Button> : null}
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
@@ -155,7 +155,7 @@ function Lines({ label, items, max, onChange, placeholder }) {
         </div>
       ))}
       {items.length < max ? (
-        <button type="button" className="pe-add" onClick={() => onChange([...items, ""])}>Add a line</button>
+        <button type="button" className="pe-add" onClick={() => onChange([...items, ""])}>Add A Line</button>
       ) : null}
     </fieldset>
   );
@@ -208,7 +208,7 @@ export default function ProfileEditor({ member, onClose }) {
              tabIndex={-1} ref={panelRef}>
         <header className="pe-head">
           <div>
-            <span>Who&rsquo;s Who profile</span>
+            <span>Who&rsquo;s Who Profile</span>
             <strong>{member.full_name}</strong>
           </div>
           <button type="button" className="pe-close" onClick={onClose} aria-label="Close">&times;</button>
@@ -216,7 +216,7 @@ export default function ProfileEditor({ member, onClose }) {
         <form className="pe-body wtdc-form" onSubmit={submit}>
           <Photo member={member} focus={draft.photo_focus} onFocus={(v) => set("photo_focus", v)} />
 
-          <h3 className="wtdc-subhead">On their card</h3>
+          <h3 className="wtdc-subhead">On Their Card</h3>
           <div className="wtdc-grid-2">
             <Field label="Title"><input value={draft.title} maxLength={200} placeholder="Buyer Agent" onChange={(e) => set("title", e.target.value)} /></Field>
             <Field label="Market"><input value={draft.market} maxLength={200} placeholder="Salt Lake" onChange={(e) => set("market", e.target.value)} /></Field>
@@ -232,7 +232,7 @@ export default function ProfileEditor({ member, onClose }) {
                    onChange={(e) => set("help_line", e.target.value)} />
           </Field>
 
-          <h3 className="wtdc-subhead">On their profile</h3>
+          <h3 className="wtdc-subhead">On Their Profile</h3>
           <Field label="Subtitle">
             <input value={draft.headline} maxLength={120} placeholder="Associate Broker · Utah Life Real Estate Group"
                    onChange={(e) => set("headline", e.target.value)} />
@@ -252,7 +252,7 @@ export default function ProfileEditor({ member, onClose }) {
                  placeholder="A goal you want to raise, and what it would take."
                  onChange={(v) => set("bring", v)} />
 
-          <h3 className="wtdc-subhead">How to reach them</h3>
+          <h3 className="wtdc-subhead">How To Reach Them</h3>
           <div className="wtdc-grid-2">
             <Field label="Direct phone"><input value={draft.phone} maxLength={200} onChange={(e) => set("phone", e.target.value)} /></Field>
             <Field label="Office"><input value={draft.office} maxLength={200} onChange={(e) => set("office", e.target.value)} /></Field>
@@ -262,7 +262,7 @@ export default function ProfileEditor({ member, onClose }) {
                    onChange={(e) => set("message_url", e.target.value)} />
           </Field>
 
-          <h3 className="wtdc-subhead">What they own</h3>
+          <h3 className="wtdc-subhead">What They Own</h3>
           <p className="followup-hint">SOPs they own in the SOP library are listed first, by themselves. Add anything else here.</p>
           <fieldset className="pe-lines">
             <legend>Owned items (up to eight)</legend>
@@ -276,12 +276,12 @@ export default function ProfileEditor({ member, onClose }) {
               </div>
             ))}
             {draft.owns_items.length < 8 ? (
-              <button type="button" className="pe-add" onClick={() => set("owns_items", [...draft.owns_items, { label: "", url: "" }])}>Add an item</button>
+              <button type="button" className="pe-add" onClick={() => set("owns_items", [...draft.owns_items, { label: "", url: "" }])}>Add An Item</button>
             ) : null}
           </fieldset>
 
           <div className="followup-actions pe-actions">
-            <Button type="submit" tone="primary" busy={save.isPending}>Save profile</Button>
+            <Button type="submit" tone="primary" busy={save.isPending}>Save Profile</Button>
             <Button type="button" onClick={onClose}>Close</Button>
             {message ? <span className="roster-form-message">{message}</span> : null}
             {error ? <span className="console-form-error">{error}</span> : null}

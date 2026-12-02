@@ -225,18 +225,18 @@ const LessonBody = forwardRef(function LessonBody(
                        onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
           H3
         </ToolbarButton>
-        <ToolbarButton title="Body text" on={is("paragraph")} wide
+        <ToolbarButton title="Body Text" on={is("paragraph")} wide
                        onClick={() => editor.chain().focus().setParagraph().run()}>
           Body
         </ToolbarButton>
 
         <span className="cb-rte-div" aria-hidden="true" />
 
-        <ToolbarButton title="Bulleted list" on={is("bulletList")}
+        <ToolbarButton title="Bulleted List" on={is("bulletList")}
                        onClick={() => editor.chain().focus().toggleBulletList().run()}>
           •
         </ToolbarButton>
-        <ToolbarButton title="Numbered list" on={is("orderedList")}
+        <ToolbarButton title="Numbered List" on={is("orderedList")}
                        onClick={() => editor.chain().focus().toggleOrderedList().run()}>
           1.
         </ToolbarButton>
@@ -252,7 +252,7 @@ const LessonBody = forwardRef(function LessonBody(
                        onClick={() => { setLinkOpen(false); setImageOpen(true); }}>
           Image
         </ToolbarButton>
-        <ToolbarButton title="Clear formatting"
+        <ToolbarButton title="Clear Formatting"
                        onClick={() => editor.chain().focus().unsetAllMarks().setParagraph().run()}>
           ⌫
         </ToolbarButton>
@@ -294,7 +294,7 @@ const LessonBody = forwardRef(function LessonBody(
           <button type="button" className="cb-rte-apply"
                   disabled={upload.isPending}
                   onClick={() => fileInput.current?.click()}>
-            {upload.isPending ? "Uploading…" : "Choose image"}
+            {upload.isPending ? "Uploading…" : "Choose Image"}
           </button>
           <button type="button" onClick={() => { setImageOpen(false); setError(null); }}>
             Cancel

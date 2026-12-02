@@ -72,7 +72,7 @@ function CardPreview({ draft, course, number, people }) {
       </div>
       <div className="pa-pv-body">
         {course?.category ? <span className="pa-pv-label">{course.category}</span> : null}
-        <strong>{course?.title || "No courses yet"}</strong>
+        <strong>{course?.title || "No Courses Yet"}</strong>
         {fields.summary && summary ? <span className="pa-pv-summary">{summary}</span> : null}
         {fields.led_by && lead ? <span className="pa-pv-meta">Led by {lead.full_name}</span> : null}
         {fields.meta && meta ? <span className="pa-pv-meta">{meta}</span> : null}
@@ -155,12 +155,12 @@ export default function CoursesTab({ draft, setDraft, courses, members, coverUpl
           </div>
         </Card>
 
-        <Card title="Course details"
+        <Card title="Course Details"
               help="Three optional fields per course: a cover image, a one-line summary and who leads it. These publish with the course, like the rest of its content."
-              action={<NavLink className="pa-link strong" to="/training">Open the course builder →</NavLink>}>
+              action={<NavLink className="pa-link strong" to="/training">Open The Course Builder →</NavLink>}>
           <div className="pa-table-wrap" style={previewStyle(draft.palette, a)}>
             <div className="pa-table">
-              <div className="pa-tr head"><span>Cover</span><span>Course</span><span>One-line summary</span><span>Led by</span></div>
+              <div className="pa-tr head"><span>Cover</span><span>Course</span><span>One-Line Summary</span><span>Led By</span></div>
               {live.map((course) => {
                 const edit = draft.courses[course.id] || {};
                 return (

@@ -273,7 +273,7 @@ function ProcedureEditor({ sop, busy, onSave }) {
   return (
     <section className="sop-procedure">
       <header>
-        <h3>The procedure</h3>
+        <h3>The Procedure</h3>
         <span>{sop?.body_live
           ? (sop?.has_published_body ? "Published" : "Nothing written yet")
           : "Unpublished changes"}</span>
@@ -283,10 +283,10 @@ function ProcedureEditor({ sop, busy, onSave }) {
       <div className="sop-draft">
         <Button type="button" busy={drafting.isPending}
                 disabled={!sop?.current_version?.byte_size} onClick={() => draft("")}>
-          Draft from the document
+          Draft From The Document
         </Button>
         <Button type="button" onClick={() => setPasting((v) => !v)}>
-          {pasting ? "Never mind" : "Draft from pasted text"}
+          {pasting ? "Never Mind" : "Draft From Pasted Text"}
         </Button>
         {pasting ? (
           <div className="sop-draft-paste">
@@ -294,7 +294,7 @@ function ProcedureEditor({ sop, busy, onSave }) {
                       onChange={(e) => setPasted(e.target.value)} />
             <Button type="button" tone="primary" busy={drafting.isPending}
                     disabled={!pasted.trim()} onClick={() => draft(pasted)}>
-              Draft it
+              Draft It
             </Button>
           </div>
         ) : null}
@@ -328,7 +328,7 @@ function ProcedureEditor({ sop, busy, onSave }) {
           ))}
           <div>
             <Button type="button" onClick={() => setForm((f) => ({ ...f, steps: [...f.steps, { title: "", text: "" }] }))}>
-              Add a step
+              Add A Step
             </Button>
           </div>
         </div>
@@ -344,7 +344,7 @@ function ProcedureEditor({ sop, busy, onSave }) {
           </Field>
         </div>
         <div className="followup-actions">
-          <Button type="submit" tone="primary" busy={busy}>Save the procedure</Button>
+          <Button type="submit" tone="primary" busy={busy}>Save The Procedure</Button>
           {message ? <span className="roster-form-message">{message}</span> : null}
           {error ? <span className="console-form-error">{error}</span> : null}
         </div>
@@ -379,7 +379,7 @@ function ToolsPanel({ sop, tiles, busy, onSave }) {
   return (
     <section className="sop-tools">
       <header>
-        <h3>Tools you&rsquo;ll need</h3>
+        <h3>Tools You&rsquo;ll Need</h3>
         <span>{chosen.size ? `${chosen.size} chosen` : "None"}</span>
       </header>
       <p className="followup-hint">
@@ -393,10 +393,10 @@ function ToolsPanel({ sop, tiles, busy, onSave }) {
             <span>{tile.name}</span>
           </label>
         ))}
-        {!tiles.length ? <EmptyState title="No tools on the launchpad yet." /> : null}
+        {!tiles.length ? <EmptyState title="No Tools On The Launchpad Yet." /> : null}
       </div>
       <div className="followup-actions">
-        <Button type="button" busy={busy} onClick={save}>Save the tools</Button>
+        <Button type="button" busy={busy} onClick={save}>Save The Tools</Button>
         {message ? <span className="roster-form-message">{message}</span> : null}
       </div>
     </section>
@@ -416,7 +416,7 @@ function SuggestionsPanel({ sopId }) {
   return (
     <section className="sop-suggestions">
       <header>
-        <h3>What the team says</h3>
+        <h3>What The Team Says</h3>
         <span>{suggestions.data.open ? `${suggestions.data.open} open` : "All handled"}</span>
       </header>
       <div className="sop-suggestion-list">
@@ -432,7 +432,7 @@ function SuggestionsPanel({ sopId }) {
               <input value={note[item.id] ?? item.resolution_note ?? ""} placeholder="What you did about it"
                      maxLength={500} onChange={(e) => setNote((n) => ({ ...n, [item.id]: e.target.value }))} />
               {item.status === "New" ? (
-                <Button type="button" busy={patch.isPending} onClick={() => move(item, "Read")}>Mark read</Button>
+                <Button type="button" busy={patch.isPending} onClick={() => move(item, "Read")}>Mark Read</Button>
               ) : null}
               {item.status !== "Done" ? (
                 <Button type="button" tone="primary" busy={patch.isPending} onClick={() => move(item, "Done")}>Done</Button>
@@ -457,11 +457,11 @@ function ReadersPanel({ sopId, enabled }) {
   return (
     <section className="sop-readers">
       <header>
-        <h3>Who has read it</h3>
+        <h3>Who Has Read It</h3>
         <span>{`${readers.data.acknowledged} of ${items.length}${readers.data.version ? ` · ${readers.data.version}` : ""}`}</span>
       </header>
       <div className="tile-actions">
-        <button type="button" className={all ? "" : "on"} onClick={() => setAll(false)}>Still to read ({outstanding.length})</button>
+        <button type="button" className={all ? "" : "on"} onClick={() => setAll(false)}>Still To Read ({outstanding.length})</button>
         <button type="button" className={all ? "on" : ""} onClick={() => setAll(true)}>Everyone</button>
       </div>
       <div className="sop-reader-list">
@@ -471,7 +471,7 @@ function ReadersPanel({ sopId, enabled }) {
             <span>{person.acknowledged_at ? formatDate(person.acknowledged_at) : "Not yet"}</span>
           </div>
         ))}
-        {!shown.length ? <EmptyState title="Everybody has read this revision." /> : null}
+        {!shown.length ? <EmptyState title="Everybody Has Read This Revision." /> : null}
       </div>
     </section>
   );
@@ -503,7 +503,7 @@ function VersionUpload({ busy, onUpload, onRevise, canRevise }) {
         <input type="file" accept=".pdf,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] || null)} />
       </Field>
       <Button type="submit" tone="primary" busy={busy} disabled={!file && !canRevise}>
-        {file ? COPY.sopUploadVersion : "New revision"}
+        {file ? COPY.sopUploadVersion : "New Revision"}
       </Button>
     </form>
   );
@@ -533,7 +533,7 @@ function VersionsPanel({ sop, versions, busy, onUpload, onRevise, onDownload, on
             </div>
             {version.id === sop?.current_version_id
               ? <span>{COPY.sopCurrentVersion}</span>
-              : <Button type="button" disabled={busy} onClick={() => onMakeCurrent(version)}>Make current</Button>}
+              : <Button type="button" disabled={busy} onClick={() => onMakeCurrent(version)}>Make Current</Button>}
             {version.byte_size ? (
               <Button type="button" disabled={busy} onClick={() => onDownload(version)}>
                 {COPY.sopDownload}
@@ -609,7 +609,7 @@ function SopDetail({
           {!isNew && !sop?.archived_at ? (
             <>
               <Button type="button" disabled={busy} onClick={onReview}>
-                {sop?.last_reviewed_on ? `Reviewed ${formatDate(sop.last_reviewed_on)} · mark reviewed` : "Mark reviewed"}
+                {sop?.last_reviewed_on ? `Reviewed ${formatDate(sop.last_reviewed_on)} · Mark Reviewed` : "Mark Reviewed"}
               </Button>
               <Button type="button" disabled={busy} onClick={onArchive}>{COPY.sopArchive}</Button>
             </>
