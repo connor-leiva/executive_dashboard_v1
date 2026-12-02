@@ -22,7 +22,8 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.db import SessionLocal
 from app.main import app
 from app.models import (Agent, Business, Domain, Integration, IntranetCapability, IntranetMember,
-                        IntranetPermission, IntranetRole, Tenant, Transaction, User)
+                        IntranetPermission, IntranetRole, IntranetWorkspace, Tenant, Transaction,
+                        User)
 from app.security import hash_pw, make_token
 from app.services import member_identity, member_numbers as mn
 
@@ -395,6 +396,85 @@ async def test_the_portal_payload_carries_live_figures_and_pace():
     assert (numbers["own"]["appointments_set"], numbers["own"]["appointments_held"]) == (1, 1)
     assert numbers["annual_unit_goal"] == 12
     assert numbers["pace_percent"] == 0, "no closings against a goal of twelve is 0% of pace"
+
+
+async def test_kaestle_muir_with_closed_units_is_not_shown_the_new_agent_home():
+    """Roster row created at launch, inside the 90-day window. Sisu has his join date in 2023
+    and ten closed sales this year. Home's viewer flag is the experienced one, and the anchor
+    it reports is the Sisu date, not the day the roster was imported.
+
+    The same shape with no Sisu join date still is not new: the launch stamp is dropped, and
+    the closings decide it.
+    """
+    ws = await _workspace("kaestle", member_email="kaestle@kaestle.test",
+                          agent_email="kaestle@kaestle.test")
+    async with SessionLocal() as s:
+        agent = await s.get(Agent, ws["agent_id"])
+        agent.start_date = dt.date(2023, 10, 24)
+        member = await s.get(IntranetMember, ws["member_id"])
+        member.full_name = "Kaestle Muir"
+        member.started_on = None
+        member.activated_at = None
+        member.created_at = dt.datetime(2026, 9, 19, 1, 54, tzinfo=dt.timezone.utc)
+        member.home_onboarding = "auto"
+        s.add(IntranetWorkspace(
+            tenant_id=ws["tenant_id"], portal_name="Utah Life", subdomain="kaestle",
+            timezone="America/Denver",
+            created_at=dt.datetime(2026, 9, 4, 5, 1, tzinfo=dt.timezone.utc)))
+        await s.commit()
+    for i in range(10):
+        await _deal(ws, f"k{i}", status="closed", sale_price=Decimal("400000"),
+                    close_date=dt.date(2026, 6, 1))
+
+    viewer = (await _payload(ws))["viewer"]
+    assert viewer["new_agent"] is False
+    assert viewer["anchor"] == "2023-10-24"
+    assert viewer["onboarding_override"] == "auto"
+
+    async with SessionLocal() as s:
+        agent = await s.get(Agent, ws["agent_id"])
+        agent.start_date = None
+        await s.commit()
+    viewer = (await _payload(ws))["viewer"]
+    assert viewer["new_agent"] is False
+    assert viewer["anchor"] is None
+
+
+async def test_a_recent_start_with_only_a_zero_dollar_referral_is_still_new():
+    ws = await _workspace("newhire", member_email="new@newhire.test",
+                          agent_email="new@newhire.test")
+    async with SessionLocal() as s:
+        agent = await s.get(Agent, ws["agent_id"])
+        agent.start_date = dt.date.today() - dt.timedelta(days=10)
+        await s.commit()
+    await _deal(ws, "referral", status="closed", sale_price=Decimal("0"),
+                close_date=dt.date.today())
+    assert (await _payload(ws))["viewer"]["new_agent"] is True
+
+
+async def test_always_show_keeps_the_new_agent_home_over_closed_production():
+    ws = await _workspace("alwaysshow", member_email="ada@alwaysshow.test",
+                          agent_email="ada@alwaysshow.test")
+    async with SessionLocal() as s:
+        agent = await s.get(Agent, ws["agent_id"])
+        agent.start_date = dt.date(2020, 1, 1)
+        member = await s.get(IntranetMember, ws["member_id"])
+        member.home_onboarding = "show"
+        await s.commit()
+    await _deal(ws, "closed", status="closed", sale_price=Decimal("250000"),
+                close_date=dt.date(2026, 3, 1))
+    viewer = (await _payload(ws))["viewer"]
+    assert viewer["new_agent"] is True
+    assert viewer["onboarding_override"] == "show"
+
+
+async def test_an_unmatched_roster_row_is_not_treated_as_a_new_agent():
+    """No Sisu agent, so there is no production record to read and no join date. The day the
+    portal row was created is not evidence they are new."""
+    ws = await _workspace("unmatchedhome", member_email="ops@unmatchedhome.test",
+                          agent_email="someone@else.test")
+    viewer = (await _payload(ws))["viewer"]
+    assert viewer["new_agent"] is False
 
 
 async def test_saving_the_config_answers_with_the_whole_payload():

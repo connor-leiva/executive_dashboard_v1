@@ -945,12 +945,13 @@ async def _viewer_block(s: AsyncSession, user: User, member: IntranetMember | No
         onboarding = by_scope.get("onboarding") or {}
     lessons = _required_lessons(content)
     lesson_done = {str(k) for k, v in _done_map(training).items() if v}
-    anchor = home_audience.anchor_on(member, zone)
-    override = getattr(member, "home_onboarding", None) or "auto"
-    new = home_audience.show_new_agent(
-        override=override, anchor=anchor, today=today, window=window,
-        checklist_done=_done_map(onboarding), required_lesson_ids=lessons,
+    decision = await home_audience.for_viewer(
+        s, tenant_id=user.tenant_id, member=member, workspace=workspace, today=today,
+        window=window, checklist_done=_done_map(onboarding), required_lesson_ids=lessons,
         lessons_done=lesson_done)
+    new = decision["new_agent"]
+    anchor = decision["anchor"]
+    override = decision["override"]
     photo = None
     if member is not None and member.photo_key:
         photo = (f"/intranet/directory/{member.id}/photo"

@@ -136,7 +136,7 @@ export default function LayoutTab({ draft, setDraft }) {
                        const days = Math.max(0, Math.min(365, Number(e.target.value) || 0));
                        setDraft((d) => ({ ...d, appearance: setChoice(d.appearance, "defaults", "onboarding_days", days) }));
                      }} />
-              <span className="pa-hint">Home shows Start learning and Your first 30 days while someone is inside this window and has not finished onboarding. 0 turns that off. Each person can override it under Win the Day.</span>
+              <span className="pa-hint">Automatic shows Start learning and Your first 30 days only with evidence someone is new: an on-ramp or Sisu start date inside this window, or no closed production on file, and onboarding still open. A roster date from go-live or a bulk import does not count, and a closed Sisu sale counts as experienced. 0 turns automatic off. Each person can override it under Win the Day.</span>
             </label>
           </div>
         </Card>
