@@ -66,7 +66,7 @@ export function LessonArticle({ html }) {
     <>
       {contents.length ? (
         <nav className="ut-contents" aria-label="On this page">
-          <span>On this page</span>
+          <span>On This Page</span>
           <ol>
             {contents.map((item) => (
               <li key={item.slug}>

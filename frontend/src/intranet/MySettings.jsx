@@ -80,7 +80,7 @@ function Photo({ profile, onChanged, setError }) {
 
   return (
     <section className="ut-set-card">
-      <h2 className="ut-set-card-title">Your photo</h2>
+      <h2 className="ut-set-card-title">Your Photo</h2>
       <p className="ut-set-card-lede">
         It appears in Who&rsquo;s Who and beside anything you own. It is turned upright, stripped of
         its metadata and re-encoded before it is stored, so nothing about where it was taken travels
@@ -97,7 +97,7 @@ function Photo({ profile, onChanged, setError }) {
                  className="ut-set-file" onChange={pick} />
           <button type="button" className="ut-button primary" disabled={Boolean(busy)}
                   onClick={() => file.current?.click()}>
-            {busy === "upload" ? "Uploading…" : profile.photo_url ? "Replace photo" : "Upload a photo"}
+            {busy === "upload" ? "Uploading…" : profile.photo_url ? "Replace Photo" : "Upload A Photo"}
           </button>
           {profile.photo_url ? (
             <button type="button" className="ut-button light" disabled={Boolean(busy)} onClick={remove}>
@@ -166,7 +166,7 @@ function Password({ setNotice }) {
         </label>
         <div className="ut-set-actions">
           <button type="submit" className="ut-button primary" disabled={busy}>
-            {busy ? "Changing…" : "Change password"}
+            {busy ? "Changing…" : "Change Password"}
           </button>
           {error ? <span className="ut-set-error">{error}</span> : null}
         </div>
@@ -250,12 +250,12 @@ export default function MySettings() {
   if (state === "preview") {
     return (
       <div className="ut-set">
-        <h1 className="ut-set-title">My settings</h1>
+        <h1 className="ut-set-title">My Settings</h1>
         <p className="ut-set-lede">
           Your photo and profile, which everyone in the workspace can see
         </p>
         <section className="ut-set-card">
-          <h2 className="ut-set-card-title">Nothing to edit in the preview</h2>
+          <h2 className="ut-set-card-title">Nothing To Edit In The Preview</h2>
           <p className="ut-set-card-lede">Sign in to your workspace to change your photo, profile and password</p>
         </section>
       </div>
@@ -265,9 +265,9 @@ export default function MySettings() {
   if (state === "off-roster") {
     return (
       <div className="ut-set">
-          <h1 className="ut-set-title">My settings</h1>
+          <h1 className="ut-set-title">My Settings</h1>
         <section className="ut-set-card">
-          <h2 className="ut-set-card-title">You are not on the roster yet</h2>
+          <h2 className="ut-set-card-title">You Are Not On The Roster Yet</h2>
           <p className="ut-set-card-lede">{error}</p>
         </section>
       </div>
@@ -277,7 +277,7 @@ export default function MySettings() {
   if (state === "error") {
     return (
       <div className="ut-set">
-        <h1 className="ut-set-title">My settings</h1>
+        <h1 className="ut-set-title">My Settings</h1>
         <section className="ut-set-card"><p className="ut-set-card-lede">{error}</p></section>
       </div>
     );
@@ -285,7 +285,7 @@ export default function MySettings() {
 
   return (
     <div className="ut-set">
-      <h1 className="ut-set-title">My settings</h1>
+      <h1 className="ut-set-title">My Settings</h1>
       <p className="ut-set-lede">
         Your photo and the things your profile says about you. Everyone in the workspace can see
         these; your email address and where you sit in the directory are set by an admin.
@@ -297,7 +297,7 @@ export default function MySettings() {
              setError={setError} />
 
       <form className="ut-set-card" onSubmit={save}>
-        <h2 className="ut-set-card-title">Your profile</h2>
+        <h2 className="ut-set-card-title">Your Profile</h2>
         <p className="ut-set-card-lede">
           Signed in as <strong>{profile.email}</strong>. An admin changes that one.
         </p>
@@ -336,7 +336,7 @@ export default function MySettings() {
 
         <div className="ut-set-actions">
           <button type="submit" className="ut-button primary" disabled={!dirty || saving}>
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? "Saving…" : "Save Changes"}
           </button>
           {dirty && !saving ? <span className="ut-set-hint">Unsaved changes.</span> : null}
           {error ? <span className="ut-set-error">{error}</span> : null}

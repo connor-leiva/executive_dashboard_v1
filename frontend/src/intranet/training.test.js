@@ -168,10 +168,10 @@ test("a lesson's kind is what is in it, and the verb follows the kind", () => {
   assert.equal(kindOf(empty("c")), "");
   assert.equal(kindOf({ kind: "live" }), "live");
   assert.equal(kindOf({ kind: "task" }), "task");
-  assert.deepEqual(markVerbs(video("a")), ["Mark complete", "Completed"]);
+  assert.deepEqual(markVerbs(video("a")), ["Mark Complete", "Completed"]);
   assert.deepEqual(markVerbs(reading("b")), ["Mark as read", "Marked as read"]);
   assert.deepEqual(markVerbs({ kind: "live" }), ["Mark attended", "Attended"]);
-  assert.deepEqual(markVerbs({ kind: "task" }), ["Mark done", "Done"]);
+  assert.deepEqual(markVerbs({ kind: "task" }), ["Mark Done", "Done"]);
 });
 
 test("In this course counts each kind from the lessons, and skips kinds with none", () => {

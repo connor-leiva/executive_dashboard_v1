@@ -46,7 +46,7 @@ function LiveCard({ lesson, player }) {
       <div className="ut-les-live-join">
         {url ? (
           <a className="ut-button primary" href={url} target="_blank" rel="noopener noreferrer">
-            Join the session ↗
+            Join The Session ↗
           </a>
         ) : null}
         <span>Mark it attended once you have been.</span>
@@ -97,7 +97,7 @@ function ExternalCard({ card }) {
 function outlineGroups(course, lessons, sections) {
   const groups = [];
   const loose = lessons.filter((l) => !l.section_id);
-  if (loose.length) groups.push({ id: "loose", title: sections.length ? "Before you start" : "", lessons: loose });
+  if (loose.length) groups.push({ id: "loose", title: sections.length ? "Before You Start" : "", lessons: loose });
   sections.forEach((s) => groups.push({
     id: s.id,
     title: [s.label, s.name].filter(Boolean).join(" · "),
@@ -194,12 +194,12 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   if (!course || !lesson) {
     return (
       <div className="ut-train">
-        <Crumbs items={[{ to: "/training", label: library }, { label: "Not found" }]} />
+        <Crumbs items={[{ to: "/training", label: library }, { label: "Not Found" }]} />
         <section className="ut-lib-empty">
-          <h1>Lesson not found</h1>
+          <h1>Lesson Not Found</h1>
           <p>That lesson is not in your library. It may have been unpublished, or it may not be
             available to your role.</p>
-          <NavLink className="ut-button primary" to="/training">Back to the library</NavLink>
+          <NavLink className="ut-button primary" to="/training">Back To The Library</NavLink>
         </section>
       </div>
     );
@@ -217,7 +217,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
   const [markLabel, markedLabel] = markVerbs(lesson);
   const next = lessons[index + 1] || null;
   const prev = index > 0 ? lessons[index - 1] : null;
-  // Offered only if it opens: a lesson in a section not yet released leads to "Not yet".
+  // Offered only if it opens: a lesson in a section not yet released leads to "Not Yet".
   const opens = (item) => {
     if (!item) return false;
     const gate = item.section_id ? sections.find((x) => x.id === item.section_id) : null;
@@ -262,7 +262,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
           {st.locked ? (
             <section className="ut-les-locked">
               <span className="ut-les-locked-icon"><Icon name="lock" size={22} stroke={1.8} /></span>
-              <h2>Not yet</h2>
+              <h2>Not Yet</h2>
               <p>
                 {section && !section.released
                   ? (section.note ? `${section.note}.` : `${section.label || "This section"} has not opened yet.`)
@@ -270,8 +270,8 @@ export default function Lesson({ state, setState, config, canConfigure }) {
                     <strong>{firstOpen?.title || "the lesson before this one"}</strong> and this lesson opens.</>}
               </p>
               {firstOpen && !(section && !section.released)
-                ? <NavLink className="ut-button primary" to={`/training/${course.id}/${firstOpen.id}`}>Go to that lesson</NavLink>
-                : <NavLink className="ut-button primary" to={`/training/${course.id}`}>Back to the course</NavLink>}
+                ? <NavLink className="ut-button primary" to={`/training/${course.id}/${firstOpen.id}`}>Go To That Lesson</NavLink>
+                : <NavLink className="ut-button primary" to={`/training/${course.id}`}>Back To The Course</NavLink>}
             </section>
           ) : showPlayer ? (
             <div className="ut-player">
@@ -307,7 +307,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
               {section?.note && !st.locked ? <span className={`ut-les-due ${section.state}`}>{section.note}</span> : null}
               <NavLink className="ut-les-ask"
                        to={`/ask?q=${encodeURIComponent(`About the lesson "${lesson.title}" in ${course.title}: `)}`}>
-                <Icon name="ask" size={14} stroke={1.9} />Ask about this lesson
+                <Icon name="ask" size={14} stroke={1.9} />Ask About This Lesson
               </NavLink>
             </div>
           </header>
@@ -327,7 +327,7 @@ export default function Lesson({ state, setState, config, canConfigure }) {
                   <span>{lesson.kind === "reading" ? "This lesson has not been written yet." : missing}</span>
                   {canConfigure ? (
                     <a href="/console/training">
-                      {lesson.kind === "reading" ? "Write it in the console →" : "Attach it in the console →"}
+                      {lesson.kind === "reading" ? "Write It In The Console →" : "Attach It In The Console →"}
                     </a>
                   ) : null}
                 </p>
@@ -361,10 +361,10 @@ export default function Lesson({ state, setState, config, canConfigure }) {
                   <NavLink className="ut-button secondary" to={`/training/${course.id}/${next.id}`}
                            onClick={() => { if (counts) mark(true); }}>
                     <span className="ut-les-next-long">Next: {next.title}</span>
-                    <span className="ut-les-next-short">Next lesson</span> →
+                    <span className="ut-les-next-short">Next Lesson</span> →
                   </NavLink>
                 ) : (
-                  <NavLink className="ut-button secondary" to={`/training/${course.id}`}>Back to the course</NavLink>
+                  <NavLink className="ut-button secondary" to={`/training/${course.id}`}>Back To The Course</NavLink>
                 )}
                 <span className="ut-les-gap" />
                 {opens(prev) ? (

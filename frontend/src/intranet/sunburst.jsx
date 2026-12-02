@@ -93,18 +93,18 @@ export function SunburstBanner({ config, me, canConfigure }) {
           <img className="ut-sb-logo" src={sunburstLogo} alt="Sunburst" />
           <span className="ut-sunburst-kicker">Your AI business partner, inside Sisu</span>
         </div>
-        <h2>Your weekly check-in is ready</h2>
+        <h2>Your Weekly Check-In Is Ready</h2>
         <p>{line}</p>
         <div className="ut-sunburst-actions">
           {/* Opens the conversation, not the tab that has a button that opens it. Where there is
               no conversation -- somebody who is not on the roster -- the tab is where the reason
               is written, so it stays a link to there. */}
           {url
-            ? <button type="button" className="sun-solid" onClick={() => open("")}>Start my check-in</button>
-            : <NavLink className="sun-solid" to="/sunburst">Start my check-in</NavLink>}
-          <NavLink className="sun-outline" to="/sunburst">All prompts</NavLink>
+            ? <button type="button" className="sun-solid" onClick={() => open("")}>Start My Check-In</button>
+            : <NavLink className="sun-solid" to="/sunburst">Start My Check-In</NavLink>}
+          <NavLink className="sun-outline" to="/sunburst">All Prompts</NavLink>
           {own ? (
-            <button type="button" className="sun-outline" onClick={() => setWeek(true)}>See last week&apos;s deals</button>
+            <button type="button" className="sun-outline" onClick={() => setWeek(true)}>See Last Week&apos;s Deals</button>
           ) : null}
         </div>
       </div>

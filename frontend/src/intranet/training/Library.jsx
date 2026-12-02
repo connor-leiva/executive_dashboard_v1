@@ -40,8 +40,8 @@ function summaryOf(course) {
 function EmptyLibrary({ config, canConfigure }) {
   const denied = deniedBy(config, "training_library");
   const gap = rosterGap(config);
-  const title = denied ? "Not available to your role"
-    : gap ? "Nothing you can see yet" : "Nothing published yet";
+  const title = denied ? "Not Available To Your Role"
+    : gap ? "Nothing You Can See Yet" : "Nothing Published Yet";
   const copy = denied
     ? "Your role does not have access to the training library. Ask an admin if that looks wrong."
     : gap
@@ -58,7 +58,7 @@ function EmptyLibrary({ config, canConfigure }) {
           {!denied && !gap && canConfigure ? " You are an admin, so you can add the first one now." : ""}
         </p>
         {!denied && !gap && canConfigure
-          ? <a className="ut-button primary" href="/console/training">Open the console</a>
+          ? <a className="ut-button primary" href="/console/training">Open The Console</a>
           : null}
       </section>
     </>
@@ -96,9 +96,9 @@ function ResumeCard({ item, featured = false }) {
         <div className="ut-lib-actions">
           <NavLink className="ut-button primary"
                    to={next ? `/training/${course.id}/${next.id}` : `/training/${course.id}`}>
-            {featured && !p.started ? "Start course" : "Resume lesson"} <Icon name="arrow" size={16} stroke={2} />
+            {featured && !p.started ? "Start Course" : "Resume Lesson"} <Icon name="arrow" size={16} stroke={2} />
           </NavLink>
-          <NavLink className="ut-button light" to={`/training/${course.id}`}>View course</NavLink>
+          <NavLink className="ut-button light" to={`/training/${course.id}`}>View Course</NavLink>
         </div>
       </div>
     </section>
