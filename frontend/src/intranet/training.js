@@ -49,11 +49,11 @@ export const LIBRARY_TABS = [
    and a written body is reading, and one with neither is nothing yet. `live` and `task` are
    authored kinds (migration 0111); they are taken as written. */
 export const KINDS = {
-  video: { label: "Video", plural: "Videos", verbs: ["Mark complete", "Completed"] },
+  video: { label: "Video", plural: "Videos", verbs: ["Mark Complete", "Completed"] },
   reading: { label: "Reading", plural: "Readings and documents", verbs: ["Mark as read", "Marked as read"] },
   document: { label: "Document", plural: "Readings and documents", verbs: ["Mark as read", "Marked as read"] },
   live: { label: "Live session", plural: "Live sessions", verbs: ["Mark attended", "Attended"] },
-  task: { label: "Task", plural: "Tasks", verbs: ["Mark done", "Done"] },
+  task: { label: "Task", plural: "Tasks", verbs: ["Mark Done", "Done"] },
 };
 
 export function hasVideo(lesson) {
@@ -136,7 +136,7 @@ export function courseShape(course) {
   return `${n} ${n === 1 ? "section" : "sections"}`;
 }
 
-/* The line beside "Course content": how this course opens up, from its own rules. */
+/* The line beside "Course Content": how this course opens up, from its own rules. */
 export function orderNote(course) {
   const sections = course?.sections || [];
   if (sections.some((s) => s.release_rule === "day_n")) {

@@ -1,4 +1,4 @@
-/* FOLLOW-UPS FROM FOLLOW UP BOSS, shared by Home's "Needs you today" and the Follow-ups page:
+/* FOLLOW-UPS FROM FOLLOW UP BOSS, shared by Home's "Needs You Today" and the Follow-ups page:
    the one request (GET /intranet/follow-ups), its re-read, and the words for each row and empty. */
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
@@ -18,6 +18,38 @@ import { FOLLOW_UP_KINDS } from "./constants.js";
  * "contacted" flips; a tel: link from here would dial around the CRM.
  */
 export const KIND_BY_KEY = Object.fromEntries(FOLLOW_UP_KINDS.map((k) => [k.key, k]));
+
+/* THE STATUS CHIP, one shape everywhere a follow-up is listed: an icon and the status, at a fixed
+   width so a column of them lines up. New Lead is the brand fill, Overdue is ink, Due Today the
+   soft fill, Going Cold an outline -- told apart by shape and words, not by colour alone. */
+const KIND_ICON = {
+  new_lead: "M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6M19 8v6M16 11h6",
+  overdue: "M12 3.5 2.2 20.5h19.6L12 3.5zM12 9.5V14M12 17h.01",
+  due_today: "M12 7.5V12l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+  going_cold: "M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25 3.8 16.75M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M17.25 6.1l-.9 3.4 3.4.9M6.75 6.1l.9 3.4-3.4.9M17.25 17.9l-.9-3.4 3.4-.9M6.75 17.9l.9-3.4-3.4.9",
+};
+
+export function KindChip({ kind, fixed = true }) {
+  const meta = KIND_BY_KEY[kind] || { label: kind };
+  return (
+    <span className={`ut-kind ${kind}${fixed ? " fixed" : ""}`}>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={KIND_ICON[kind] || KIND_ICON.due_today} />
+      </svg>
+      {meta.label}
+    </span>
+  );
+}
+
+export function PersonIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8c0-3.5 3-6 7-6s7 2.5 7 6" />
+    </svg>
+  );
+}
 export const HOME_ROWS = 6;
 // Re-read while the page is open. The server refreshes from FUB every few minutes, so asking
 // more often than that would only re-read the same rows.
@@ -226,7 +258,7 @@ export function TeamGlance({ crew, limit = 4 }) {
       <FollowUpChips counts={crew.counts} />
       {crew.unassigned_new_leads ? (
         <NavLink className="ut-fu-agent unassigned" to="/follow-ups?agent=unassigned">
-          <strong>Unassigned new leads</strong>
+          <strong>Unassigned New Leads</strong>
           <span>{crew.unassigned_new_leads}</span>
         </NavLink>
       ) : null}

@@ -73,7 +73,8 @@ def published(model):
 
 # `shell` holds the portal chrome a person sets for themselves: today, whether their rail is
 # collapsed (spec 7, Shell: "Rail collapsed state, per user").
-STATE_SCOPES = {"wtd", "training", "onboarding", "sops", "shell"}
+# "ai_studio" is which of AI Studio's three setup steps this person has marked done.
+STATE_SCOPES = {"wtd", "training", "onboarding", "sops", "shell", "ai_studio"}
 MAX_STATE_BYTES = 50_000
 GOOGLE_CALENDAR_PREFIX = "https://calendar.google.com/"
 URL_RE = re.compile(r"^https?://", re.I)
@@ -999,11 +1000,11 @@ async def get_config(user: User = Depends(current_user), s: AsyncSession = Depen
 
 
 _DEAL_TITLES = {
-    "closed_units": "Closed units",
-    "closed_volume": "Closed volume",
+    "closed_units": "Closed Units",
+    "closed_volume": "Closed Volume",
     "gci": "GCI",
-    "pending": "Under contract",
-    "week": "Last 7 days",
+    "pending": "Under Contract",
+    "week": "Last 7 Days",
 }
 
 

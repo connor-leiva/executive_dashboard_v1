@@ -102,6 +102,25 @@ async def _agent(slug: str, *, title="Real estate agent", office="Salt Lake Coun
         await s.commit()
 
 
+def test_the_profile_is_also_listed_a_field_per_line_with_its_blanks_marked():
+    """The AI Studio page shows the profile a line at a time and says which blanks are the
+    roster's to fill. The values are the same ones the copied block carries."""
+    from types import SimpleNamespace
+    member = SimpleNamespace(full_name="Ada Lovelace", title="Agent", office=None, phone="  ",
+                             email="ada@example.test")
+    rows = {row["label"]: row for row in ai_studio.profile_fields(member)}
+    assert rows["Name"] == {"label": "Name", "value": "Ada Lovelace", "blank": False, "on_roster": True}
+    assert rows["Office"]["value"] == "[office]" and rows["Office"]["blank"] is True
+    assert rows["Phone"]["blank"] is True and rows["Phone"]["on_roster"] is True
+    # The roster has no column for these, so they are always the person's own to fill.
+    for label in ("Website", "Instagram", "Signature Look 1", "Signature Look 2", "Headshot"):
+        assert rows[label]["blank"] is True and rows[label]["on_roster"] is False
+    block = ai_studio.profile_block(member)
+    for row in rows.values():
+        assert row["value"] in block
+    assert all(row["blank"] for row in ai_studio.profile_fields(None))
+
+
 def test_the_profile_block_uses_roster_fields_and_leaves_the_rest_blank():
     member = IntranetMember(
         full_name="Ada Lovelace", title="Real estate agent", office="Salt Lake County",
@@ -225,6 +244,22 @@ async def test_only_utah_life_admins_can_publish_a_skill_and_agents_download_it(
         assert again.json()["notice"] is True
         assert again.json()["current"]["version_label"] == "v2"
         assert again.json()["downloaded_version_label"] == "v1"
+        # The page's own additions: when they downloaded, what came before, the profile by line.
+        assert again.json()["downloaded_at"]
+        assert again.json()["earlier_versions"] == [{
+            "version_label": "v1", "changelog": "First skill file.",
+            "updated_at": again.json()["earlier_versions"][0]["updated_at"]}]
+        assert [row["label"] for row in again.json()["profile_fields"]][:5] == [
+            "Name", "Title", "Office", "Phone", "Email"]
+        assert first.json()["current"]["id"] != again.json()["current"]["id"]
+
+        # Which setup steps this person has ticked is kept with their other portal state.
+        saved = await c.put("/api/v1/intranet/state/ai_studio", headers=_H(tokens["member"], host),
+                            json={"state_key": "global",
+                                  "value": {"skill": again.json()["current"]["id"], "project": True}})
+        assert saved.status_code == 200, saved.text
+        read = await c.get("/api/v1/intranet/state/ai_studio", headers=_H(tokens["member"], host))
+        assert read.json()["value"] == {"skill": again.json()["current"]["id"], "project": True}
 
     async with SessionLocal() as s:
         count = (await s.execute(select(func.count()).select_from(IntranetAiSkillRelease).where(

@@ -492,7 +492,7 @@ function LessonRow({ courseId, lesson, index, total, open, onToggle, onSave, onR
               <span>Saved automatically. Publish this lesson to make it live.</span>
               <Button tone="danger"
                       onClick={() => { bodyRef.current?.discard(); onRemove(lesson.id); }}>
-                Delete lesson
+                Delete Lesson
               </Button>
               <Button tone="primary" onClick={() => { flush(); onToggle(); }}>Done</Button>
             </div>
@@ -557,12 +557,12 @@ function LessonVideoUpload({ courseId, lesson }) {
       )}
       <div className="cb-video-actions">
         <label className={`console-button console-button-default${busy ? " is-busy" : ""}`}>
-          {upload.isPending ? "Uploading…" : file ? "Replace video" : "Upload video"}
+          {upload.isPending ? "Uploading…" : file ? "Replace Video" : "Upload Video"}
           <input type="file" accept="video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.m4v,.mov,.webm,.ogv"
                  disabled={busy} onChange={onFile} />
         </label>
         {file ? (
-          <Button tone="danger" disabled={busy} onClick={onRemove}>Remove video</Button>
+          <Button tone="danger" disabled={busy} onClick={onRemove}>Remove Video</Button>
         ) : null}
       </div>
       {upload.isPending ? <progress max="1" value={progress} /> : null}
@@ -752,7 +752,7 @@ function SectionHeader({ detail, section, lessons, onSave, onDelete, dragProps, 
           <div className="cb-foot">
             <span>Saved automatically · draft until you publish</span>
             <Button tone="danger" onClick={() => { flush(); onDelete(section.id); }}>
-              Delete section
+              Delete Section
             </Button>
             <Button tone="primary" onClick={() => { flush(); setEditing(false); }}>Done</Button>
           </div>
@@ -948,8 +948,8 @@ function LessonsTab({ detail, onSaveLesson, onAddLesson, onRemoveLesson, onReord
         <span className="cb-label">
           {sections.length ? "Sections and lessons · drag to reorder" : "Lessons · drag to reorder"}
         </span>
-        <Button onClick={() => onAddSection()}>Add section</Button>
-        <Button onClick={() => onAddLesson()}>Add lesson</Button>
+        <Button onClick={() => onAddSection()}>Add Section</Button>
+        <Button onClick={() => onAddLesson()}>Add Lesson</Button>
       </div>
 
       {groups.map((group) => (
@@ -1035,13 +1035,13 @@ function CourseCover({ detail }) {
       </div>
       <div className="cb-cover-actions">
         <label className="console-button">
-          {detail.has_cover ? "Replace cover" : "Upload a cover"}
+          {detail.has_cover ? "Replace Cover" : "Upload A Cover"}
           <input type="file" accept="image/png,image/jpeg,image/webp" hidden
                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pick(f); }} />
         </label>
         {detail.has_cover ? (
           <button type="button" className="console-button" onClick={() => pick(null)}>
-            Use the generated cover
+            Use The Generated Cover
           </button>
         ) : null}
         <em>PNG, JPEG or WebP, up to 5 MB. Shown on the library card and the course page.</em>
@@ -1174,7 +1174,7 @@ function SettingsTab({ detail, onSave, onArchive }) {
 
       <div className="cb-foot">
         <span>Saved automatically · draft until you publish</span>
-        <Button tone="danger" onClick={onArchive}>Archive course</Button>
+        <Button tone="danger" onClick={onArchive}>Archive Course</Button>
       </div>
     </div>
   );
@@ -1299,7 +1299,7 @@ export default function Training() {
     return [
       { v: String(courses.length), k: "Courses" },
       { v: String(lessons), k: "Lessons" },
-      { v: runtime(mins), k: "Total run time" },
+      { v: runtime(mins), k: "Total Run Time" },
     ];
   }, [courses]);
 
@@ -1346,7 +1346,7 @@ export default function Training() {
 
   const tabs = [
     { key: "lessons", label: "Lessons", n: (detail?.lessons || []).length },
-    { key: "settings", label: "Course settings", n: "" },
+    { key: "settings", label: "Course Settings", n: "" },
     { key: "visibility", label: "Visibility", n: "" },
   ];
 
@@ -1410,14 +1410,14 @@ export default function Training() {
             ))}
             {!shown.length ? (
               <p className="cb-railempty">
-                {courses.length ? "No course matches that." : "No courses yet."}
+                {courses.length ? "No course matches that." : "No Courses Yet."}
               </p>
             ) : null}
           </div>
 
           <div className="cb-railfoot">
             <Button tone="primary" busy={createCourse.isPending} onClick={startCourse}>
-              New course
+              New Course
             </Button>
           </div>
         </div>
@@ -1459,7 +1459,7 @@ export default function Training() {
                       checking their work has not finished editing it. */}
                   <a className="console-button" target="_blank" rel="noreferrer noopener"
                      href={`/intranet/training/${detail.id}`}>
-                    Preview in portal
+                    Preview In Portal
                   </a>
                 </div>
               </div>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal top bar</title>
+<script src="../../_shared/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f;--brandh:#4d6372;--inkh:#33393d;--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2;--brandh:#304567;--inkh:#304567}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+.bp,.bk,.bs,.bw,.rw,.ri,.cd,.tb,.fi{transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease),color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.bp:hover{background-color:var(--brandh)!important}
+.bk:hover{background-color:var(--inkh)!important}
+.bs:hover{background-color:var(--wash)!important;border-color:var(--mute)!important}
+.bw:hover{background-color:var(--soft)!important}
+.rw:hover{background-color:var(--wash)!important}
+.ri:hover{background-color:var(--rail2)!important;color:#fff!important}
+.tb:hover{color:var(--ink)!important}
+.fi:focus-within{border-color:var(--bar)!important}
+.bp:active,.bk:active,.bs:active,.bw:active{transform:scale(.98)}
+.cd:hover{border-color:var(--mute)!important}
+.go{display:inline-block;transition:transform var(--t2) var(--ease)}
+.cd:hover .go{transform:translateX(3px)}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.bar{transform-origin:left center;transition:transform var(--t3) var(--ease)}
+.in{animation:in var(--t3) var(--ease) both}
+.in2,.pop{animation:in2 var(--t2) var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@keyframes in2{from{opacity:0;transform:translateY(-6px)}}
+@keyframes shl{from{transform:translateX(184px)}}
+@keyframes shr{from{transform:translateX(-184px)}}
+.sk{display:block;position:relative;overflow:hidden;background:var(--soft)}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 100%; min-height: 68px; padding: 12px 40px; background: var(--page); border-bottom: 1px solid var(--line); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+
+<label class="fi" style="flex: 1 1 280px; max-width: 460px; height: 44px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--rb); display: flex; align-items: center; gap: 10px; color: var(--mute)">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4"></path></svg>
+<input type="search" aria-label="Search the portal" placeholder="{{placeholder}}" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink)">
+</label>
+
+<a class="bk" href="#" style="height: 44px; padding: 0 18px; background: var(--ink); color: #fff; border-radius: var(--rb); display: inline-flex; align-items: center; gap: 9px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+{{askLabel}}<kbd style="font-family: var(--fl); font-size: 11px; font-weight: 500; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: var(--rs); padding: 2px 6px">Ctrl K</kbd></a>
+
+<span style="flex: 1 1 0"></span>
+
+<div style="position: relative">
+<button class="bs" type="button" onClick="{{ toggleView }}" aria-haspopup="menu" aria-expanded="{{viewExp}}" style="height: 44px; padding: 0 14px; background: transparent; border: 1px solid var(--line); border-radius: var(--rb); display: inline-flex; align-items: center; gap: 8px; color: var(--mute); font-size: 13px">Viewing as <strong style="font-weight: 600; color: var(--ink)">{{role}}</strong>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{viewRot}}); transition: transform var(--t2) var(--ease)"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{ viewOpen }}" hint-placeholder-val="{{ false }}">
+<div class="pop" role="menu" aria-label="View the portal as" style="position: absolute; right: 0; top: 52px; z-index: 5; min-width: 208px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 24px rgba(23,30,34,.12); display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{roles}}" as="r" hint-placeholder-count="3">
+<button class="rw" type="button" role="menuitemradio" aria-checked="{{r.on}}" onClick="{{ r.pick }}" style="height: 40px; padding: 0 12px; border: 0; background: transparent; border-radius: var(--rs); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; color: var(--ink); font-weight: {{r.wt}}">{{r.label}}
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--bar); opacity: {{r.tick}}"><path d="M5 12l5 5 9-10"></path></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+
+<div style="position: relative">
+<button class="rw" type="button" onClick="{{ toggleAcct }}" aria-haspopup="menu" aria-expanded="{{acctExp}}" aria-label="Account menu for Connor Leiva" style="height: 44px; padding: 0 10px 0 4px; background: transparent; border: 0; border-radius: var(--rb); display: inline-flex; align-items: center; gap: 10px; text-align: left">
+<span aria-hidden="true" style="width: 38px; height: 38px; border-radius: var(--rb); background: var(--brand); color: var(--onbrand); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">CL</span>
+<span style="display: flex; flex-direction: column; line-height: 1.25">
+<strong style="font-weight: 600; color: var(--ink)">Connor Leiva</strong>
+<span style="font-size: 12px; color: var(--mute)">Owner</span>
+</span>
+</button>
+<sc-if value="{{ acctOpen }}" hint-placeholder-val="{{ false }}">
+<div class="pop" role="menu" aria-label="Account" style="position: absolute; right: 0; top: 52px; z-index: 5; min-width: 208px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 24px rgba(23,30,34,.12); display: flex; flex-direction: column; gap: 2px">
+<a class="rw" role="menuitem" href="#" style="height: 40px; padding: 0 12px; border-radius: var(--rs); display: flex; align-items: center; color: var(--ink)">My settings</a>
+<a class="rw" role="menuitem" href="#" style="height: 40px; padding: 0 12px; border-radius: var(--rs); display: flex; align-items: center; color: var(--ink)">Open the console</a>
+<span aria-hidden="true" style="height: 1px; margin: 4px 6px; background: var(--hair)"></span>
+<a class="rw" role="menuitem" href="#" style="height: 40px; padding: 0 12px; border-radius: var(--rs); display: flex; align-items: center; color: var(--ink)">Sign out</a>
+</div>
+</sc-if>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tenant":{"editor":"enum","options":["utah-life","sympli"],"default":"utah-life"},"$preview":{"width":1184,"height":68}}'>
+class Component extends DCLogic {
+renderVals() {
+const sy = this.props.tenant === 'sympli';
+const st = Object.assign({ menu: '', role: 'Owner' }, this.state || {});
+const roles = ['Owner', 'Manager', 'Member'].map((r) => ({ label: r, on: st.role === r ? 'true' : 'false', wt: st.role === r ? 600 : 'inherit', tick: st.role === r ? '1' : '0',
+pick: () => this.setState({ role: r, menu: '' }) }));
+return { theme: sy ? 't-sy' : '', roles: roles, role: st.role,
+viewOpen: st.menu === 'view', acctOpen: st.menu === 'acct',
+viewExp: st.menu === 'view' ? 'true' : 'false', acctExp: st.menu === 'acct' ? 'true' : 'false', viewRot: st.menu === 'view' ? '180deg' : '0deg',
+toggleView: () => this.setState({ menu: st.menu === 'view' ? '' : 'view' }),
+toggleAcct: () => this.setState({ menu: st.menu === 'acct' ? '' : 'acct' }),
+placeholder: sy ? 'Search the Academy, playbooks, people, tools…' : 'Search training, SOPs, people, tools…',
+askLabel: sy ? 'Ask Sympli' : 'Ask Utah Life' };
+}
+}
+</script>
+</body>
+</html>

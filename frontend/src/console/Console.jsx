@@ -145,7 +145,7 @@ function LoginScreen({ onLogin }) {
       title={COPY.consoleName}
       sub="Sign in with the account that administers this workspace."
       overlay={phase === "done"
-        ? <Handoff title="Signed in" sub="Opening the console." />
+        ? <Handoff title="Signed In" sub="Opening the console." />
         : null}
     >
       {error ? <ErrorNote>{error}</ErrorNote> : null}

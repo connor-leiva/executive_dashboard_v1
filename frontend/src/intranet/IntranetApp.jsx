@@ -6,9 +6,6 @@ import { applyAppearance, assistantName, landingRoute } from "./appearance.js";
 import { applyPortalPalette } from "./palette.js";
 import { search as search_ } from "./search.js";
 import { formatMoney, formatNumber } from "./format.js";
-import {
-  FollowUpChips, FollowUpRow, SyncWarning, clockLabel, followUpReason, useFollowUps,
-} from "./followups.jsx";
 import First30 from "./home/First30.jsx";
 import Home from "./home/Home.jsx";
 import { numbersGap } from "./numbers-gap.js";
@@ -20,7 +17,6 @@ import Library from "./training/Library.jsx";
 import { initials } from "./people.js";
 import { Page, Panel, RosterNotice, rosterGap } from "./ui.jsx";
 import { AppearanceContext, useAppearance } from "./useAppearance.js";
-import { logoFor } from "./vendor-logos.js";
 import sunburstLogo from "./assets/sunburst-ondark.png";
 import {
   FOLLOW_UP_KINDS,
@@ -33,10 +29,14 @@ import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
 import Sops, { Procedure } from "./Sops.jsx";
 import MySettings from "./MySettings.jsx";
 import AIStudio from "./AIStudio.jsx";
+import BrandKit from "./BrandKit.jsx";
+import FollowUpsPage from "./FollowUpsPage.jsx";
+import JVPartners from "./JVPartners.jsx";
+import Tools from "./Launchpad.jsx";
 
 const DEFAULT_CONFIG = {
   calendar: { google_calendar_url: "" },
-  marketing_requests: { url: "", label: "Marketing requests" },
+  marketing_requests: { url: "", label: "Marketing Requests" },
   // Mirrors what the API sends. Not available and delivery pending is the honest default for a
   // workspace nobody has configured, and it is what the offline fallback should show too.
   marketing: { available: false, required_fields: [], assigned_role: null, delivery_pending: true },
@@ -462,193 +462,6 @@ function GoalSnapshot({ numbers }) {
 }
 
 
-function FollowUpGroups({ queue, rules }) {
-  if (!queue) return null;
-  if (!queue.counts.total) {
-    return <p className="ut-empty">Caught up: nothing new, overdue or due today in Follow Up Boss.</p>;
-  }
-  return (
-    <>
-      {FOLLOW_UP_KINDS.map((k) => {
-        const items = queue.items.filter((i) => i.kind === k.key);
-        if (!items.length) return null;
-        return (
-          <Panel key={k.key} title={k.plural} kicker={`${items.length}${queue.truncated ? "+" : ""}`}>
-            <div className="ut-fu-list">
-              {items.map((item) => <FollowUpRow key={`${item.kind}:${item.person?.id}`} item={item} />)}
-            </div>
-          </Panel>
-        );
-      })}
-      {queue.truncated ? <p className="ut-fu-note">Showing the first 200. Follow Up Boss has the rest.</p> : null}
-    </>
-  );
-}
-
-function FollowUpsPage({ me, canConfigure }) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const params = new URLSearchParams(location.search);
-  const agent = params.get("agent");
-  const fu = useFollowUps(agent);
-  const data = fu.data;
-  const conn = data?.connection;
-  const ready = conn?.state === "ready";
-  const [tab, setTab] = useState(agent ? "team" : "mine");
-  useEffect(() => { if (agent) setTab("team"); }, [agent]);
-  const queue = data?.own;
-  const crew = data?.team;
-  const showTabs = ready && queue && crew;
-  const view = showTabs ? tab : (queue ? "mine" : "team");
-  const rules = data?.rules;
-  const subtitle = ready
-    ? `From Follow Up Boss, as of ${clockLabel(conn.synced_at)}. New leads from the last ${rules?.new_lead_days ?? 7} days, and tasks due today or overdue${rules?.overdue_max_days ? ` within ${rules.overdue_max_days} days` : ""}.`
-    : "Leads waiting on you in Follow Up Boss.";
-
-  let body;
-  if (!data) {
-    body = <Panel title="Follow-ups"><p className="ut-empty">{fu.status === "error" ? "Follow-ups could not be loaded." : "Loading…"}</p></Panel>;
-  } else if (!ready || (!queue && !crew)) {
-    body = <Panel title="Follow-ups"><p className="ut-empty">{followUpReason(data, me, canConfigure)}</p></Panel>;
-  } else if (view === "mine") {
-    body = (
-      <>
-        <FollowUpChips counts={queue.counts} rules={rules} />
-        <FollowUpGroups queue={queue} rules={rules} />
-      </>
-    );
-  } else if (data.viewing) {
-    body = (
-      <>
-        <p className="ut-crumb"><button type="button" className="ut-link-button" onClick={() => navigate("/follow-ups")}>← The team</button></p>
-        <Panel title={data.viewing.agent_id === "unassigned" ? "Unassigned" : data.viewing.name}
-               kicker={`${data.viewing.counts.total} waiting`}>
-          <FollowUpChips counts={data.viewing.counts} rules={rules} />
-        </Panel>
-        <FollowUpGroups queue={data.viewing} rules={rules} />
-      </>
-    );
-  } else {
-    body = (
-      <Panel title="The team" kicker="People waiting, per agent">
-        <TeamTable crew={crew} rules={rules} />
-        {data.own_reason ? <p className="ut-fu-note">{followUpReason(data, me, canConfigure)}</p> : null}
-      </Panel>
-    );
-  }
-
-  return (
-    <Page navId="follow-ups" title="Follow-ups" subtitle={subtitle}>
-      <SyncWarning conn={conn} />
-      {showTabs ? (
-        <div className="ut-fu-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={view === "mine"} className={view === "mine" ? "active" : ""}
-                  onClick={() => { setTab("mine"); if (agent) navigate("/follow-ups"); }}>Mine</button>
-          <button type="button" role="tab" aria-selected={view === "team"} className={view === "team" ? "active" : ""}
-                  onClick={() => setTab("team")}>Team</button>
-        </div>
-      ) : null}
-      {body}
-    </Page>
-  );
-}
-
-function TeamTable({ crew, rules }) {
-  const cold = rules?.cold_enabled || crew.counts.going_cold;
-  const rows = crew.by_agent;
-  return (
-    <div className="ut-fu-table-wrap">
-      <table className="ut-fu-table">
-        <thead>
-          <tr>
-            <th>Agent</th><th>New</th><th>Overdue</th><th>Today</th>{cold ? <th>Cold</th> : null}<th>People</th>
-          </tr>
-        </thead>
-        <tbody>
-          {crew.unassigned_total ? (
-            <tr>
-              <td><NavLink to="/follow-ups?agent=unassigned">Unassigned</NavLink></td>
-              <td>{crew.unassigned_new_leads}</td><td>—</td><td>—</td>{cold ? <td>—</td> : null}
-              <td>{crew.unassigned_total}</td>
-            </tr>
-          ) : null}
-          {rows.map((r) => (
-            <tr key={r.agent_id}>
-              <td><NavLink to={`/follow-ups?agent=${r.agent_id}`}>{r.name}</NavLink></td>
-              <td>{r.new_lead}</td><td>{r.overdue}</td><td>{r.due_today}</td>
-              {cold ? <td>{r.going_cold}</td> : null}
-              <td>{r.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length && !crew.unassigned_total ? <p className="ut-empty">Nobody on the team has anything waiting.</p> : null}
-    </div>
-  );
-}
-
-/* Quick Launch and the Tool Launchpad both render the WORKSPACE'S tiles.
- *
- * These were a compiled-in list -- Follow Up Boss, Sisu, Slack, Sunburst, PLACE, Skool, Canva --
- * which is one customer's actual tool stack. The console has always had a Tool Launchpad screen
- * writing tiles into a tenant-scoped table; nothing read it. Every workspace on the platform
- * would have seen that customer's tools with their own URLs bolted on underneath.
- */
-function tilesFrom(config) {
-  return config?.content?.tool_groups || [];
-}
-
-function ToolCard({ tool }) {
-  // The logo sits OVER the initials rather than replacing them, which is the reference's own
-  // construction: the square is never empty while the image loads, and a vendor we have no file
-  // for keeps a mark that looks deliberate instead of a gap.
-  const logo = logoFor(tool.name);
-  const body = (
-    <>
-      <div className="ut-tool-top">
-        <span className="ut-tool-mark">
-          {tool.name.slice(0, 2)}
-          {logo ? <span style={{ backgroundImage: `url(${logo})` }} /> : null}
-        </span>
-        {tool.sign_in_tag ? <span className="ut-tool-tag">{tool.sign_in_tag}</span> : null}
-      </div>
-      <strong>{tool.name}</strong>
-      {tool.description ? <p>{tool.description}</p> : null}
-      <span className="ut-tool-open">{tool.url ? "Open" : "No destination set"}</span>
-    </>
-  );
-  return tool.url
-    ? <a className="ut-tool-card" href={tool.url} target="_blank" rel="noreferrer">{body}</a>
-    : <div className="ut-tool-card muted">{body}</div>;
-}
-
-function Tools({ config, canConfigure }) {
-  const groups = tilesFrom(config);
-  const gap = rosterGap(config);
-  return (
-    <Page navId="tools" title="Tool launchpad" subtitle="The tools this workspace runs on">
-      {groups.length === 0 ? (
-        <>
-          <RosterNotice config={config} canConfigure={canConfigure} />
-          <Panel title="Tools">
-            <Empty title={gap ? "No tools you can open" : "No tools configured"}>
-              {gap
-                ? "A tile limited to a role is hidden until you have one, so this workspace may have tools you cannot see yet."
-                : "An admin can add tools in the console under Tool launchpad. They appear here once published."}
-            </Empty>
-          </Panel>
-        </>
-      ) : groups.map((group) => (
-        <Panel key={group.id} title={group.label}>
-          <div className="ut-tool-grid">
-            {group.tools.map((tool) => <ToolCard key={tool.key} tool={tool} />)}
-          </div>
-        </Panel>
-      ))}
-    </Page>
-  );
-}
-
 /* A page the workspace wrote for itself.
  *
  * NAMESPACED UNDER /p/ ON PURPOSE. An authored page at a top-level path would collide the day
@@ -670,8 +483,8 @@ function AuthoredPage({ config }) {
 
   if (!page) {
     return (
-      <Page title="Page not found" subtitle="">
-        <Panel title="Not available">
+      <Page title="Page Not Found" subtitle="">
+        <Panel title="Not Available">
           <p className="ut-empty">
             That page is not in your workspace. It may have been unpublished, or it may not be
             available to your role. <NavLink to="/">Back to Home</NavLink>
@@ -684,7 +497,7 @@ function AuthoredPage({ config }) {
   return (
     <Page title={page.title} subtitle={page.subtitle || ""}>
       {!page.sections.filter(hasContent).length ? (
-        <Panel title="Nothing here yet">
+        <Panel title="Nothing Here Yet">
           <p className="ut-empty">
             This page has no published sections. An admin adds them in the console.
           </p>
@@ -729,7 +542,7 @@ function Numbers({ config, me, canConfigure }) {
   const gap = numbers.own ? null : numbersGap(numbers, me, canConfigure);
   const [open, setOpen] = useState(null);
   return (
-    <Page navId="numbers" title="My numbers" subtitle={numbersSubtitle(numbers)}>
+    <Page navId="numbers" title="My Numbers" subtitle={numbersSubtitle(numbers)}>
       {numbers.own ? (
         <>
           <FigureCards figures={numbers.own} numbers={numbers} onOpen={(key) => setOpen({ figure: key, scope: "own" })} />
@@ -760,7 +573,7 @@ function TeamProduction({ team, numbers, onOpen, onAgent }) {
   return (
     <>
       <FigureCards figures={team} numbers={numbers} team={team} onOpen={onOpen} />
-      <Panel title="By agent" kicker={`${formatNumber(team.by_agent.length)} with activity`}>
+      <Panel title="By Agent" kicker={`${formatNumber(team.by_agent.length)} with activity`}>
         {/* The table scrolls sideways on a phone, so its box takes keyboard focus too. */}
         {team.by_agent.length ? (
           <div className="ut-numbers-scroll" tabIndex={0} role="region" aria-label="Production by agent">
@@ -830,11 +643,11 @@ function ConfigUrlForm({ canConfigure, label, value, placeholder, onSave }) {
 function Calendar({ config, canConfigure, saveConfig }) {
   const url = config.calendar?.google_calendar_url || "";
   return (
-    <Page navId="calendar" title="Team calendar" subtitle="The team's Google Calendar, once an admin adds its address">
+    <Page navId="calendar" title="Team Calendar" subtitle="The team's Google Calendar, once an admin adds its address">
       <Panel title="Google Calendar">
         {url
-          ? <iframe className="ut-calendar" title="Team calendar" src={url} />
-          : <Empty title="Calendar not connected">Add a Google Calendar URL when the team calendar is ready.</Empty>}
+          ? <iframe className="ut-calendar" title="Team Calendar" src={url} />
+          : <Empty title="Calendar Not Connected">Add a Google Calendar URL when the team calendar is ready.</Empty>}
       </Panel>
       <ConfigUrlForm
         canConfigure={canConfigure}
@@ -949,7 +762,7 @@ function RequestForm({ required, onDone }) {
       </label>
       {error && <p className="ut-error">{error}</p>}
       <button className="ut-button primary" type="submit" disabled={state === "saving"}>
-        {state === "saving" ? "Sending…" : "Submit request"}
+        {state === "saving" ? "Sending…" : "Submit Request"}
       </button>
     </form>
   );
@@ -980,7 +793,7 @@ function Marketing({ config, canConfigure }) {
 
   return (
     <Page navId="marketing" title="Requests" subtitle="Marketing requests for listings, events and collateral">
-      <Panel title="Requests and Turnaround">
+      <Panel title="Requests And Turnaround">
         {marketing.available ? (
           <>
             <p className="ut-note">
@@ -997,7 +810,7 @@ function Marketing({ config, canConfigure }) {
             {legacy.label || "Open request form"}
           </a>
         ) : (
-          <Empty title="Requests are not set up">
+          <Empty title="Requests Are Not Set Up">
             No destination has been configured for this workspace yet.
             {canConfigure && " Set one in the admin console under Marketing requests."}
           </Empty>
@@ -1005,10 +818,10 @@ function Marketing({ config, canConfigure }) {
       </Panel>
 
       {marketing.available && (
-        <Panel title="My requests">
+        <Panel title="My Requests">
           {mine === null ? <Empty title="Loading…">Fetching your requests.</Empty>
             : mine.length === 0
-              ? <Empty title="Nothing submitted yet">Requests you file will be listed here.</Empty>
+              ? <Empty title="Nothing Submitted Yet">Requests you file will be listed here.</Empty>
               : (
                 <ul className="ut-request-list">
                   {mine.map((r) => (
@@ -1027,50 +840,6 @@ function Marketing({ config, canConfigure }) {
               )}
         </Panel>
       )}
-    </Page>
-  );
-}
-
-/* The first family of a font stack variable, as the browser resolved it: the name of what this
-   workspace actually loads, rather than a note about which face it stands in for. */
-function familyOf(variable) {
-  if (typeof window === "undefined") return "";
-  const stack = getComputedStyle(document.documentElement).getPropertyValue(variable) || "";
-  return stack.split(",")[0].replace(/["']/g, "").trim();
-}
-
-function BrandKit({ config, aiStudio }) {
-  const brand = config.brand || DEFAULT_CONFIG.brand;
-  const faces = [
-    ["--font-display", "Headings"],
-    ["--font-text", "Text"],
-    ["--font-ui", "Figures and labels"],
-  ];
-  return (
-    <Page navId="brand" title="Brand kit" subtitle="Marks, colours and type for this workspace">
-      <div className="ut-two-grid">
-        <Panel title="Brand mark">
-          {brand.mark_url
-            ? <img className="ut-brand-preview" src={brand.mark_url} alt="Brand mark" />
-            : <Empty title="No mark uploaded">An admin adds the workspace mark in the console under Portal appearance</Empty>}
-        </Panel>
-        <Panel title="Type">
-          <div className="ut-type-samples">
-            {faces.map(([variable, role]) => (
-              <div key={variable} style={{ fontFamily: `var(${variable})`, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "12px 0" }}>
-                {familyOf(variable) || role}
-                <small style={{ fontFamily: "var(--font-text)", fontSize: 12, color: "var(--muted)" }}>{role}</small>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
-      {aiStudio ? (
-        <Panel title="Flyers and posts">
-          <p>Posts, fliers and postcards are made in AI Studio, with the agent brand skill.</p>
-          <NavLink className="ut-button primary" to="/ai-studio">Open AI Studio</NavLink>
-        </Panel>
-      ) : null}
     </Page>
   );
 }
@@ -1145,14 +914,14 @@ function Ask({ config, me }) {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             disabled={!status?.available || busy}
-            placeholder={status?.available ? "Ask about anything" : "Assistant unavailable"}
+            placeholder={status?.available ? "Ask about anything" : "Assistant Unavailable"}
           />
           <button type="submit" disabled={!status?.available || busy || !question.trim()}>
             {busy ? "Asking…" : "Ask"}
           </button>
         </form>
 
-        {unavailable && <Empty title="Assistant unavailable">{unavailable}</Empty>}
+        {unavailable && <Empty title="Assistant Unavailable">{unavailable}</Empty>}
 
         {status?.available && !thread.length && (
           <p className="ut-note">
@@ -1209,7 +978,7 @@ function SunburstPage({ config, me, canConfigure }) {
   if (!url && config?.sunburst?.view_as) {
     return (
       <Page navId="sunburst" title="Sunburst" subtitle="Your AI business partner, built into Sisu">
-        <Panel title="Not opened from a support view">
+        <Panel title="Not Opened From A Support View">
           <p className="ut-empty">
             Sunburst opens this person{"\u2019"}s own coaching conversation inside Sisu, so only
             they can open it, from their own sign-in.
@@ -1225,7 +994,7 @@ function SunburstPage({ config, me, canConfigure }) {
     return (
       <Page navId="sunburst" title="Sunburst" subtitle="Your AI business partner, built into Sisu">
         <RosterNotice config={config} canConfigure={canConfigure} />
-        <Panel title="No conversation to open">
+        <Panel title="No Conversation To Open">
           <p className="ut-empty">
             Sunburst opens a conversation for a person on the roster, and this account is not one
             yet. It appears here as soon as it is.
@@ -1243,7 +1012,7 @@ function SunburstPage({ config, me, canConfigure }) {
         <div className="ut-sb-copy">
           <img className="ut-sb-logo" src={sunburstLogo} alt="Sunburst" />
           <span className="ut-kicker">This week{"\u2019"}s check-in</span>
-          <h2>Last week, then next week.</h2>
+          <h2>Last Week, Then Next Week</h2>
           <p>
             One conversation, two halves. Sunburst walks your last seven days of activity, names
             where the pipeline actually leaked, then builds the coming week{"\u2019"}s plan
@@ -1251,7 +1020,7 @@ function SunburstPage({ config, me, canConfigure }) {
           </p>
           <div className="ut-sb-actions">
             <button type="button" className="ut-button inverse" onClick={() => open("")}>
-              Open my check-in in Sunburst
+              Open My Check-In In Sunburst
             </button>
           </div>
         </div>
@@ -1337,7 +1106,7 @@ function SearchResults({ config }) {
           <p className="ut-empty">Type at least two characters in the search box.</p>
         </Panel>
       ) : groups.length === 0 ? (
-        <Panel title="No results">
+        <Panel title="No Results">
           <p className="ut-empty">Nothing matches “{query.trim()}”.</p>
         </Panel>
       ) : groups.map((group) => (
@@ -1360,7 +1129,7 @@ function PlaceholderPage({ title, subtitle }) {
   return (
     <Page title={title} subtitle={subtitle}>
       <Panel title={title}>
-        <Empty title="Configuration pending">This section is kept as a placeholder until tenant content is provided.</Empty>
+        <Empty title="Configuration Pending">This section is kept as a placeholder until tenant content is provided.</Empty>
       </Panel>
     </Page>
   );
@@ -1385,6 +1154,7 @@ function useLanding(ready, appearance, levels) {
 }
 
 export default function IntranetApp() {
+  const location = useLocation();
   const boot = useBootstrap();
   const ready = boot.status === "ready";
   const appearance = boot.config?.workspace?.appearance || {};
@@ -1395,24 +1165,31 @@ export default function IntranetApp() {
   const [onboarding, setOnboarding, onboardingLoaded] = useScopedState("onboarding", "global", DEFAULT_PROGRESS, ready);
 
   if (boot.status === "loading") {
-    return <AccessState title="Loading intranet" message="Checking your workspace access." />;
+    return <AccessState title="Loading Intranet" message="Checking your workspace access." />;
   }
   if (boot.status === "login") {
-    return <AccessState title="Sign in required" message="Use your workspace account to open the intranet." action={<a className="ut-button primary" href="/">Sign in</a>} />;
+    return <AccessState title="Sign In Required" message="Use your workspace account to open the intranet." action={<a className="ut-button primary" href="/">Sign In</a>} />;
   }
   if (boot.status === "disabled") {
-    return <AccessState title="Intranet unavailable" message="This workspace does not have the intranet module enabled." />;
+    return <AccessState title="Intranet Unavailable" message="This workspace does not have the intranet module enabled." />;
   }
   if (boot.status === "view-ended") {
-    return <AccessState title="This view has ended" message="A support view of somebody's portal lasts as long as the support session that opened it. Open another from the operator console if you need one." />;
+    return <AccessState title="This View Has Ended" message="A support view of somebody's portal lasts as long as the support session that opened it. Open another from the operator console if you need one." />;
   }
   if (boot.status === "error") {
-    return <AccessState title="Could not load intranet" message={boot.error || "Try again shortly."} action={<button className="ut-button primary" onClick={boot.refresh}>Retry</button>} />;
+    return <AccessState title="Could Not Load Intranet" message={boot.error || "Try again shortly."} action={<button className="ut-button primary" onClick={boot.refresh}>Retry</button>} />;
   }
+
+  const pageKey = location.pathname.split("/").filter(Boolean)[0] || "home";
+  // Pages that belong to one workspace (AI Studio, its design system, its joint ventures).
+  const utahLife = boot.me?.tenant === "utah-life";
 
   return (
     <AppearanceContext.Provider value={appearance}>
     <Shell me={boot.me} config={boot.config}>
+      {/* Each page rises in (refine.css, .ut-in). Keyed by the page, not the full path, so moving
+          between lessons of one course does not replay it. */}
+      <div className="ut-in" key={pageKey}>
       <Routes>
         <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} trainingLoaded={trainingLoaded} onboarding={onboarding} onboardingLoaded={onboardingLoaded} me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/tools" element={<Tools config={boot.config} canConfigure={boot.canConfigure} />} />
@@ -1433,8 +1210,9 @@ export default function IntranetApp() {
         <Route path="/directory" element={<WhosWho config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/directory/:id" element={<WhosWhoProfile config={boot.config} />} />
         <Route path="/settings" element={<MySettings />} />
-        <Route path="/brand" element={<BrandKit config={boot.config} aiStudio={boot.me?.tenant === "utah-life"} />} />
-        <Route path="/ai-studio" element={<AIStudio />} />
+        <Route path="/brand" element={<BrandKit config={boot.config} designSystem={utahLife} />} />
+        <Route path="/ai-studio" element={<AIStudio me={boot.me} />} />
+        {utahLife ? <Route path="/jv-partners" element={<JVPartners config={boot.config} />} /> : null}
         <Route path="/ask" element={<Ask config={boot.config} me={boot.me} />} />
         <Route path="/sunburst" element={<SunburstPage config={boot.config} me={boot.me} canConfigure={boot.canConfigure} />} />
         {/* On The Phone, Listing Marketing and JV Partners were empty PlaceholderPage shells --
@@ -1444,6 +1222,7 @@ export default function IntranetApp() {
             the integrations map, which is a different mechanism. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </div>
     </Shell>
     </AppearanceContext.Provider>
   );

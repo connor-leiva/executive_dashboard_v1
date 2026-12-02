@@ -84,17 +84,17 @@ function RequestQueue() {
   const move = usePatchMarketingRequest();
   const items = requests.data?.items || [];
 
-  if (requests.isLoading) return <Panel title="Request queue"><LoadingState /></Panel>;
+  if (requests.isLoading) return <Panel title="Request Queue"><LoadingState /></Panel>;
   if (requests.isError) {
     return (
-      <Panel title="Request queue">
+      <Panel title="Request Queue">
         <ErrorState title={COPY.loadFailed} onRetry={() => requests.refetch()} />
       </Panel>
     );
   }
 
   return (
-    <Panel title={`Request queue${items.length ? ` · ${items.length}` : ""}`}>
+    <Panel title={`Request Queue${items.length ? ` · ${items.length}` : ""}`}>
       {!items.length ? (
         <p className="hint">No requests submitted yet.</p>
       ) : (
@@ -173,7 +173,7 @@ function SlackConnection() {
   const item = slack.data?.item;
 
   return (
-    <Panel title="Slack connection">
+    <Panel title="Slack Connection">
       <p className="hint">
         A bot token from your Slack app, starting with xoxb-. The bot also has to be invited to
         the channel — Slack accepts the post and refuses it otherwise.
@@ -208,7 +208,7 @@ function SlackConnection() {
             }
           }}
         >
-          Save token
+          Save Token
         </Button>
         {item?.token_set && (
           <Button
@@ -287,7 +287,7 @@ export default function MarketingRequests() {
 
   return (
     <div className="stack">
-      <Panel title="Where requests go">
+      <Panel title="Where Requests Go">
         <form className="stack" onSubmit={submit}>
           <Field label="Destination type">
             <select
@@ -357,13 +357,13 @@ export default function MarketingRequests() {
           {error && <p className="error">{error}</p>}
           <div className="row">
             <Button type="submit" tone="primary" busy={save.isPending} disabled={!dirty}>
-              {dirty ? "Save changes" : "Saved"}
+              {dirty ? "Save Changes" : "Saved"}
             </Button>
           </div>
         </form>
       </Panel>
 
-      <Panel title="What a submitter must fill in">
+      <Panel title="What A Submitter Must Fill In">
         <p className="hint">
           Every request always carries a title and a requester. These are the extra fields this
           workspace makes mandatory.
@@ -417,7 +417,7 @@ export default function MarketingRequests() {
               }
             }}
           >
-            Send a test message
+            Send A Test Message
           </Button>
         </div>
         {testResult && (

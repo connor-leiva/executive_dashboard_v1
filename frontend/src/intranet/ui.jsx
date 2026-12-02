@@ -77,7 +77,7 @@ export function RosterNotice({ config, canConfigure }) {
   const hidden = "Courses and tools that are limited to a role are hidden from you, and Sunburst "
     + "has no conversation to open.";
   return (
-    <Panel title={gap === "absent" ? "You are not on the workspace roster" : "You have no role yet"}>
+    <Panel title={gap === "absent" ? "You Are Not On The Workspace Roster" : "You Have No Role Yet"}>
       <p className="ut-empty">
         {gap === "absent"
           ? `Your account can sign in, but it is not on the roster this portal reads. ${hidden} `
@@ -99,13 +99,61 @@ export function Meter({ value, total, className = "" }) {
   );
 }
 
-/* "Nothing published yet" and "your role cannot see this" look identical from here -- both are
+/* "Nothing Published Yet" and "your role cannot see this" look identical from here -- both are
    an empty list -- and telling somebody their workspace has published nothing when it has
    published plenty sends them to ask an admin the wrong question. The payload reports the level,
    so the page can say which it is. Naming the restriction does reveal that content exists, which
    inside a team's own portal is not a secret worth keeping at the cost of the confusion. */
 export function deniedBy(config, capability) {
   return (config?.content?.capabilities || {})[capability] === "None";
+}
+
+/* THE REFINED PAGE HEAD (boards of 2026-12-02): the menu group as an eyebrow, the title, one line
+   under it, and actions on the right. `children` sit under the text, full width (a jump nav). */
+export function PageHead({ eyebrow, title, sub, actions, children }) {
+  return (
+    <header className="ut-rf-head">
+      <div className="ut-rf-head-row">
+        <div className="ut-rf-head-text">
+          {eyebrow ? <span className="ut-eb">{eyebrow}</span> : null}
+          <h1>{title}</h1>
+          {sub ? <p>{sub}</p> : null}
+        </div>
+        {actions ? <div className="ut-rf-head-actions">{actions}</div> : null}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/* A copy button that says so for a moment. `icon` shows the copy glyph, then a tick. */
+export function CopyButton({ text, label, className = "ut-button secondary rf", icon = true, onCopied }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const id = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      if (onCopied) onCopied();
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <button type="button" className={className} onClick={copy}>
+      {icon ? (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={copied ? "M5 12l5 5 9-10" : "M9 9h10v11H9zM5 15V4h10"} />
+        </svg>
+      ) : null}
+      <span aria-live="polite">{copied ? "Copied" : label}</span>
+    </button>
+  );
 }
 
 /* A page's frame. `navId` is the menu page this is: a workspace that renamed it in the console's

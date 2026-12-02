@@ -72,7 +72,7 @@ export default function WordingTab({ draft, setDraft }) {
           </div>
         </Card>
 
-        <Card title="Menu and page titles" help="Rename any page to match the words your team already uses.">
+        <Card title="Menu And Page Titles" help="Rename any page to match the words your team already uses.">
           <div className="pa-words">
             {NAV_ITEMS.map((item) => (
               <Row key={item.id} label={item.label} where={WHERE[item.id] || "Menu, page title"}
@@ -82,7 +82,7 @@ export default function WordingTab({ draft, setDraft }) {
           </div>
         </Card>
 
-        <Card title="Page introductions" help="The line under each page title. Leave one empty to hide it.">
+        <Card title="Page Introductions" help="The line under each page title. Leave one empty to hide it.">
           <div className="pa-intros">
             {INTRO_KEYS.map((key) => {
               const value = introFor(a, key);
@@ -97,7 +97,7 @@ export default function WordingTab({ draft, setDraft }) {
                     {custom ? (
                       <button type="button" className="pa-link"
                               onClick={() => setDraft((d) => ({ ...d, appearance: setIntro(d.appearance, key, null) }))}>
-                        Use the default
+                        Use The Default
                       </button>
                     ) : null}
                   </span>

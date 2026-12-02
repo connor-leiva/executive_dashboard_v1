@@ -114,10 +114,10 @@ export default function BrandIdentity() {
           <span className={`pa-pill${dirty ? " dirty" : ""}`} role="status">
             {dirty ? `${pending.length} unsaved ${pending.length === 1 ? "change" : "changes"}` : "All changes saved"}
           </span>
-          <a className="console-button pa-preview-link" href="/intranet/" target="_blank" rel="noreferrer">Preview portal</a>
+          <a className="console-button pa-preview-link" href="/intranet/" target="_blank" rel="noreferrer">Preview Portal</a>
           <Button tone="primary" busy={saving} disabled={!dirty || Boolean(blocked)} onClick={save}
                   title={blocked || undefined}>
-            Save changes
+            Save Changes
           </Button>
         </div>
       </div>

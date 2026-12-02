@@ -26,7 +26,7 @@ function GroupHead({ label, onRename }) {
         <span className="pa-group-label">{label || "Top of menu (no heading)"}</span>
       )}
       <button type="button" className="pa-link" onClick={() => setEditing((v) => !v)}>
-        {editing ? "Done" : "Rename group"}
+        {editing ? "Done" : "Rename Group"}
       </button>
     </div>
   );
@@ -70,7 +70,7 @@ function HomeCard({ draft, setDraft }) {
   const rows = homeLayout(draft.appearance);
   const apply = (fn) => setDraft((d) => ({ ...d, appearance: fn(d.appearance) }));
   return (
-    <Card title="Home sections" help="What members see when they land, top to bottom.">
+    <Card title="Home Sections" help="What members see when they land, top to bottom.">
       <div className="pa-rows">
         {rows.map((row, i) => (
           <div key={row.key} className={`pa-row${row.on ? "" : " off"}`} {...dragProps(row.key)}

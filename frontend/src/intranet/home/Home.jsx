@@ -17,12 +17,12 @@ import { homeSections, navLabel } from "../appearance.js";
 import { onboardingItems } from "../constants.js";
 import { formatMoney, formatNumber } from "../format.js";
 import {
-  KIND_BY_KEY, SyncWarning, TeamGlance, agoLabel, followUpDetail, followUpReason, followUpWhen,
+  KindChip, PersonIcon, SyncWarning, TeamGlance, agoLabel, followUpDetail, followUpReason, followUpWhen,
   useFollowUps,
 } from "../followups.jsx";
+import { ToolMark, portalPath } from "../Launchpad.jsx";
 import DealsDrawer from "../numbers-drawer.jsx";
 import { numbersGap } from "../numbers-gap.js";
-import { initials } from "../people.js";
 import { Icon } from "../shell/icons.jsx";
 import { SunburstBanner } from "../sunburst.jsx";
 import { courseNumber, coverIndex } from "../training.js";
@@ -30,10 +30,9 @@ import { Bar, Cover } from "../training/parts.jsx";
 import { RosterNotice, useLocalNow } from "../ui.jsx";
 import SkillNotice from "./SkillNotice.jsx";
 import { useAppearance, useIntro } from "../useAppearance.js";
-import { logoFor } from "../vendor-logos.js";
 import {
   continueCourse, experiencedCourse, firstName, greeting, homeRows, homeSectionVisible,
-  leadershipPosts, onboardingSummary, postDate, quickTools, thisWeekItems, wtdToday,
+  leadershipPosts, onboardingSummary, postDate, quickTools, thisWeek, wtdBlocks, wtdToday,
 } from "./home.js";
 import "./home.css";
 
@@ -57,10 +56,10 @@ function ContinueCard({ config, training, loaded, label }) {
     return (
       <section className="ut-hm-card ut-hm-continue empty" aria-busy={loaded ? undefined : "true"}>
         <div className="ut-hm-body">
-          <span className="ut-eb">Continue learning</span>
-          <h2>{!loaded ? "Loading your progress…" : courses.length ? "Every course is finished" : "Nothing to continue yet"}</h2>
+          <span className="ut-eb">Continue Learning</span>
+          <h2>{!loaded ? "Loading Your Progress…" : courses.length ? "Every Course Is Finished" : "Nothing To Continue Yet"}</h2>
           {loaded ? (
-            <NavLink className="ut-hm-link" to="/training">Open the {label.toLowerCase()} →</NavLink>
+            <NavLink className="ut-hm-link" to="/training">Open The {label} →</NavLink>
           ) : null}
         </div>
       </section>
@@ -73,7 +72,7 @@ function ContinueCard({ config, training, loaded, label }) {
       <Cover n={coverIndex(courses, course.id)} mark={course.title} number={courseNumber(courses, course.id)}
              imageUrl={course.cover_url} className="ut-hm-cover" />
       <div className="ut-hm-body">
-        <span className="ut-eb">{mode === "resume" ? "Continue learning" : "Start learning"}</span>
+        <span className="ut-eb">{mode === "resume" ? "Continue Learning" : "Start learning"}</span>
         <h2>{course.title}</h2>
         {next ? <span className="ut-hm-mute">Up next · {next.title}</span> : null}
         <div className="ut-hm-progress">
@@ -81,7 +80,7 @@ function ContinueCard({ config, training, loaded, label }) {
           <span>{p.complete} of {p.total}</span>
         </div>
         <NavLink className="ut-button primary ut-hm-cta" to={to}>
-          {mode === "resume" ? "Resume lesson" : "Start course"} <Icon name="arrow" size={16} stroke={2} />
+          {mode === "resume" ? "Resume Lesson" : "Start Course"} <span className="ut-go" aria-hidden="true">→</span>
         </NavLink>
       </div>
     </section>
@@ -92,7 +91,7 @@ function First30Card({ config, onboarding, loaded, label }) {
   const items = onboardingItems(config);
   const s = onboardingSummary(items, onboarding.done, loaded);
   return (
-    <section className="ut-hm-card ut-hm-pad ut-hm-first30" aria-busy={loaded ? undefined : "true"}>
+    <section className="ut-hm-flat ut-hm-first30" aria-busy={loaded ? undefined : "true"}>
       <span className="ut-eb">{label}</span>
       <div className="ut-hm-count">
         <strong>{loaded ? `${s.count} of ${s.total}` : "–"}</strong>
@@ -104,7 +103,7 @@ function First30Card({ config, onboarding, loaded, label }) {
           {s.next ? <>Next: <strong>{s.next.title}</strong></> : "Every step is done."}
         </span>
       ) : null}
-      <NavLink className="ut-hm-link" to="/onboarding">Open the checklist →</NavLink>
+      <NavLink className="ut-hm-link" to="/onboarding">Open The Checklist →</NavLink>
     </section>
   );
 }
@@ -121,14 +120,14 @@ function ExperiencedLearn({ config, training, loaded, wtd }) {
       <section className="ut-hm-card ut-hm-continue empty">
         <div className="ut-hm-body">
           <span className="ut-eb">This week</span>
-          <h2>{next ? next.title : total ? "Today is won" : "Nothing in progress"}</h2>
+          <h2>{next ? next.title : total ? "Today Is Won" : "Nothing In Progress"}</h2>
           <span className="ut-hm-mute">
             {next
               ? `${done} of ${total} blocks done today${next.text ? `. ${next.text}` : ""}`
               : loaded ? "No course is in progress, and nothing new is waiting in the library." : "Loading your progress…"}
           </span>
           <NavLink className="ut-button primary ut-hm-cta" to="/wtd">
-            Open today&apos;s plan <Icon name="arrow" size={16} stroke={2} />
+            Open Today&apos;s Plan <span className="ut-go" aria-hidden="true">→</span>
           </NavLink>
         </div>
       </section>
@@ -141,7 +140,7 @@ function ExperiencedLearn({ config, training, loaded, wtd }) {
       <Cover n={coverIndex(courses, course.id)} mark={course.title} number={courseNumber(courses, course.id)}
              imageUrl={course.cover_url} className="ut-hm-cover" />
       <div className="ut-hm-body">
-        <span className="ut-eb">{mode === "resume" ? "Continue learning" : "New in training"}</span>
+        <span className="ut-eb">{mode === "resume" ? "Continue Learning" : "New in training"}</span>
         <h2>{course.title}</h2>
         {next ? <span className="ut-hm-mute">{mode === "resume" ? "Up next" : "Start with"} · {next.title}</span> : null}
         <div className="ut-hm-progress">
@@ -149,7 +148,7 @@ function ExperiencedLearn({ config, training, loaded, wtd }) {
           <span>{p.complete} of {p.total}</span>
         </div>
         <NavLink className="ut-button primary ut-hm-cta" to={to}>
-          {mode === "resume" ? "Resume lesson" : "Open course"} <Icon name="arrow" size={16} stroke={2} />
+          {mode === "resume" ? "Resume Lesson" : "Open Course"} <span className="ut-go" aria-hidden="true">→</span>
         </NavLink>
       </div>
     </section>
@@ -159,7 +158,7 @@ function ExperiencedLearn({ config, training, loaded, wtd }) {
 function TodayCard({ config, wtd }) {
   const { done, total, next } = wtdToday(config, wtd);
   return (
-    <section className="ut-hm-card ut-hm-pad ut-hm-first30">
+    <section className="ut-hm-flat ut-hm-first30">
       <span className="ut-eb">Today</span>
       {next ? (
         <>
@@ -170,7 +169,7 @@ function TodayCard({ config, wtd }) {
       ) : (
         <span className="ut-hm-next">{total ? "Today is won. Every block is checked." : "Today's plan has no blocks yet."}</span>
       )}
-      <NavLink className="ut-hm-link" to="/wtd">Open today&apos;s plan →</NavLink>
+      <NavLink className="ut-hm-link" to="/wtd">Open Today&apos;s Plan →</NavLink>
     </section>
   );
 }
@@ -178,7 +177,7 @@ function TodayCard({ config, wtd }) {
 function YearSoFar({ numbers, label, onOpen }) {
   const figures = numbers.own || numbers.team;
   return (
-    <section className="ut-hm-card ut-hm-pad ut-hm-first30">
+    <section className="ut-hm-flat ut-hm-first30">
       <span className="ut-eb">Year to date</span>
       <div className="ut-hm-count">
         <strong>{figures ? formatNumber(figures.closed_units_ytd) : "–"}</strong>
@@ -186,8 +185,8 @@ function YearSoFar({ numbers, label, onOpen }) {
       </div>
       <span className="ut-hm-next">{figures ? `${formatMoney(figures.gci_ytd)} GCI` : label}</span>
       {figures
-        ? <button type="button" className="ut-hm-link" onClick={onOpen}>See the closed deals →</button>
-        : <NavLink className="ut-hm-link" to="/numbers">Open {label.toLowerCase()} →</NavLink>}
+        ? <button type="button" className="ut-hm-link" onClick={onOpen}>See The Closed Deals →</button>
+        : <NavLink className="ut-hm-link" to="/numbers">Open {label} →</NavLink>}
     </section>
   );
 }
@@ -201,7 +200,7 @@ function NumbersSection({ numbers, me, canConfigure, label }) {
     return (
       <section className="ut-hm-numbers">
         <div className="ut-hm-head"><h2>{label}</h2></div>
-        <div className="ut-hm-card ut-hm-pad ut-hm-gap">
+        <div className="ut-hm-gap">
           <strong>{gap.title}</strong>
           <p>{gap.body}</p>
         </div>
@@ -219,7 +218,7 @@ function NumbersSection({ numbers, me, canConfigure, label }) {
   return (
     <section className="ut-hm-numbers">
       <div className="ut-hm-head">
-        <h2>{team ? `The team's numbers` : label}</h2>
+        <h2>{team ? "The Team\u2019s Numbers" : label}</h2>
         <span>{team ? "The team, year to date" : "Year to date"}{synced}</span>
       </div>
       <div className="ut-hm-stats">
@@ -238,10 +237,12 @@ function NumbersSection({ numbers, me, canConfigure, label }) {
   );
 }
 
+/* A figure in the strip: no card, a hairline between figures, tabular numerals. Still a button,
+   because each one opens the deals behind it. */
 function Stat({ label, value, sub, onOpen }) {
   return (
-    <button type="button" className="ut-hm-card ut-hm-stat" onClick={onOpen}>
-      <div><span>{label}</span><span className="ut-hm-src">Sisu</span></div>
+    <button type="button" className="ut-hm-stat" onClick={onOpen}>
+      <span>{label}</span>
       <strong>{value}</strong>
       <span>{sub}</span>
     </button>
@@ -250,14 +251,13 @@ function Stat({ label, value, sub, onOpen }) {
 
 /* One person waiting, opened in Follow Up Boss, where the call is made and logged. */
 function Lead({ item }) {
-  const kind = KIND_BY_KEY[item.kind] || { label: item.kind };
-  const name = item.person?.name || "Unnamed person";
+  const name = item.person?.name || "Unnamed Person";
   const what = [followUpDetail(item), followUpWhen(item)].filter(Boolean).join(" · ");
   const body = (
     <>
-      <span className="ut-hm-avatar" aria-hidden="true">{initials(name) || <Icon name="people" size={16} />}</span>
+      <span className="ut-hm-avatar" aria-hidden="true"><PersonIcon size={17} /></span>
       <span className="ut-hm-who"><strong>{name}</strong>{what ? <span>{what}</span> : null}</span>
-      <span className={`ut-hm-chip ${item.kind}`}>{kind.label}</span>
+      <KindChip kind={item.kind} />
     </>
   );
   return item.url
@@ -283,7 +283,7 @@ function NeedsYouCard({ me, canConfigure, label }) {
   let body;
   if (!data) {
     body = fu.status === "error"
-      ? <p className="ut-hm-empty">Follow-ups could not be loaded. <button type="button" className="ut-link-button" onClick={fu.reload}>Try again</button></p>
+      ? <p className="ut-hm-empty">Follow-ups could not be loaded. <button type="button" className="ut-link-button" onClick={fu.reload}>Try Again</button></p>
       : <p className="ut-hm-empty">Loading your follow-ups…</p>;
   } else if (ready && queue) {
     body = (
@@ -310,9 +310,9 @@ function NeedsYouCard({ me, canConfigure, label }) {
   return (
     <section className="ut-hm-card ut-hm-needs">
       <div className="ut-hm-head ut-hm-pad-x">
-        <h2>Needs you today</h2>
+        <h2>Needs You Today</h2>
         {ready && (queue || data?.team) ? (
-          <NavLink className="ut-hm-link" to="/follow-ups">All {label.toLowerCase()} →</NavLink>
+          <NavLink className="ut-hm-link" to="/follow-ups">All {label} →</NavLink>
         ) : null}
       </div>
       {body}
@@ -321,18 +321,33 @@ function NeedsYouCard({ me, canConfigure, label }) {
   );
 }
 
+/* WIN THE DAY, TODAY: the member's own blocks, kept apart from the team's week. No card: a rule
+   above, the count, a segment per block, then the blocks themselves with what is done ticked. */
 function WtdCard({ config, wtd, label }) {
   const { done, total } = wtdToday(config, wtd);
+  const { blocks, planned } = wtdBlocks(config, wtd);
   return (
-    <section className="ut-hm-card ut-hm-pad ut-hm-wtd">
-      <span className="ut-eb">{label}</span>
+    <section className="ut-hm-flat ut-hm-wtd">
+      <div className="ut-hm-head">
+        <span className="ut-eb">{label} · Today</span>
+        {planned ? <span>{planned} min planned</span> : null}
+      </div>
       {total ? (
         <>
           <span className="ut-hm-line"><strong>{done} of {total}</strong> blocks done today</span>
-          <Segments done={Array.from({ length: total }, (_, i) => i < done)} label={`${done} of ${total} blocks done today`} />
+          <Segments done={blocks.map((block) => block.done)} label={`${done} of ${total} blocks done today`} />
+          <ul className="ut-hm-blocks">
+            {blocks.map((block) => (
+              <li key={block.key} className={block.done ? "done" : ""}>
+                <span className="ut-hm-tick" aria-hidden="true"><Icon name="check" size={10} stroke={3.4} /></span>
+                <span>{block.title}</span>
+                {block.minutes ? <span>{block.minutes} min</span> : null}
+              </li>
+            ))}
+          </ul>
         </>
       ) : <span className="ut-hm-mute">Today&apos;s plan has no blocks yet.</span>}
-      <NavLink className="ut-hm-link" to="/wtd">Open today&apos;s plan →</NavLink>
+      <NavLink className="ut-hm-link" to="/wtd">Open Today&apos;s Plan →</NavLink>
     </section>
   );
 }
@@ -340,30 +355,28 @@ function WtdCard({ config, wtd, label }) {
 function QuickLaunchCard({ config }) {
   const tools = quickTools(config);
   return (
-    <section className="ut-hm-card ut-hm-pad ut-hm-quick">
+    <section className="ut-hm-flat ut-hm-quick">
       <div className="ut-hm-head">
-        <span className="ut-eb">Quick launch</span>
-        <NavLink className="ut-hm-link" to="/tools">All tools →</NavLink>
+        <span className="ut-eb">Quick Launch</span>
+        <NavLink className="ut-hm-link" to="/tools">All Tools →</NavLink>
       </div>
       {tools.length ? (
         <div className="ut-hm-tools">
           {tools.map((tool) => {
-            const logo = logoFor(tool.name);
             const inner = (
               <>
-                <span className="ut-hm-tool-mark" aria-hidden="true">
-                  {tool.name.slice(0, 2)}
-                  {logo ? <span style={{ backgroundImage: `url(${logo})` }} /> : null}
-                </span>
+                <ToolMark name={tool.name} size={28} square />
                 <span className="ut-hm-tool-name">{tool.name}</span>
               </>
             );
-            return tool.url
-              ? <a key={tool.key} className="ut-hm-tool" href={tool.url} target="_blank" rel="noreferrer">{inner}</a>
-              : <span key={tool.key} className="ut-hm-tool muted" title="No destination set">{inner}</span>;
+            const to = portalPath(tool.url);
+            if (!tool.url) return <span key={tool.key} className="ut-hm-tool muted" title="No destination set">{inner}</span>;
+            return to
+              ? <NavLink key={tool.key} className="ut-hm-tool" to={to}>{inner}</NavLink>
+              : <a key={tool.key} className="ut-hm-tool" href={tool.url} target="_blank" rel="noreferrer noopener">{inner}</a>;
           })}
         </div>
-      ) : <span className="ut-hm-mute">Tools added in the console under Tool launchpad appear here.</span>}
+      ) : <span className="ut-hm-mute">Tools added in the console under Tool Launchpad appear here.</span>}
     </section>
   );
 }
@@ -391,26 +404,49 @@ function LeadershipCard({ config }) {
   );
 }
 
-function ThisWeekCard({ config }) {
-  const items = thisWeekItems(config, new Date());
-  if (!items.length) return null;
+/* THIS WEEK: the team's events, a column per day. Each recurring event appears once (home.js
+   dedupes the copies a session has in more than one course), a day shows three and counts the
+   rest, and the calendar has everything. Today's own blocks are in the Win the Day section. */
+function ThisWeekCard({ config, calendar }) {
+  const week = thisWeek(config, new Date());
+  if (!week.total) return null;
   return (
-    <section className="ut-hm-card ut-hm-pad ut-hm-week">
-      <h2>This Week</h2>
-      <div>
-        {items.map((item) => {
-          const inner = (
-            <>
-              <span className="ut-hm-week-day">{item.day}</span>
-              <span className="ut-hm-week-title">{item.title}</span>
-              {item.time ? <span className="ut-hm-week-time">{item.time}</span> : null}
-            </>
-          );
-          return item.href
-            ? <NavLink key={item.key} to={item.href} className="ut-hm-week-row">{inner}</NavLink>
-            : <div key={item.key} className="ut-hm-week-row">{inner}</div>;
-        })}
+    <section className="ut-hm-card ut-hm-week" aria-labelledby="ut-hm-week-h">
+      <div className="ut-hm-head ut-hm-week-head">
+        <div>
+          <h2 id="ut-hm-week-h">This Week</h2>
+          <span>{week.range} · {week.total} team {week.total === 1 ? "event" : "events"}</span>
+        </div>
+        {calendar ? <NavLink className="ut-hm-link" to="/calendar">See Full Calendar →</NavLink> : null}
       </div>
+      <div className="ut-hm-days">
+        {week.days.map((day) => (
+          <div key={day.key} className={`ut-hm-day${day.today ? " today" : ""}${day.past ? " past" : ""}${day.mobile ? " m" : ""}`}>
+            <div className="ut-hm-day-head">
+              <span className="ut-eb">{day.label}</span>
+              {day.today ? <span className="ut-hm-today">Today</span> : null}
+            </div>
+            {day.events.map((event) => {
+              const inner = (
+                <>
+                  <span>{event.title}</span>
+                  {event.time ? <span>{event.time}</span> : null}
+                </>
+              );
+              return event.href
+                ? <NavLink key={event.key} to={event.href} className="ut-hm-event">{inner}</NavLink>
+                : <div key={event.key} className="ut-hm-event">{inner}</div>;
+            })}
+            {!day.count ? <span className="ut-hm-none">No team events</span> : null}
+            {day.more ? (
+              calendar
+                ? <NavLink className="ut-hm-more" to="/calendar">+{day.more} more</NavLink>
+                : <span className="ut-hm-more">+{day.more} more</span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div className="ut-hm-foot ut-hm-week-foot">Showing today and what is next. Earlier days are on the calendar.</div>
     </section>
   );
 }
@@ -443,7 +479,7 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
     wtd: () => <WtdCard config={config} wtd={wtd} label={label("wtd")} />,
     quick_launch: () => <QuickLaunchCard config={config} />,
     leadership: () => <LeadershipCard config={config} />,
-    this_week: () => <ThisWeekCard config={config} />,
+    this_week: () => <ThisWeekCard config={config} calendar={config?.content?.capabilities?.team_calendar !== "None"} />,
   };
 
   return (
@@ -455,7 +491,7 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
           {intro ? <p>{intro}</p> : null}
         </div>
         <div className="ut-hm-actions">
-          <NavLink className="ut-button secondary ut-hm-outline" to="/tools">Open my tools</NavLink>
+          <NavLink className="ut-button secondary ut-hm-outline" to="/tools">Open My Tools</NavLink>
           <NavLink className="ut-button primary" to="/numbers">{label("numbers")}</NavLink>
         </div>
       </header>

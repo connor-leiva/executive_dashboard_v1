@@ -61,7 +61,7 @@ export default function AiSkill() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <Panel title="Current skill">
+      <Panel title="Current Skill">
         {current ? (
           <>
             <p><strong>{current.version_label}</strong> · {formatUpdated(current.updated_at)}</p>
@@ -73,7 +73,7 @@ export default function AiSkill() {
         )}
       </Panel>
 
-      <Panel title="Upload a version">
+      <Panel title="Upload A Version">
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <Field label="Version label">
             <input value={version} onChange={(e) => setVersion(e.target.value)} required maxLength={40}
@@ -94,7 +94,7 @@ export default function AiSkill() {
       </Panel>
 
       {versions.length > 1 ? (
-        <Panel title="Earlier versions">
+        <Panel title="Earlier Versions">
           <ul>
             {versions.slice(1).map((item) => (
               <li key={item.id}>

@@ -219,7 +219,11 @@ async def queue(s: AsyncSession, tenant_id, agent_id: uuid.UUID | None, rules: d
                 "person": {"id": key or None,
                            "name": (lead.name if lead is not None else None),
                            "stage": (lead.stage if lead is not None else None),
-                           "origin": (lead.origin if lead is not None else None)},
+                           "origin": (lead.origin if lead is not None else None),
+                           # The drawer's "Last Activity" line. FUB's own stamp, nothing derived.
+                           "last_activity_at": (
+                               _aware(lead.last_activity_at).isoformat()
+                               if lead is not None and lead.last_activity_at is not None else None)},
             }
         return row
 

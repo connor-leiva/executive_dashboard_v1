@@ -119,12 +119,12 @@ export default function Course({ state, loaded = true, config, onStarted }) {
   if (!course) {
     return (
       <div className="ut-train">
-        <Crumbs items={[{ to: "/training", label: library }, { label: "Not found" }]} />
+        <Crumbs items={[{ to: "/training", label: library }, { label: "Not Found" }]} />
         <section className="ut-lib-empty">
-          <h2>Course not found</h2>
+          <h2>Course Not Found</h2>
           <p>That course is not in your library. It may have been unpublished, or it may not be
             available to your role.</p>
-          <NavLink className="ut-button primary" to="/training">Back to the library</NavLink>
+          <NavLink className="ut-button primary" to="/training">Back To The Library</NavLink>
         </section>
       </div>
     );
@@ -173,7 +173,7 @@ export default function Course({ state, loaded = true, config, onStarted }) {
           </div>
           {after
             ? <NavLink className="ut-button primary" to={`/training/${after.id}`}>Next: {after.title} →</NavLink>
-            : <NavLink className="ut-button primary" to="/training">Back to the library</NavLink>}
+            : <NavLink className="ut-button primary" to="/training">Back To The Library</NavLink>}
         </section>
       ) : null}
 
@@ -181,20 +181,20 @@ export default function Course({ state, loaded = true, config, onStarted }) {
         <div className="ut-crs-main">
           {course.description ? (
             <section className="ut-crs-about">
-              <h2>About this course</h2>
+              <h2>About This Course</h2>
               <p>{course.description}</p>
             </section>
           ) : null}
 
           <section className="ut-crs-content">
             <div className="ut-crs-content-head">
-              <h2>Course content</h2>
+              <h2>Course Content</h2>
               {note ? <span>{note}</span> : null}
             </div>
             {loose.length ? (
               <div className="ut-crs-section">
                 <div className="ut-crs-shead static">
-                  <span className="ut-crs-sname"><strong>{sections.length ? "Before you start" : "Lessons"}</strong></span>
+                  <span className="ut-crs-sname"><strong>{sections.length ? "Before You Start" : "Lessons"}</strong></span>
                 </div>
                 <div className="ut-crs-lessons">
                   {loose.map((l) => <LessonRow key={l.id} course={course} lesson={l} st={states.get(l.id)} />)}
@@ -222,10 +222,10 @@ export default function Course({ state, loaded = true, config, onStarted }) {
             <div className="ut-crs-next">
               <span>{p.finished ? "Finished"
                 : next ? `Up next${whereIs(course, next) ? ` · ${whereIs(course, next)}` : ""}` : "Nothing open yet"}</span>
-              <strong>{p.finished ? "Every lesson complete" : next?.title || "The next lesson opens soon"}</strong>
+              <strong>{p.finished ? "Every Lesson Complete" : next?.title || "The next lesson opens soon"}</strong>
             </div>
             <NavLink className="ut-button primary" to={p.finished && lessons[0] ? `/training/${course.id}/${lessons[0].id}` : resumeTo}>
-              {p.finished ? "Review from the start" : p.started ? "Resume lesson" : "Start course"}
+              {p.finished ? "Review From The Start" : p.started ? "Resume Lesson" : "Start Course"}
             </NavLink>
           </section>
           {mix.length ? (

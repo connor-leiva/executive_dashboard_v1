@@ -10,9 +10,9 @@ import { lessonStates, progressOf } from "../training.js";
 /** "Good morning" to "Good evening", from the VIEWER's clock: it is their morning. */
 export function greeting(date) {
   const hour = date.getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
 }
 
 /** The first word of somebody's name, for "Good afternoon, Connor"; "" when there is none. */
@@ -28,8 +28,8 @@ export function firstName(me) {
    from whatever order it chose rather than drawn once. Wide sections take a row each. Between them,
    a main section (Continue learning, Needs you today) is a wide column, and the small ones beside
    it stack in a narrow column, which is the board's arrangement for the default order. Small
-   sections with no main one beside them sit side by side. */
-export const WIDE = new Set(["numbers", "sunburst"]);
+   sections with no main one beside them sit side by side. This Week is wide: a day per column. */
+export const WIDE = new Set(["numbers", "sunburst", "this_week"]);
 export const MAIN = new Set(["continue", "needs_you"]);
 
 export function homeRows(keys) {
@@ -205,10 +205,37 @@ function weekOrder(index) {
   return (index + 6) % 7;
 }
 
-/** This week's rows: live lessons whose meets line names a weekday, and today's Win the Day
- *  blocks. The calendar embed has no event list, so it contributes nothing. Empty means hide. */
-export function thisWeekItems(config, now = new Date()) {
+/* ─── this week ───────────────────────────────────────────────────────────────────────────── */
+
+export const EVENTS_PER_DAY = 3;
+
+/* A live lesson is titled as an instruction ("Attend: Team Meeting"), because in a course it is a
+   step to take. On a calendar it is an event, so the verb comes off. */
+const VERB = /^\s*(attend|participate|join)\s*:\s*/i;
+
+/** A title as the week shows it. */
+export function eventTitle(title) {
+  return String(title || "").replace(VERB, "").trim();
+}
+
+/** The same event however it was typed: case, punctuation, "&" for "and", and the verb ignored. */
+export function normalizeTitle(title) {
+  return eventTitle(title).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "");
+}
+
+/** This week's TEAM EVENTS, one row per event: live lessons whose meets line names a weekday.
+ *
+ *  DEDUPED. The same recurring session is a lesson in more than one course (Base Camp and the
+ *  onboarding course both say "Attend: Team Meeting"), and listing each copy made one Wednesday
+ *  meeting look like two. Same day, same time and the same normalized title is one event; the
+ *  first copy found keeps its link.
+ *
+ *  Win the Day blocks are NOT here. They are the member's own day, not the team's week, and Home
+ *  shows them in the Win the Day section. The calendar embed has no event list, so it contributes
+ *  nothing. Empty means hide. */
+export function thisWeekItems(config) {
   const items = [];
+  const seen = new Set();
   (config?.content?.courses || []).forEach((course) => {
     (course.lessons || []).forEach((lesson) => {
       if ((lesson.kind || "") !== "live") return;
@@ -216,12 +243,16 @@ export function thisWeekItems(config, now = new Date()) {
       const days = WEEKDAYS.filter((day) => day.re.test(meets));
       if (!days.length) return;
       const clock = clockOf(meets);
-      const title = String(lesson.title || "").trim();
+      const title = eventTitle(lesson.title);
       if (!title) return;
       days.forEach((day) => {
+        const dedupe = `${day.index}|${clock.minutes === null ? "" : clock.minutes}|${normalizeTitle(title)}`;
+        if (seen.has(dedupe)) return;
+        seen.add(dedupe);
         items.push({
           key: `lesson:${lesson.id}:${day.label}`,
           day: day.label,
+          dayIndex: day.index,
           order: weekOrder(day.index),
           minutes: clock.minutes === null ? 24 * 60 : clock.minutes,
           time: clock.label,
@@ -231,27 +262,64 @@ export function thisWeekItems(config, now = new Date()) {
       });
     });
   });
-  const today = WEEKDAYS[now.getDay()];
-  (config?.content?.wtd?.run?.blocks || []).forEach((block, i) => {
-    const title = String(block?.title || "").trim();
-    if (!title) return;
-    const minutes = Number(block.minutes);
-    items.push({
-      key: `block:${block.key || i}`,
-      day: today.label,
-      order: weekOrder(today.index),
-      minutes: 24 * 60 + (Number.isFinite(minutes) ? minutes : 0),
-      time: Number.isFinite(minutes) && minutes > 0 ? `${minutes} min` : "",
-      title,
-      href: "/wtd",
-    });
-  });
   return items.sort((a, b) => a.order - b.order || a.minutes - b.minutes || a.title.localeCompare(b.title));
+}
+
+/** The week as Home draws it: a column per day, Monday to Friday (and a weekend day only when
+ *  something is on it), each capped at `cap` events with the rest counted in `more`. `mobile`
+ *  marks the two days a phone shows: today and what is next. */
+export function thisWeek(config, now = new Date(), cap = EVENTS_PER_DAY) {
+  const items = thisWeekItems(config);
+  const limit = Math.max(1, Number(cap) || EVENTS_PER_DAY);
+  const todayOrder = weekOrder(now.getDay());
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayOrder);
+  const dateOf = (order) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + order);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((order) => {
+    const events = items.filter((item) => item.order === order);
+    const date = dateOf(order);
+    return {
+      key: WEEKDAYS[(order + 1) % 7].label,
+      label: `${WEEKDAYS[(order + 1) % 7].label} ${date.getDate()}`,
+      order,
+      today: order === todayOrder,
+      past: order < todayOrder,
+      count: events.length,
+      events: events.slice(0, limit),
+      more: Math.max(0, events.length - limit),
+      mobile: false,
+    };
+  }).filter((day) => day.order < 5 || day.count > 0);
+  let phone = days.filter((day) => !day.past && day.count > 0).slice(0, 2);
+  if (!phone.length) phone = days.filter((day) => day.count > 0).slice(-2);
+  phone.forEach((day) => { day.mobile = true; });
+  const first = dateOf(days[0].order);
+  const last = dateOf(days[days.length - 1].order);
+  return {
+    days,
+    total: items.length,
+    range: `${MONTHS[first.getMonth()]} ${first.getDate()} to ${MONTHS[last.getMonth()]} ${last.getDate()}`,
+  };
+}
+
+/** Today's Win the Day blocks as a checklist, and the minutes they add up to. */
+export function wtdBlocks(config, wtd) {
+  const blocks = (config?.content?.wtd?.run?.blocks || [])
+    .filter((block) => String(block?.title || "").trim())
+    .map((block, i) => {
+      const minutes = Number(block.minutes);
+      return {
+        key: block.key || String(i),
+        title: String(block.title).trim(),
+        minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : 0,
+        done: Boolean(wtd?.blocks?.[block.key]),
+      };
+    });
+  return { blocks, planned: blocks.reduce((sum, block) => sum + block.minutes, 0) };
 }
 
 /** Leadership and This Week take no space when they have nothing real to show. */
 export function homeSectionVisible(key, config, now = new Date()) {
   if (key === "leadership") return leadershipPosts(config).length > 0;
-  if (key === "this_week") return thisWeekItems(config, now).length > 0;
+  if (key === "this_week") return thisWeekItems(config).length > 0;
   return true;
 }

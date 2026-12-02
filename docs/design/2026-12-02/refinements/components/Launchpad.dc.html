@@ -1,0 +1,211 @@
+<!doctype html>
+<style data-dc-design-system-vars>@layer{:root{--ul-dark:#41484b;--ul-color:#395262;--ul-black:#171e22;--ul-white:#ffffff;--ul-paper:#eae7e6;--ul-accent:#aecbd4;--ul-navy:#29404f;--ul-sky:#9cbbc5;--ul-sold:#7fa4b0;--ul-steel:#4a6475;--ul-gray:#757575;--ul-gray-warm:#a8a4a2;--ul-hairline:#dad9d8;--surface:#eae7e6;--surface-raised:#ffffff;--surface-brand:#395262;--on-brand:#ffffff;--ink:#41484b;--ink-muted:#757575;--brand:#395262;--accent-fill:#aecbd4;--on-accent:#29404f;--line:#dad9d8;--focus-ring:#395262;--space-tile:10px;--space-stack:17px;--space-row:26px;--space-page:60px;--radius-md:12px;--radius-lg:13px;--radius-pill:999px;--font-display:"TT Drugs", "DM Sans", system-ui, sans-serif;--font-sans:"TT Norms Pro", "DM Sans", system-ui, sans-serif;--font-mono:"TT Norms Pro Mono", "DM Mono", ui-monospace, monospace;--font-serif:"Playfair Display", Georgia, serif;--text-headline-1:400 48px/1 var(--font-display);--text-heading-4:400 27px/1.2 var(--font-display);--text-body:400 16px/1.4 var(--font-sans);--text-eyebrow:400 13px/1.2 var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tool Launchpad</title>
+<script src="../../_shared/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"TT Norms Pro","DM Sans",system-ui,sans-serif;--fh:"TT Drugs","DM Sans",system-ui,sans-serif;--fl:"TT Norms Pro Mono","DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f;--brandh:#4d6372;--inkh:#33393d;--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+.bp,.bk,.bs,.bw,.rw,.ri,.cd,.tb,.fi{transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease),color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.bp:hover{background-color:var(--brandh)!important}
+.bk:hover{background-color:var(--inkh)!important}
+.bs:hover{background-color:var(--wash)!important;border-color:var(--mute)!important}
+.bw:hover{background-color:var(--soft)!important}
+.rw:hover{background-color:var(--wash)!important}
+.pg{transition:background-color var(--t1) var(--ease)}
+.pg:hover{background-color:var(--card)}
+.ri:hover{background-color:var(--rail2)!important;color:#fff!important}
+.tb:hover{color:var(--ink)!important}
+.fi:focus-within{border-color:var(--bar)!important}
+.bp:active,.bk:active,.bs:active,.bw:active{transform:scale(.98)}
+.cd:hover{border-color:var(--mute)!important}
+.go{display:inline-block;transition:transform var(--t2) var(--ease)}
+.cd:hover .go{transform:translateX(3px)}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.bar{transform-origin:left center;transition:transform var(--t3) var(--ease)}
+.in{animation:in var(--t3) var(--ease) both}
+.in2,.pop{animation:in2 var(--t2) var(--ease) both}
+.dr{animation:dr var(--t3) var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@keyframes in2{from{opacity:0;transform:translateY(-6px)}}
+@keyframes dr{from{opacity:0;transform:translateX(18px)}}
+@keyframes shl{from{transform:translateX(184px)}}
+@keyframes shr{from{transform:translateX(-184px)}}
+.sk{display:block;position:relative;overflow:hidden;background:var(--soft)}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; overflow-x: clip; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45">
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 0 0 {{railW}}; width: {{railW}}; position: relative; z-index: 0; background: var(--rail)">
+<div style="position: sticky; top: 0; width: 256px; max-height: 100vh; overflow-y: auto; scrollbar-width: none">
+<dc-import name="Rail" active="tools" collapsed="{{railClosed}}" on-toggle="{{ toggleRail }}" hint-size="256px,900px"></dc-import>
+</div>
+</div>
+</sc-if>
+<div style="flex: 999 1 320px; min-width: 0; position: relative; z-index: 1; background: var(--page); display: flex; flex-direction: column; animation: {{railAnim}} 260ms var(--ease)">
+<div style="position: sticky; top: 0; z-index: 20">
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ true }}"><dc-import name="TopBar" hint-size="100%,68px"></dc-import></sc-if>
+<sc-if value="{{ mob }}" hint-placeholder-val="{{ false }}"><dc-import name="MobileBar" active="tools" hint-size="100%,60px"></dc-import></sc-if>
+</div>
+<main class="in" style="width: 100%; max-width: 1180px; margin: 0 auto; padding: {{pad}}; display: flex; flex-direction: column; gap: 36px">
+
+<header style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="eb">Work</span>
+<h1 class="h" style="font-size: {{h1}}; line-height: 1.1">Tool Launchpad</h1>
+<p style="margin: 0; font-size: 15px; color: var(--mute)">Every tool the team works in. The tag on each card tells you how you sign in.</p>
+</div>
+<nav aria-label="Jump to a group" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<a class="bs" href="{{g.hash}}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; font-size: 13.5px; color: var(--ink)">{{g.label}}<span style="font-weight: 400; color: var(--mute); font-variant-numeric: tabular-nums">{{g.count}}</span></a>
+</sc-for>
+</nav>
+</header>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<section id="{{g.id}}" aria-label="{{g.label}}" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line)">
+<h2 class="h" style="font-size: 20px">{{g.label}}</h2>
+<span class="eb">{{g.countLabel}}</span>
+</div>
+
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px">
+<sc-for list="{{g.tools}}" as="t" hint-placeholder-count="4">
+<a class="cd" href="{{t.url}}" target="{{t.target}}" rel="noopener" style="min-height: 196px; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<sc-if value="{{ t.hasIcon }}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 48px; height: 48px; border-radius: var(--r); background: var(--soft); color: var(--deep); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.d}}"></path></svg></span>
+</sc-if>
+<sc-if value="{{ t.hasLogo }}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 48px; height: 48px; border-radius: var(--r); overflow: hidden; background: var(--card); display: block"><img src="{{t.logo}}" alt="" style="display: block; width: 48px; height: 48px; object-fit: contain"></span>
+</sc-if>
+<span style="flex: 0 0 auto; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: var(--rb); border: 1px solid {{t.tagBd}}; background: {{t.tagBg}}; color: {{t.tagFg}}; font-family: var(--fl); font-weight: var(--lw); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap">{{t.tag}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<strong class="h" style="font-size: 17px; line-height: 1.25">{{t.name}}</strong>
+<span style="font-size: 13.5px; color: var(--mute)">{{t.desc}}</span>
+</div>
+<span style="margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--deep)">Open<span class="go" aria-hidden="true">→</span></span>
+</a>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ mob }}" hint-placeholder-val="{{ false }}">
+<div style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column">
+<sc-for list="{{g.tools}}" as="t" hint-placeholder-count="4">
+<a class="rw" href="{{t.url}}" target="{{t.target}}" rel="noopener" style="min-height: 76px; padding: 14px 14px 14px 16px; border-top: 1px solid {{t.rule}}; display: flex; align-items: center; gap: 14px">
+<sc-if value="{{ t.hasIcon }}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: var(--r); background: var(--soft); color: var(--deep); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.d}}"></path></svg></span>
+</sc-if>
+<sc-if value="{{ t.hasLogo }}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: var(--r); overflow: hidden; display: block"><img src="{{t.logo}}" alt="" style="display: block; width: 44px; height: 44px; object-fit: contain"></span>
+</sc-if>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<strong class="h" style="font-size: 16px; line-height: 1.25">{{t.name}}</strong>
+<span style="font-size: 13px; color: var(--mute)">{{t.desc}}</span>
+<span style="margin-top: 4px; align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--rb); border: 1px solid {{t.tagBd}}; background: {{t.tagBg}}; color: {{t.tagFg}}; font-family: var(--fl); font-weight: var(--lw); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap">{{t.tag}}</span>
+</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; color: var(--mute)"><path d="M9 6l6 6-6 6"></path></svg>
+</a>
+</sc-for>
+</div>
+</sc-if>
+</section>
+</sc-for>
+
+<p style="margin: 0; font-size: 13px; color: var(--mute)">Missing a tool? <a class="lk" href="#" style="font-weight: 600; color: var(--deep)">Ask Utah Life →</a></p>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"$preview":{"width":1440,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+const m = this.props.device === 'mobile';
+const rs = this.state || {};
+const railClosed = rs.railClosed === true;
+const I = {
+sun: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M17.7 6.3l1.4-1.4M4.9 19.1l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+chat: 'M3 5h11v8H8l-5 4zM17 9h4v10l-3.5-3H11v-1',
+bars: 'M4 20h16M7 20v-6M12 20V9M17 20V5',
+inbox: 'M4 13l3-8h10l3 8v6H4zm0 0h5l1 2h4l1-2h5',
+site: 'M3 5h18v14H3zM3 9h18M6.5 7h.01M9 7h.01',
+mls: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6M7.5 11l3-2.6 3 2.6v2.5h-6z',
+cal: 'M4 6h16v14H4zm0 4h16M8 3v4m8-4v4',
+file: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 14.5l2 2 4-4',
+wallet: 'M17 7V5H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H4M16 13h.01',
+globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+cap: 'M3 9l9-5 9 5-9 5-9-5zm4 2.5V16c1.5 1.5 3.2 2 5 2s3.5-.5 5-2v-4.5',
+book: 'M4 5c2.5-1 5.5-1 8 1 2.5-2 5.5-2 8-1v13c-2.5-1-5.5-1-8 1-2.5-2-5.5-2-8-1zM12 6v13',
+pen: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3',
+camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+deed: 'M4 11l8-7 8 7v9H4zM9.5 14.5l2 2 3.5-4'
+};
+const TAG = {
+own: ['Own Login', 'var(--line)', 'transparent', 'var(--mute)'],
+direct: ['Direct Link', 'var(--soft)', 'var(--soft)', 'var(--deep)'],
+portal: ['In Portal', 'var(--soft)', 'var(--soft)', 'var(--deep)'],
+open: ['No Login', 'var(--line)', 'transparent', 'var(--mute)']
+};
+const data = [
+['Every Day', [
+['Sunburst', 'Your AI business partner. Weekly check-in and business plan.', 'direct', 'sun', 'https://utah-life.axcion.io/intranet/sunburst'],
+['Slack', 'Team chat. #wins, #help, #listings and your pod channel.', 'own', 'chat', 'https://ulrg.slack.com'],
+['Sisu', 'Your numbers, goals and daily accountability.', 'own', 'bars', 'https://app.sisu.co'],
+['Follow Up Boss', 'Every lead, call and text in one inbox.', 'own', 'inbox', 'https://liveutah1.followupboss.com'],
+['Brivity', 'Utah Life website, your agent site, listing alerts and the open house sign-in app.', 'own', 'site', 'https://app.brivity.com/login'],
+['UtahRealEstate.com (MLS)', 'Search, listing input and tax records.', 'own', 'mls', 'https://www.utahrealestate.com/auth/login/'],
+['Team Calendar', 'Team meetings, role-play and training sessions.', 'portal', 'cal', 'https://utah-life.axcion.io/intranet/calendar']]],
+['Transactions', [
+['SkySlope', 'Broker compliance and file review.', 'own', 'file', 'https://app.skyslope.com']]],
+['Learning', [
+['My eXp', 'Commissions, cap status and revenue share.', 'own', 'wallet', 'https://my.exprealty.com/'],
+['eXp World & Campus', 'Live classes, workgroups and broker support.', 'own', 'globe', 'https://exp.world/'],
+['PLACE Academy', 'PLACE courses and training.', 'own', 'cap', 'https://learn.place.com'],
+['Our PLACE', 'Partner calls, scripts and the PLACE library.', 'own', 'book', 'https://our.place.com']]],
+['Marketing', [
+['Canva', 'Brand templates, social kits and print pieces.', 'own', 'pen', 'https://www.canva.com/'],
+['Media Request', 'Book photo, video and drone for a listing.', 'portal', 'camera', 'https://utah-life.axcion.io/intranet/marketing']]],
+['Partners', [
+['Sympli Mortgage', 'Our lending JV. Pre-approvals, rate quotes, co-marketing.', 'open', 'logo:/_blob/8d1bc5f4d5c2a6abbc2f72769eea00c0', 'https://symplimortgage.com/sympli-mortgage-of-utah/'],
+['Meraki Title', 'Our title JV. Open orders, CDs and settlement statements.', 'open', 'deed', 'https://www.merakititle.com/']]]
+];
+const groups = data.map((g) => {
+const id = 'g-' + g[0].toLowerCase().replace(/[^a-z]+/g, '-');
+return { label: g[0], id: id, hash: '#' + id, count: String(g[1].length), countLabel: g[1].length === 1 ? '1 tool' : g[1].length + ' tools',
+tools: g[1].map((t, i) => {
+const logo = t[3].indexOf('logo:') === 0;
+const tg = TAG[t[2]];
+return { name: t[0], desc: t[1], url: t[4], target: t[2] === 'portal' ? '_self' : '_blank', hasLogo: logo, hasIcon: !logo, logo: logo ? t[3].slice(5) : '', d: logo ? '' : I[t[3]],
+tag: tg[0], tagBd: tg[1], tagBg: tg[2], tagFg: tg[3], rule: i === 0 ? 'transparent' : 'var(--hair)' };
+}) };
+});
+return { desk: !m, mob: m, pad: m ? '24px 20px 56px' : '36px 40px 72px', h1: m ? '28px' : '34px',
+railClosed: railClosed, railW: railClosed ? '72px' : '256px', railAnim: rs.railAnim || 'none',
+toggleRail: () => this.setState({ railClosed: !railClosed, railAnim: railClosed ? 'shr' : 'shl' }),
+groups: groups };
+}
+}
+</script>
+</body>
+</html>

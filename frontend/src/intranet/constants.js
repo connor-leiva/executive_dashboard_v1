@@ -10,31 +10,31 @@ export const NAV_GROUPS = [
     items: [
       { id: "home", label: "Home", icon: "home" },
       { id: "wtd", label: "Win the Day", capability: "wtd", icon: "wtd" },
-      { id: "follow-ups", label: "Follow-ups", icon: "follow" },
+      { id: "follow-ups", label: "Follow-Ups", icon: "follow" },
     ],
   },
   {
     label: "Learn",
     items: [
-      { id: "onboarding", label: "Your first 30 days", icon: "first30" },
-      { id: "training", label: "Training library", capability: "training_library", icon: "training" },
+      { id: "onboarding", label: "Your First 30 Days", icon: "first30" },
+      { id: "training", label: "Training Library", capability: "training_library", icon: "training" },
       { id: "sops", label: "SOPs", capability: "sop_library", icon: "sops" },
     ],
   },
   {
     label: "Work",
     items: [
-      { id: "calendar", label: "Team calendar", capability: "team_calendar", icon: "calendar" },
-      { id: "tools", label: "Tool launchpad", icon: "tools" },
-      { id: "numbers", label: "My numbers", capability: "own_numbers", icon: "numbers" },
-      { id: "sunburst", label: "Sunburst coaching", icon: "coach" },
+      { id: "calendar", label: "Team Calendar", capability: "team_calendar", icon: "calendar" },
+      { id: "tools", label: "Tool Launchpad", icon: "tools" },
+      { id: "numbers", label: "My Numbers", capability: "own_numbers", icon: "numbers" },
+      { id: "sunburst", label: "Sunburst Coaching", icon: "coach" },
     ],
   },
   {
     label: "Team",
     items: [
       { id: "directory", label: "Who's Who", icon: "people" },
-      { id: "brand", label: "Brand kit", icon: "brand" },
+      { id: "brand", label: "Brand Kit", icon: "brand" },
       { id: "marketing", label: "Requests", capability: "marketing_requests", icon: "requests" },
     ],
   },
@@ -43,7 +43,7 @@ export const NAV_GROUPS = [
 /* Pages that have a route but no place in the rail. They still count as "where you are". */
 export const ROUTE_ONLY = [
   { id: "ask", label: "Ask" },
-  { id: "settings", label: "My settings" },
+  { id: "settings", label: "My Settings" },
   { id: "search", label: "Search" },
 ];
 
@@ -82,10 +82,17 @@ export function onboardingItems(config) {
 // The reasons somebody is on Needs You Today, most urgent first -- the server's own order
 // (services/follow_ups.KINDS). `chip` finishes a count ("3 new"); `plural` heads a group.
 export const FOLLOW_UP_KINDS = [
-  { key: "new_lead", label: "New lead", plural: "New leads", chip: "new" },
+  { key: "new_lead", label: "New Lead", plural: "New Leads", chip: "new" },
   { key: "overdue", label: "Overdue", plural: "Overdue", chip: "overdue" },
-  { key: "due_today", label: "Today", plural: "Due today", chip: "due today" },
-  { key: "going_cold", label: "Going cold", plural: "Going cold", chip: "going cold" },
+  { key: "due_today", label: "Due Today", plural: "Due Today", chip: "due today" },
+  { key: "going_cold", label: "Going Cold", plural: "Going Cold", chip: "going cold" },
+];
+
+// How the Follow-Ups list can be ordered. "urgent" is the server's own order.
+export const FOLLOW_UP_SORTS = [
+  { key: "urgent", label: "Most Urgent First" },
+  { key: "newest", label: "Newest First" },
+  { key: "oldest", label: "Longest Waiting First" },
 ];
 
 // What the floating Ask button names on each page, as the mockup's does ("Ask about Win the Day").
@@ -142,7 +149,7 @@ export const LONG = [
 export const SUNBURST_GROUPS = [
   {
     key: "checkin",
-    label: "Weekly check-in",
+    label: "Weekly Check-In",
     prompts: [
       { title: "Walk me through last week",
         note: "Activity, appointments and what actually moved.",
@@ -178,7 +185,7 @@ export const SUNBURST_GROUPS = [
   },
   {
     key: "followup",
-    label: "Lead follow-up",
+    label: "Lead Follow-Up",
     prompts: [
       { title: "Who should I call first today?",
         note: "The leads that go cold if I wait.",
@@ -196,7 +203,7 @@ export const SUNBURST_GROUPS = [
   },
   {
     key: "listing",
-    label: "Listing prep",
+    label: "Listing Prep",
     prompts: [
       { title: "Which listings need me this week?",
         note: "Live, pending, or not on the market yet.",
@@ -211,7 +218,7 @@ export const SUNBURST_GROUPS = [
   },
   {
     key: "goals",
-    label: "Goal planning",
+    label: "Goal Planning",
     prompts: [
       { title: "Build this week's business plan",
         note: "Calls, appointments and follow-up, against the goal.",
@@ -256,21 +263,62 @@ export const SUNBURST_FEATURED = SUNBURST_GROUPS.map((group) => ({
 }));
 
 // Vendor logo matching for tool tiles: a product's words, and the file under
-// assets/logos/ that carries its mark. vendor-logos.js holds the files and the matching rules.
+// assets/logos/ that carries its mark (sources in assets/logos/SOURCES.md). vendor-logos.js holds
+// the files and the matching rules. `wide` is a wordmark, which needs a wide slot rather than a
+// square one. `exact` matches the whole name only: "PLACE" is a product, "Place An Order" is not.
 export const VENDOR_LOGOS = [
   { words: ["brivity"], logo: "brivity" },
   { words: ["canva"], logo: "canva" },
-  { words: ["exp", "world", "campus"], logo: "exp-world-campus" },
-  { words: ["exp", "enterprise"], logo: "exp-enterprise" },
+  { words: ["exp", "world"], logo: "exp-realty" },
+  { words: ["exp", "enterprise"], logo: "exp-realty" },
+  { words: ["exp", "realty"], logo: "exp-realty" },
+  { words: ["my", "exp"], logo: "exp-realty" },
   { words: ["follow", "up", "boss"], logo: "follow-up-boss" },
+  { words: ["meraki", "title", "mark"], logo: "meraki-title-mark" },
+  { words: ["meraki", "title"], logo: "meraki-title-mark" },
+  { words: ["meraki"], logo: "meraki-title-mark" },
+  { words: ["place", "academy"], logo: "place" },
+  { words: ["our", "place"], logo: "place" },
+  { words: ["place"], logo: "place", exact: true },
   { words: ["sisu"], logo: "sisu" },
   { words: ["skool"], logo: "skool" },
   { words: ["skyslope"], logo: "skyslope" },
   { words: ["slack"], logo: "slack" },
-  { words: ["sunburst"], logo: "sunburst" },
-  { words: ["sympli", "mortgage"], logo: "sympli-mortgage" },
-  { words: ["sympli"], logo: "sympli-mortgage" },
+  { words: ["sympli", "mortgage"], logo: "sympli-mortgage", wide: true },
+  { words: ["sympli"], logo: "sympli-mortgage", wide: true },
+  { words: ["utahrealestate"], logo: "utahrealestate" },
+  { words: ["utah", "real", "estate"], logo: "utahrealestate" },
 ];
+
+/* A tool with no vendor logo wears a line icon in the portal's own style, never initials in a box.
+   Matched on a word anywhere in the name; the first rule that matches wins, and a tool no rule
+   knows gets the plain "tool" icon. Paths are on the same 24px grid as shell/icons.jsx. */
+export const TOOL_ICON_RULES = [
+  { words: ["sunburst"], icon: "sun" },
+  { words: ["calendar"], icon: "calendar" },
+  { words: ["media", "photo", "photos", "video", "drone"], icon: "camera" },
+  { words: ["zoom", "meet", "meeting"], icon: "room" },
+  { words: ["drive", "docs", "documents", "contracts", "folder"], icon: "file" },
+  { words: ["title", "escrow"], icon: "deed" },
+  { words: ["mortgage", "lending", "loan"], icon: "wallet" },
+  { words: ["academy", "training", "campus", "courses", "learn"], icon: "cap" },
+  { words: ["store", "print", "signs"], icon: "pen" },
+  { words: ["mls", "search"], icon: "mls" },
+];
+
+export const TOOL_ICON_PATHS = {
+  sun: "M12 4V2M12 22v-2M4 12H2M22 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M17.7 6.3l1.4-1.4M4.9 19.1l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  calendar: "M4 6h16v14H4zm0 4h16M8 3v4m8-4v4",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  room: "M3 7h12v10H3zM15 10.5l6-3v9l-6-3",
+  file: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 14.5l2 2 4-4",
+  deed: "M4 11l8-7 8 7v9H4zM9.5 14.5l2 2 3.5-4",
+  wallet: "M17 7V5H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H4M16 13h.01",
+  cap: "M3 9l9-5 9 5-9 5-9-5zm4 2.5V16c1.5 1.5 3.2 2 5 2s3.5-.5 5-2v-4.5",
+  pen: "M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3",
+  mls: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6M7.5 11l3-2.6 3 2.6v2.5h-6z",
+  tool: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 3.5h7M16.5 13v7",
+};
 
 /* ─── PORTAL APPEARANCE (spec 5.1, 5.2) ────────────────────────────────────────────────────────
    The registries a workspace chooses from in the console's Portal appearance screen. The values
@@ -303,13 +351,13 @@ export const BUTTON_OPTIONS = [
    so a workspace shows one only by switching it on: Sunburst is a vendor's panel, not a feature of
    every workspace's Home (spec 5.2). */
 export const HOME_SECTIONS = [
-  { key: "continue", label: "Continue learning", source: "From the training library" },
-  { key: "first30", label: "Your first 30 days", source: "Onboarding progress" },
-  { key: "numbers", label: "My numbers", source: "From Sisu" },
-  { key: "sunburst", label: "Sunburst weekly check-in", source: "Vendor panel", optIn: true },
-  { key: "needs_you", label: "Needs you today", source: "From Follow Up Boss" },
-  { key: "wtd", label: "Win the Day progress", source: "Today's blocks" },
-  { key: "quick_launch", label: "Quick launch", source: "Pinned tools" },
+  { key: "continue", label: "Continue Learning", source: "From the training library" },
+  { key: "first30", label: "Your First 30 Days", source: "Onboarding progress" },
+  { key: "numbers", label: "My Numbers", source: "From Sisu" },
+  { key: "sunburst", label: "Sunburst Weekly Check-In", source: "Vendor panel", optIn: true },
+  { key: "needs_you", label: "Needs You Today", source: "From Follow Up Boss" },
+  { key: "wtd", label: "Win the Day Progress", source: "Today's blocks" },
+  { key: "quick_launch", label: "Quick Launch", source: "Pinned tools" },
   { key: "leadership", label: "From Leadership", source: "Posts from the console" },
   { key: "this_week", label: "This Week", source: "Live lessons and today's blocks" },
 ];
@@ -345,7 +393,7 @@ export const INTRO_DEFAULTS = {
 };
 
 export const INTRO_LABELS = {
-  "intro.training": "Training library",
+  "intro.training": "Training Library",
   "intro.home": "Home",
-  "intro.onboarding": "Your first 30 days",
+  "intro.onboarding": "Your First 30 Days",
 };

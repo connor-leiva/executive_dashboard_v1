@@ -129,8 +129,8 @@ def test_sunburst_has_a_grouped_starter_pack():
     titles = re.findall(r'title: "([^"]+)"', text.split("export const SUNBURST_GROUPS", 1)[1].split(
         "export const SUNBURST_PROMPTS", 1)[0])
     assert 15 <= len(titles) <= 25
-    for label in ("Weekly check-in", "Pipeline", "Lead follow-up", "Listing prep",
-                  "Goal planning", "Accountability"):
+    for label in ("Weekly Check-In", "Pipeline", "Lead Follow-Up", "Listing Prep",
+                  "Goal Planning", "Accountability"):
         assert label in text
     assert "Walk me through last week" in titles
     assert "Where am I leaking deals?" in titles

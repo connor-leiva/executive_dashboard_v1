@@ -314,7 +314,7 @@ async def _rewrite(model: str, blocks: list[dict]) -> list[dict] | None:
 
 # ── rendering ────────────────────────────────────────────────────────────────────────────────
 
-TIER_TITLES = {"hygiene": "Fix the logging first", "coach": "Sit down with", "address": "Mention in passing",
+TIER_TITLES = {"hygiene": "Fix The Logging First", "coach": "Sit Down With", "address": "Mention In Passing",
                "reinforce": "Recognize"}
 
 
@@ -324,10 +324,10 @@ def render(group: LeadSourceGroup, body: dict, week: dt.date, unsub_url: str | N
     parts_h, parts_t = [], []
     esc = html.escape
     parts_h.append(f'<div style="font-family:Arial,sans-serif;color:#16201F;max-width:620px">'
-                   f'<h2 style="font-size:20px;font-weight:600;margin:0 0 4px">{esc(group.display_name)} · weekly coaching</h2>'
+                   f'<h2 style="font-size:20px;font-weight:600;margin:0 0 4px">{esc(group.display_name)} · Weekly Coaching</h2>'
                    f'<p style="font-size:13px;color:#5F645C;margin:0 0 20px">{body["leads"]} new leads in the last 30 days. '
                    f'The bar is {body["floor_close"]}% to {body["target_close"]}% close.</p>')
-    parts_t.append(f"{group.display_name} · weekly coaching\n{body['leads']} new leads in the last 30 days.\n")
+    parts_t.append(f"{group.display_name} · Weekly Coaching\n{body['leads']} new leads in the last 30 days.\n")
     for line in body["trends"]:
         parts_h.append(f'<p style="font-size:14px;margin:0 0 8px">{esc(line)}</p>')
         parts_t.append(f"- {line}")

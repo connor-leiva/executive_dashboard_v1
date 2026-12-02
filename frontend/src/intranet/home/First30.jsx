@@ -69,9 +69,9 @@ export default function First30({ state, setState, loaded = true, training, trai
               <button type="button" disabled={!loaded}
                       className={`ut-button ${step.current ? "primary" : "secondary"}`}
                       aria-pressed={step.done}
-                      aria-label={`${step.done ? "Undo" : "Mark done"}: ${step.item.title}`}
+                      aria-label={`${step.done ? "Undo" : "Mark Done"}: ${step.item.title}`}
                       onClick={() => toggle(step.item.key)}>
-                {step.done ? "Undo" : "Mark done"}
+                {step.done ? "Undo" : "Mark Done"}
               </button>
             </div>
           ))}
@@ -93,12 +93,12 @@ export default function First30({ state, setState, loaded = true, training, trai
             )) : (
               <span className="ut-hm-mute">
                 No course is marked required for onboarding.{" "}
-                <NavLink className="ut-hm-link" to="/training">Open the {library.toLowerCase()} →</NavLink>
+                <NavLink className="ut-hm-link" to="/training">Open The {library} →</NavLink>
               </span>
             )}
           </section>
           <section className="ut-hm-card ut-f30-ask">
-            <strong>Stuck on a step?</strong>
+            <strong>Stuck On A Step?</strong>
             <span>Ask a question and get an answer from the team&apos;s own training and SOPs.</span>
             <NavLink className="ut-hm-link" to="/ask">{ask} →</NavLink>
           </section>

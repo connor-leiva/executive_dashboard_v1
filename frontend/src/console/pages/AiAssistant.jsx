@@ -267,9 +267,9 @@ function ContentGapsPanel({ gaps, members, busy, onSave }) {
  */
 function QuestionsPanel({ questions }) {
   return (
-    <Panel title="Questions asked">
+    <Panel title="Questions Asked">
       {!questions.length
-        ? <EmptyState title="Nobody has asked the assistant anything yet." />
+        ? <EmptyState title="Nobody Has Asked The Assistant Anything Yet." />
         : (
           <div className="ai-question-list">
             {questions.map((q) => (

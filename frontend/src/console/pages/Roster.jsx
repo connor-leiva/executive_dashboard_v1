@@ -224,7 +224,7 @@ function CrmEditor({ member, busy, onSave, onClose }) {
   }
   return (
     <div className="roster-crm-editor">
-      <h3>{`CRM identity: ${member.full_name}`}</h3>
+      <h3>{`CRM Identity: ${member.full_name}`}</h3>
       <p>
         {`Who ${member.full_name} is in each CRM. Leave a box on "Match by email" unless their CRM address differs from ${member.email}.`}
       </p>
@@ -364,11 +364,11 @@ function RosterTable({ members, roles, patchMutation, removeMutation }) {
                             busy={savingMember === member.id && sendMutation.isPending}
                             disabled={savingMember === member.id}
                             onClick={() => sendInvite(member)}>
-                      {member.invite === "sent" ? "Resend invite" : "Send invite"}
+                      {member.invite === "sent" ? "Resend Invite" : "Send Invite"}
                     </Button>
                   ) : null}
                   {member.status !== REMOVED_MEMBER_STATUS ? (
-                    <Button type="button" onClick={() => setProfileOf(member.id)}>Edit profile</Button>
+                    <Button type="button" onClick={() => setProfileOf(member.id)}>Edit Profile</Button>
                   ) : null}
                   <Button
                     type="button"

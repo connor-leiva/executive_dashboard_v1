@@ -70,7 +70,7 @@ function Suggest({ sops, sopId, label, onDone }) {
                 aria-label="What is out of date" onChange={(e) => setText(e.target.value)} />
       <div className="ut-sop-suggest-row">
         <button type="submit" className="ut-sop-suggest-send" disabled={state === "sending"}>
-          {state === "sending" ? "Sending…" : "Send to the owner"}
+          {state === "sending" ? "Sending…" : "Send To The Owner"}
         </button>
         <button type="button" className="ut-sop-suggest-cancel" onClick={() => { setOpen(false); setState(""); }}>
           Cancel
@@ -225,12 +225,12 @@ function Document({ document: doc }) {
   if (!doc) return null;
   return (
     <div className="ut-sop-doc-file">
-      <div className="ut-sop-label">The document</div>
+      <div className="ut-sop-label">The Document</div>
       {doc.inline && src ? (
         <iframe className="ut-sop-embed" src={src} title={doc.filename || "The document"} />
       ) : null}
       <a className="ut-sop-download" href={src || undefined} download={doc.filename || "procedure"}>
-        {doc.filename ? `Download ${doc.filename}` : "Download the document"}
+        {doc.filename ? `Download ${doc.filename}` : "Download The Document"}
       </a>
     </div>
   );
@@ -343,7 +343,7 @@ export function Procedure({ config }) {
             <div className="ut-sop-ack">
               <button type="button" className="ut-sop-ack-btn" disabled={saving || Boolean(acknowledged)}
                       onClick={acknowledge}>
-                {acknowledged ? "Acknowledged ✓" : "I’ve read this"}
+                {acknowledged ? "Acknowledged ✓" : "I’ve Read This"}
               </button>
               <span className="ut-sop-ack-note">{error || note}</span>
             </div>
@@ -369,7 +369,7 @@ export function Procedure({ config }) {
           ) : null}
           {full?.tools?.length ? (
             <div className="ut-sop-side-card">
-              <div className="ut-sop-label">Tools you&rsquo;ll need</div>
+              <div className="ut-sop-label">Tools You&rsquo;ll Need</div>
               <div className="ut-sop-tools">
                 {full.tools.map((tool) => (
                   <a key={tool.id} href={tool.url} target="_blank" rel="noreferrer noopener">{tool.name}</a>

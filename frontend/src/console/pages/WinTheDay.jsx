@@ -191,8 +191,8 @@ function PageSection({ playbook }) {
           </div>
           <TextField label="Lede" value={d.header.lede} max={400} multiline rows={2}
                      onChange={(v) => set("header", { lede: v })} />
-          <h3 className="wtdc-subhead">Facts under the title (up to three)</h3>
-          <RepeatList items={d.header.meta} max={3} addLabel="Add a fact"
+          <h3 className="wtdc-subhead">Facts Under The Title (Up To Three)</h3>
+          <RepeatList items={d.header.meta} max={3} addLabel="Add A Fact"
                       make={() => ({ k: "", v: "" })}
                       onChange={(meta) => set("header", { meta })}
                       render={(m, setM) => (
@@ -209,17 +209,17 @@ function PageSection({ playbook }) {
                        placeholder={people ? `Blank opens ${people}` : "https://"}
                        onChange={(v) => set("header", { cta: { ...d.header.cta, url: v || null } })} />
           </div>
-          <h3 className="wtdc-subhead">The one rule</h3>
+          <h3 className="wtdc-subhead">The One Rule</h3>
           <TextField label="Eyebrow" value={d.rule.eyebrow} max={80} placeholder="The One Rule That Matters"
                      onChange={(v) => set("rule", { eyebrow: v })} />
           <TextField label="The rule" value={d.rule.text} max={600} multiline
                      onChange={(v) => set("rule", { text: v })} />
           <TextField label="Under it" value={d.rule.sub} max={240}
                      onChange={(v) => set("rule", { sub: v })} />
-          <h3 className="wtdc-subhead">Tab names</h3>
+          <h3 className="wtdc-subhead">Tab Names</h3>
           <p className="followup-hint">{"{n} becomes the number of lists: “The {n} Lists” reads “The 13 Lists”. A tab with nothing on it is not shown."}</p>
           <div className="wtdc-grid-3">
-            {[["run", "Today’s run"], ["lists", "Lists"], ["call", "The call"],
+            {[["run", "Today’s Run"], ["lists", "Lists"], ["call", "The Call"],
               ["scripts", "Scripts"], ["numbers", "Numbers"], ["tools", "Tools"]].map(([key, label]) => (
               <TextField key={key} label={label} value={d.tabs[key]} max={40}
                          onChange={(v) => set("tabs", { [key]: v })} />
@@ -245,7 +245,7 @@ function RunSection({ playbook }) {
           <TextField label="Intro" value={d.run.intro} max={600} multiline rows={2}
                      onChange={(v) => set("run", { intro: v })} />
           <h3 className="wtdc-subhead">Blocks</h3>
-          <RepeatList items={d.run.blocks} max={8} addLabel="Add a block"
+          <RepeatList items={d.run.blocks} max={8} addLabel="Add A Block"
                       make={() => ({ key: newKey("b"), title: "", minutes: null, text: "" })}
                       onChange={(blocks) => set("run", { blocks })}
                       render={(b, setB) => (
@@ -257,15 +257,15 @@ function RunSection({ playbook }) {
                           <TextField label="What happens in it" value={b.text} max={800} multiline onChange={(v) => setB({ text: v })} />
                         </>
                       )} />
-          <h3 className="wtdc-subhead">Trips people up</h3>
-          <RepeatList items={d.run.trips} max={4} addLabel="Add one" emptyLabel="None yet."
+          <h3 className="wtdc-subhead">Trips People Up</h3>
+          <RepeatList items={d.run.trips} max={4} addLabel="Add One" emptyLabel="None yet."
                       make={() => ({ title: "", text: "" })}
                       onChange={(trips) => set("run", { trips })}
                       render={(t, setT) => TitleText(t, setT)} />
-          <h3 className="wtdc-subhead">Once a week</h3>
+          <h3 className="wtdc-subhead">Once A Week</h3>
           <TextField label="Eyebrow" value={d.run.weekly.eyebrow} max={120} placeholder="And Once A Week, On Top Of The Day"
                      onChange={(v) => set("run", { weekly: { ...d.run.weekly, eyebrow: v } })} />
-          <RepeatList items={d.run.weekly.items} max={4} addLabel="Add one" emptyLabel="None yet."
+          <RepeatList items={d.run.weekly.items} max={4} addLabel="Add One" emptyLabel="None yet."
                       make={() => ({ title: "", text: "" })}
                       onChange={(items) => set("run", { weekly: { ...d.run.weekly, items } })}
                       render={(t, setT) => TitleText(t, setT)} />
@@ -279,7 +279,7 @@ function RunSection({ playbook }) {
 
 function ListsText({ playbook }) {
   return (
-    <SectionForm title="The lists page" names={["lists"]} content={playbook.content} live={Boolean(playbook.published_at)}
+    <SectionForm title="The Lists Page" names={["lists"]} content={playbook.content} live={Boolean(playbook.published_at)}
                  intro="The headings lists sit under, what to watch for, and the shared lead ponds. Save a new heading here before picking it on a list below.">
       {(d, set) => (
         <>
@@ -288,24 +288,24 @@ function ListsText({ playbook }) {
           <TextField label="Intro" value={d.lists.intro} max={600} multiline rows={2}
                      onChange={(v) => set("lists", { intro: v })} />
           <h3 className="wtdc-subhead">Headings</h3>
-          <RepeatList items={d.lists.groups} max={12} addLabel="Add a heading"
+          <RepeatList items={d.lists.groups} max={12} addLabel="Add A Heading"
                       make={() => ({ key: newKey("g"), label: "" })}
                       onChange={(groups) => set("lists", { groups })}
                       render={(g, setG) => (
                         <TextField label="Heading" value={g.label} max={120} placeholder="Time-sensitive — contact today, not tomorrow"
                                    onChange={(v) => setG({ label: v })} />
                       )} />
-          <h3 className="wtdc-subhead">Trips people up</h3>
-          <RepeatList items={d.lists.trips} max={4} addLabel="Add one" emptyLabel="None yet."
+          <h3 className="wtdc-subhead">Trips People Up</h3>
+          <RepeatList items={d.lists.trips} max={4} addLabel="Add One" emptyLabel="None yet."
                       make={() => ({ title: "", text: "" })}
                       onChange={(trips) => set("lists", { trips })}
                       render={(t, setT) => TitleText(t, setT)} />
-          <h3 className="wtdc-subhead">Lead ponds</h3>
+          <h3 className="wtdc-subhead">Lead Ponds</h3>
           <TextField label="Eyebrow" value={d.lists.ponds.eyebrow} max={160}
                      onChange={(v) => set("lists", { ponds: { ...d.lists.ponds, eyebrow: v } })} />
           <TextField label="Text" value={d.lists.ponds.text} max={800} multiline rows={2}
                      onChange={(v) => set("lists", { ponds: { ...d.lists.ponds, text: v } })} />
-          <RepeatList items={d.lists.ponds.links} max={12} addLabel="Add a pond list" emptyLabel="No pond lists."
+          <RepeatList items={d.lists.ponds.links} max={12} addLabel="Add A Pond List" emptyLabel="No pond lists."
                       make={() => ({ label: "", list_id: "" })}
                       onChange={(links) => set("lists", { ponds: { ...d.lists.ponds, links } })}
                       render={(l, setL) => (
@@ -431,9 +431,9 @@ function ListCard({ list, index, total, playbook, scripts, smartLists, busy, onM
         )) : <p className="followup-hint">Add scripts on the Scripts section first.</p>}
       </fieldset>
       <div className="followup-actions">
-        <Button type="submit" tone="primary" busy={patch.isPending}>Save list</Button>
+        <Button type="submit" tone="primary" busy={patch.isPending}>Save List</Button>
         <Button type="button" onClick={drop} busy={remove.isPending}>Remove</Button>
-        {href ? <a className="wtdc-link" href={href} target="_blank" rel="noreferrer">Open in Follow Up Boss</a>
+        {href ? <a className="wtdc-link" href={href} target="_blank" rel="noreferrer">Open In Follow Up Boss</a>
               : <span className="followup-hint">{base ? "No smart list picked" : "Follow Up Boss is not connected"}</span>}
       </div>
     </form>
@@ -462,7 +462,7 @@ function AddList({ smartLists }) {
     }
   }
   return (
-    <Panel title="Add a call list">
+    <Panel title="Add A Call List">
       <form className="wtd-add" onSubmit={submit}>
         {smartLists.length ? (
           <Field label="Follow Up Boss smart list">
@@ -481,7 +481,7 @@ function AddList({ smartLists }) {
           <input value={form.name} required onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </Field>
         <div className="followup-actions">
-          <Button type="submit" tone="primary" busy={create.isPending}>Add list</Button>
+          <Button type="submit" tone="primary" busy={create.isPending}>Add List</Button>
           {message ? <span className="roster-form-message">{message}</span> : null}
           {error ? <span className="console-form-error">{error}</span> : null}
         </div>
@@ -497,7 +497,7 @@ function AccountCheck() {
   const result = check.data;
   return (
     <div className="wtdc-check">
-      <Button type="button" onClick={() => check.mutate()} busy={check.isPending}>Check the ids against Follow Up Boss</Button>
+      <Button type="button" onClick={() => check.mutate()} busy={check.isPending}>Check The IDs Against Follow Up Boss</Button>
       {check.error ? <p className="console-form-error">{errText(check.error)}</p> : null}
       {result ? (
         result.missing.length ? (
@@ -540,7 +540,7 @@ function ListsSection({ playbook, scripts }) {
   return (
     <>
       <ListsText playbook={playbook} />
-      <Panel title="Call lists, in the order agents run them" action={<AccountCheck />}>
+      <Panel title="Call Lists, In The Order Agents Run Them" action={<AccountCheck />}>
         {message ? <p className="roster-form-message">{message}</p> : null}
         {error ? <p className="console-form-error">{error}</p> : null}
         {listsQuery.isPending ? <LoadingState /> : null}
@@ -573,7 +573,7 @@ function CallSection({ playbook }) {
           <TextField label="Intro" value={d.call.intro} max={600} multiline rows={2}
                      onChange={(v) => set("call", { intro: v })} />
           <h3 className="wtdc-subhead">Steps</h3>
-          <RepeatList items={d.call.steps} max={10} addLabel="Add a step"
+          <RepeatList items={d.call.steps} max={10} addLabel="Add A Step"
                       make={() => ({ title: "", text: "" })}
                       onChange={(steps) => set("call", { steps })}
                       render={(t, setT) => TitleText(t, setT, "Step")} />
@@ -585,7 +585,7 @@ function CallSection({ playbook }) {
           <h3 className="wtdc-subhead">Habits</h3>
           <TextField label="Heading" value={d.call.habits_title} max={80} placeholder="Keep These Habits Specifically"
                      onChange={(v) => set("call", { habits_title: v })} />
-          <RepeatList items={d.call.habits} max={12} addLabel="Add a habit"
+          <RepeatList items={d.call.habits} max={12} addLabel="Add A Habit"
                       make={() => ({ title: "", text: "" })}
                       onChange={(habits) => set("call", { habits })}
                       render={(t, setT) => TitleText(t, setT, "Habit", "Why")} />
@@ -599,7 +599,7 @@ function CallSection({ playbook }) {
 
 function ScriptsText({ playbook }) {
   return (
-    <SectionForm title="The scripts page" names={["scripts"]} content={playbook.content} live={Boolean(playbook.published_at)}
+    <SectionForm title="The Scripts Page" names={["scripts"]} content={playbook.content} live={Boolean(playbook.published_at)}
                  intro="The groups scripts are shown in, the link to the full library, and what to do when none fit. Save a new group before picking it on a script below.">
       {(d, set) => (
         <>
@@ -614,7 +614,7 @@ function ScriptsText({ playbook }) {
                        onChange={(v) => set("scripts", { library: { ...d.scripts.library, url: v || null } })} />
           </div>
           <h3 className="wtdc-subhead">Groups</h3>
-          <RepeatList items={d.scripts.groups} max={8} addLabel="Add a group"
+          <RepeatList items={d.scripts.groups} max={8} addLabel="Add A Group"
                       make={() => ({ key: newKey("sg"), label: "", sub: "" })}
                       onChange={(groups) => set("scripts", { groups })}
                       render={(g, setG) => (
@@ -623,7 +623,7 @@ function ScriptsText({ playbook }) {
                           <TextField label="Beside it" value={g.sub} max={80} placeholder="Lists 1, 2, 3, 10, 13" onChange={(v) => setG({ sub: v })} />
                         </div>
                       )} />
-          <h3 className="wtdc-subhead">When none of these fit</h3>
+          <h3 className="wtdc-subhead">When None Of These Fit</h3>
           <TextField label="Eyebrow" value={d.scripts.fallback.eyebrow} max={120} placeholder="If none of these fit the call"
                      onChange={(v) => set("scripts", { fallback: { ...d.scripts.fallback, eyebrow: v } })} />
           <TextField label="Text" value={d.scripts.fallback.text} max={1500} multiline
@@ -693,7 +693,7 @@ function ScriptRow({ script, index, total, groups, onMove, onSaved, onError }) {
       <TextField label="One line on when to use it" value={draft.description} max={400} multiline rows={2}
                  onChange={(v) => set("description", v)} />
       <div className="followup-actions">
-        <Button type="submit" tone="primary" busy={patch.isPending}>Save script</Button>
+        <Button type="submit" tone="primary" busy={patch.isPending}>Save Script</Button>
         <Button type="button" onClick={drop} busy={remove.isPending}>Remove</Button>
       </div>
     </form>
@@ -735,11 +735,11 @@ function ScriptsSection({ playbook, scriptsQuery }) {
   return (
     <>
       <ScriptsText playbook={playbook} />
-      <Panel title="The script library">
+      <Panel title="The Script Library">
         {message ? <p className="roster-form-message">{message}</p> : null}
         {error ? <p className="console-form-error">{error}</p> : null}
         {scriptsQuery.isPending ? <LoadingState /> : null}
-        {!scriptsQuery.isPending && !scripts.length ? <EmptyState title="No scripts yet." /> : null}
+        {!scriptsQuery.isPending && !scripts.length ? <EmptyState title="No Scripts Yet." /> : null}
         <div className="wtdc-lists">
           {scripts.map((sc, index) => (
             <ScriptRow key={sc.id} script={sc} index={index} total={scripts.length} groups={groups}
@@ -751,7 +751,7 @@ function ScriptsSection({ playbook, scriptsQuery }) {
           <Field label="New script">
             <input value={name} required maxLength={120} placeholder="LPMAMA" onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Button type="submit" busy={create.isPending}>Add script</Button>
+          <Button type="submit" busy={create.isPending}>Add Script</Button>
         </form>
       </Panel>
     </>
@@ -763,7 +763,7 @@ function ScriptsSection({ playbook, scriptsQuery }) {
 function NumbersSection({ playbook }) {
   return (
     <>
-      <SectionForm title="The scoreboard and the on-ramp" names={["numbers"]} content={playbook.content} live={Boolean(playbook.published_at)}
+      <SectionForm title="The Scoreboard And The On-Ramp" names={["numbers"]} content={playbook.content} live={Boolean(playbook.published_at)}
                    intro="Rows that count on Today's sheet get a − and + there, against their daily goal. The on-ramp gives a new agent lower goals for their first working days; set a person's start date below to put them on it.">
         {(d, set) => {
           const tallies = d.numbers.rows.filter((r) => r.tally).map((r) => r.tally);
@@ -773,8 +773,8 @@ function NumbersSection({ playbook }) {
                          onChange={(v) => set("numbers", { title: v })} />
               <TextField label="Intro" value={d.numbers.intro} max={600} multiline rows={2}
                          onChange={(v) => set("numbers", { intro: v })} />
-              <h3 className="wtdc-subhead">Scoreboard rows</h3>
-              <RepeatList items={d.numbers.rows} max={12} addLabel="Add a row"
+              <h3 className="wtdc-subhead">Scoreboard Rows</h3>
+              <RepeatList items={d.numbers.rows} max={12} addLabel="Add A Row"
                           make={() => ({ label: "", daily: "", weekly: "", highlight: false, tally: null })}
                           onChange={(rows) => set("numbers", { rows })}
                           render={(r, setR) => (
@@ -807,12 +807,12 @@ function NumbersSection({ playbook }) {
                           )} />
               <TextField label="Footnote" value={d.numbers.footnote} max={600} multiline rows={2}
                          onChange={(v) => set("numbers", { footnote: v })} />
-              <h3 className="wtdc-subhead">The new agent on-ramp</h3>
+              <h3 className="wtdc-subhead">The New Agent On-Ramp</h3>
               <TextField label="Heading" value={d.numbers.onramp.title} max={80} placeholder="The New Agent On-ramp"
                          onChange={(v) => set("numbers", { onramp: { ...d.numbers.onramp, title: v } })} />
               <TextField label="Intro" value={d.numbers.onramp.intro} max={600} multiline rows={2}
                          onChange={(v) => set("numbers", { onramp: { ...d.numbers.onramp, intro: v } })} />
-              <RepeatList items={d.numbers.onramp.phases} max={6} addLabel="Add a phase" emptyLabel="No on-ramp: everybody gets the team's goals."
+              <RepeatList items={d.numbers.onramp.phases} max={6} addLabel="Add A Phase" emptyLabel="No on-ramp: everybody gets the team's goals."
                           make={() => ({ label: "", through_day: null, goals: {}, focus: "" })}
                           onChange={(phases) => set("numbers", { onramp: { ...d.numbers.onramp, phases } })}
                           render={(ph, setPh) => (
@@ -902,11 +902,11 @@ function PersonRow({ person, tallies }) {
    on-ramp and the team's. Saved on their roster row, immediately -- people are not content. */
 function PeopleTargets() {
   const people = useWtdPeople();
-  if (people.isPending) return <Panel title="Each person&rsquo;s targets"><LoadingState /></Panel>;
+  if (people.isPending) return <Panel title="Each Person&rsquo;s Targets"><LoadingState /></Panel>;
   if (people.error) return <Panel title="Each person's targets"><ErrorState onRetry={() => people.refetch()} /></Panel>;
   const { tallies, items } = people.data;
   return (
-    <Panel title="Each person&rsquo;s targets">
+    <Panel title="Each Person&rsquo;s Targets">
       <p className="followup-intro">
         A start date puts somebody on the on-ramp, counted in working days. A number here is their
         own and beats both the on-ramp and the team&rsquo;s. Grey numbers are what applies today.
@@ -920,8 +920,8 @@ function PeopleTargets() {
             <thead>
               <tr>
                 <th>Person</th>
-                <th>On-ramp start</th>
-                <th>New-agent home</th>
+                <th>On-Ramp Start</th>
+                <th>New-Agent Home</th>
                 {tallies.map((t) => <th key={t.key}>{t.label}</th>)}
                 <th>Today</th>
                 <th />
@@ -932,7 +932,7 @@ function PeopleTargets() {
             </tbody>
           </table>
         </div>
-      ) : <EmptyState title="Nobody on the roster yet." />}
+      ) : <EmptyState title="Nobody On The Roster Yet." />}
     </Panel>
   );
 }
@@ -949,7 +949,7 @@ function ToolsSection({ playbook }) {
                      onChange={(v) => set("tools", { title: v })} />
           <TextField label="Intro" value={d.tools.intro} max={600} multiline rows={2}
                      onChange={(v) => set("tools", { intro: v })} />
-          <RepeatList items={d.tools.items} max={12} addLabel="Add a tool"
+          <RepeatList items={d.tools.items} max={12} addLabel="Add A Tool"
                       make={() => ({ block: "", name: "", url: null, tagline: "", text: "" })}
                       onChange={(items) => set("tools", { items })}
                       render={(t, setT) => (
@@ -1151,7 +1151,7 @@ function MoveBar({ playbook }) {
       </div>
       <div className="followup-actions">
         <Button type="button" onClick={download}>Export</Button>
-        <Button type="button" onClick={() => fileRef.current?.click()} busy={importer.isPending}>Import a file</Button>
+        <Button type="button" onClick={() => fileRef.current?.click()} busy={importer.isPending}>Import A File</Button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={upload} />
       </div>
       {message ? <p className="roster-form-message">{message}</p> : null}

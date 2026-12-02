@@ -16,7 +16,7 @@ import { useGroupLabel, useLabel } from "./useAppearance.js";
  * drawer on People & Roster) and arrive laid out: `content.directory` for the page, and
  * /intranet/directory/:id for a profile (services/whos_who).
  *
- * WHERE THE MOCKUP IS A PICTURE (spec 7.3): Agents can be expanded ("Show all"), an agent card
+ * WHERE THE MOCKUP IS A PICTURE (spec 7.3): Agents can be expanded ("Show All"), an agent card
  * opens that person's profile. A photo shows wherever the roster has one; initials are the
  * fallback, including while the photo is still loading. */
 
@@ -100,7 +100,7 @@ function Leader({ person, onOpen }) {
         {leaderLine(person) ? <span className="ut-who-leader-eyebrow">{leaderLine(person)}</span> : null}
         <span className="ut-who-leader-name">{person.name}</span>
         {person.help_line ? <span className="ut-who-leader-help">{person.help_line}</span> : null}
-        <span className="ut-who-leader-more">View profile &rarr;</span>
+        <span className="ut-who-leader-more">View Profile &rarr;</span>
       </span>
     </button>
   );
@@ -185,7 +185,7 @@ export default function WhosWho({ config, canConfigure }) {
                 <>
                   {" · "}
                   <button type="button" className="ut-who-count-toggle" onClick={() => setAllAgents(!allAgents)}>
-                    {allAgents ? "Show fewer" : "Show all"}
+                    {allAgents ? "Show Fewer" : "Show All"}
                   </button>
                 </>
               ) : null}
