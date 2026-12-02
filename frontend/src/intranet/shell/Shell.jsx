@@ -21,7 +21,7 @@ import { displayName, initials } from "../people.js";
 import { search as search_ } from "../search.js";
 import { useAppearance } from "../useAppearance.js";
 import { Icon } from "./icons.jsx";
-import { VENDOR_READY, activeIdForPath, buildNav, routeFor } from "./nav.js";
+import { VENDOR_READY, activeIdForPath, buildNav, routeFor, withAiStudio } from "./nav.js";
 
 /* WHOSE PORTAL THIS IS, when it is not the reader's own: an Axcion support view, opened from the
    operator console inside a support session. Always on screen, and read-only. */
@@ -81,7 +81,7 @@ function useRailState(startsCollapsed) {
   return [collapsed, toggle];
 }
 
-function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onToggle }) {
+function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onToggle, tenantSlug }) {
   const ws = config?.workspace || {};
   const appearance = useAppearance();
   // The rail is dark, so the LIGHT logo belongs on it; collapsed, the square mark.
@@ -92,7 +92,10 @@ function Rail({ config, workspaceName, askLabel, open, onClose, collapsed, onTog
     (!VENDOR_READY[item.id] || VENDOR_READY[item.id](config))
     && (!item.capability || levels[item.capability] !== "None");
   const authored = config?.content?.pages || [];
-  const groups = useMemo(() => buildNav(authored, visible, appearance), [authored, levels, config, appearance]);
+  const groups = useMemo(
+    () => withAiStudio(buildNav(authored, visible, appearance), tenantSlug),
+    [authored, levels, config, appearance, tenantSlug],
+  );
   const location = useLocation();
   const active = activeIdForPath(location.pathname);
   // A collapsed rail's tooltip, drawn outside the rail so the rail's own scroll cannot clip it.
@@ -311,7 +314,7 @@ export default function Shell({ me, config, children }) {
       {navOpen && <button className="ut-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
       <Rail config={config} workspaceName={workspaceName} askLabel={askLabel}
             open={navOpen} onClose={() => setNavOpen(false)}
-            collapsed={collapsed} onToggle={toggleRail} />
+            collapsed={collapsed} onToggle={toggleRail} tenantSlug={me?.tenant || ""} />
       <main className="ut-main">
         <ViewAsBanner me={me} />
         <header className={`ut-topbar${searchOpen ? " search-open" : ""}`}>

@@ -53,3 +53,28 @@ export function buildNav(authored, visible = () => true, appearance = {}) {
     .map((group) => ({ ...group, items: group.items.filter(visible) }))
     .filter((group) => group.items.length);
 }
+
+/* AI Studio belongs to one workspace. It is not a product page every workspace
+   arranges: the menu registry stays the product's, and this item is added beside
+   Brand kit when the signed-in workspace is that one. */
+const AI_STUDIO = { id: "ai-studio", label: "AI Studio", icon: "studio" };
+
+export function withAiStudio(groups, tenantSlug) {
+  if (tenantSlug !== "utah-life") return groups;
+  if ((groups || []).some((group) => group.items.some((item) => item.id === AI_STUDIO.id))) {
+    return groups;
+  }
+  const item = { ...AI_STUDIO };
+  const host = (groups || []).findIndex((group) => group.items.some((entry) => entry.id === "brand"));
+  const index = host === -1
+    ? (groups || []).findIndex((group) => group.label === "Team")
+    : host;
+  if (index === -1) return [...(groups || []), { label: "Team", items: [item] }];
+  return groups.map((group, i) => {
+    if (i !== index) return group;
+    const at = group.items.findIndex((entry) => entry.id === "brand");
+    const items = [...group.items];
+    items.splice(at === -1 ? items.length : at + 1, 0, item);
+    return { ...group, items };
+  });
+}

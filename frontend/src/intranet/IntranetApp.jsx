@@ -32,6 +32,7 @@ import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
 import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
 import Sops, { Procedure } from "./Sops.jsx";
 import MySettings from "./MySettings.jsx";
+import AIStudio from "./AIStudio.jsx";
 
 const DEFAULT_CONFIG = {
   calendar: { google_calendar_url: "" },
@@ -1038,7 +1039,7 @@ function familyOf(variable) {
   return stack.split(",")[0].replace(/["']/g, "").trim();
 }
 
-function BrandKit({ config }) {
+function BrandKit({ config, aiStudio }) {
   const brand = config.brand || DEFAULT_CONFIG.brand;
   const faces = [
     ["--font-display", "Headings"],
@@ -1064,6 +1065,12 @@ function BrandKit({ config }) {
           </div>
         </Panel>
       </div>
+      {aiStudio ? (
+        <Panel title="Flyers and posts">
+          <p>Posts, fliers and postcards are made in AI Studio, with the agent brand skill.</p>
+          <NavLink className="ut-button primary" to="/ai-studio">Open AI Studio</NavLink>
+        </Panel>
+      ) : null}
     </Page>
   );
 }
@@ -1426,7 +1433,8 @@ export default function IntranetApp() {
         <Route path="/directory" element={<WhosWho config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/directory/:id" element={<WhosWhoProfile config={boot.config} />} />
         <Route path="/settings" element={<MySettings />} />
-        <Route path="/brand" element={<BrandKit config={boot.config} />} />
+        <Route path="/brand" element={<BrandKit config={boot.config} aiStudio={boot.me?.tenant === "utah-life"} />} />
+        <Route path="/ai-studio" element={<AIStudio />} />
         <Route path="/ask" element={<Ask config={boot.config} me={boot.me} />} />
         <Route path="/sunburst" element={<SunburstPage config={boot.config} me={boot.me} canConfigure={boot.canConfigure} />} />
         {/* On The Phone, Listing Marketing and JV Partners were empty PlaceholderPage shells --

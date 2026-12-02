@@ -126,6 +126,8 @@ import {
   reviseSop,
   setCurrentSopVersion,
   uploadSopVersion,
+  uploadAiSkill,
+  getAiSkill,
   uploadWorkspaceLogo,
   uploadCourseCover,
   deleteCourseCover,
@@ -137,6 +139,7 @@ export const keys = {
   pending: ["console", "publish", "pending"],
   audit: ["console", "audit"],
   workspace: ["console", "workspace"],
+  aiSkill: ["console", "ai-skill"],
   calendarCategories: ["console", "calendar-categories"],
   integrations: ["console", "integrations"],
   pages: ["console", "pages"],
@@ -365,6 +368,18 @@ export function useWorkspace(enabled) {
     queryKey: keys.workspace,
     queryFn: getWorkspace,
     enabled,
+  });
+}
+
+export function useAiSkill(enabled) {
+  return useQuery({ queryKey: keys.aiSkill, queryFn: getAiSkill, enabled, retry: false });
+}
+
+export function useUploadAiSkill() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: uploadAiSkill,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.aiSkill }),
   });
 }
 

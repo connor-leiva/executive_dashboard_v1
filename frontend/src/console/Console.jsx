@@ -29,6 +29,7 @@ import {
 } from "./queries.js";
 import { Button, ErrorState, Field, LoadingState } from "./ui.jsx";
 import AiAssistant from "./pages/AiAssistant.jsx";
+import AiSkill from "./pages/AiSkill.jsx";
 import AuditLog from "./pages/AuditLog.jsx";
 import BrandIdentity from "./pages/BrandIdentity.jsx";
 import Integrations from "./pages/Integrations.jsx";
@@ -60,13 +61,15 @@ function titleFor(pathname) {
   return ROUTE_TITLES[pathname] || ROUTE_TITLES["/"];
 }
 
-function filterSections(search) {
+function filterSections(search, tenantSlug) {
   const value = search.trim().toLowerCase();
-  if (!value) return NAV_SECTIONS;
   return NAV_SECTIONS
     .map((section) => ({
       ...section,
-      items: section.items.filter((item) => item.label.toLowerCase().includes(value)),
+      items: section.items.filter((item) => {
+        if (item.to === "/ai-skill" && tenantSlug !== "utah-life") return false;
+        return !value || item.label.toLowerCase().includes(value);
+      }),
     }))
     .filter((section) => section.items.length);
 }
@@ -260,10 +263,11 @@ function Shell({
   discardMutation,
   onTenantChange,
   onSignOut,
+  tenantSlug,
 }) {
   const [search, setSearch] = useState("");
   const [tenantValue, setTenantValue] = useState(getTenantHost());
-  const filteredSections = useMemo(() => filterSections(search), [search]);
+  const filteredSections = useMemo(() => filterSections(search, tenantSlug), [search, tenantSlug]);
   const pendingCount = pendingChanges?.total ?? overview?.counts?.pending_changes ?? 0;
   const tileCount = preview?.tiles?.total ?? 0;
   const calendarCount = preview?.calendar_categories?.total ?? 0;
@@ -405,6 +409,7 @@ export default function Console() {
         discardMutation={discardMutation}
         onTenantChange={changeTenant}
         onSignOut={signOut}
+        tenantSlug={workspaceQuery.data?.slug || ""}
       >
         <ErrorState onRetry={() => overviewQuery.refetch()} />
       </Shell>
@@ -426,6 +431,7 @@ export default function Console() {
       discardMutation={discardMutation}
       onTenantChange={changeTenant}
       onSignOut={signOut}
+      tenantSlug={workspaceQuery.data?.slug || ""}
     >
       {overviewQuery.isPending ? (
         <LoadingState />
@@ -468,6 +474,7 @@ export default function Console() {
           <Route path="/integrations" element={<Integrations />} />
           <Route path="/marketing" element={<MarketingRequests />} />
           <Route path="/assistant" element={<AiAssistant />} />
+          <Route path="/ai-skill" element={<AiSkill />} />
           <Route path="/audit" element={<AuditLog />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

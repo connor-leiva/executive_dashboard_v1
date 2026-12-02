@@ -30,7 +30,7 @@ from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTi
                       IntranetWtdList, IntranetWtdPlaybook, IntranetWtdScript,
                       IntranetDirectorySetting, Tenant, User,
                       Agent)
-from ..services import (binder_storage, course_sections, download_names, follow_ups,
+from ..services import (ai_studio, binder_storage, course_sections, download_names, follow_ups,
                         home_audience, intranet_assistant, launchpad, lesson_media,
                         lesson_richtext, lesson_video, mailer, member_numbers, portal_appearance,
                         sop_library, sunburst, uploads, whos_who, wtd_playbook)
@@ -2442,3 +2442,53 @@ async def remove_my_photo(user: User = Depends(current_user),
     await s.commit()
     await s.refresh(member)
     return _my_profile_out(member)
+
+
+def _attachment(filename: str) -> dict:
+    safe = (filename or "download").replace('"', "").replace("\r", "").replace("\n", "")
+    return {
+        "Content-Disposition": f'attachment; filename="{safe}"',
+        "Cache-Control": "private, no-store",
+    }
+
+
+async def _utah_life(s: AsyncSession, user: User) -> Tenant:
+    tenant = await _enabled_tenant(s, user)
+    if tenant.slug != ai_studio.UTAH_LIFE_SLUG:
+        raise HTTPException(404, "Not found")
+    return tenant
+
+
+@router.get("/ai-studio")
+async def ai_studio_page(user: User = Depends(current_user),
+                         s: AsyncSession = Depends(get_session)):
+    """The skill version, this person's profile block, and whether Home should say a
+    newer skill file is waiting. Utah Life only."""
+    await _utah_life(s, user)
+    return await ai_studio.portal_payload(s, user)
+
+
+@router.get("/ai-studio/skill")
+async def ai_studio_skill(user: User = Depends(current_user),
+                          s: AsyncSession = Depends(get_session)):
+    """The current skill zip. Downloading it is what clears the Home notice."""
+    await _utah_life(s, user)
+    try:
+        data, release = await ai_studio.skill_bytes(s, user)
+    except ai_studio.SkillFileError as err:
+        raise HTTPException(404, err.message)
+    filename = release.filename
+    await ai_studio.mark_downloaded(s, user, release)
+    return Response(content=data, media_type="application/zip", headers=_attachment(filename))
+
+
+@router.get("/ai-studio/headshot")
+async def ai_studio_headshot(user: User = Depends(current_user),
+                             s: AsyncSession = Depends(get_session)):
+    """This person's roster photo, as a file to save into Claude. Not a public URL."""
+    await _utah_life(s, user)
+    try:
+        data, filename, media = await ai_studio.headshot_bytes(s, user)
+    except ai_studio.SkillFileError as err:
+        raise HTTPException(404, err.message)
+    return Response(content=data, media_type=media, headers=_attachment(filename))

@@ -42,6 +42,7 @@ export const NAV_SECTIONS = [
     label: "Intelligence",
     items: [
       { to: "/assistant", label: "AI assistant" },
+      { to: "/ai-skill", label: "AI skill" },
       { to: "/audit", label: "Audit log" },
     ],
   },
