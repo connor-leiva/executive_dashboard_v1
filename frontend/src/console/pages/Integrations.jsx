@@ -269,16 +269,27 @@ function GoogleSignInPanel() {
   const item = query.data?.item;
 
   const [domains, setDomains] = useState("");
+  const [joinOn, setJoinOn] = useState(false);
+  const [joinDomains, setJoinDomains] = useState("");
+  const [joinRole, setJoinRole] = useState("");
+  const [requireHd, setRequireHd] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!item) return;
+    const join = item.auto_join || {};
     setDomains((item.allowed_domains || []).join(", "));
+    setJoinOn(Boolean(join.enabled));
+    setJoinDomains((join.domains || []).join(", "));
+    setJoinRole(join.role_id || "");
+    setRequireHd(Boolean(join.require_hd));
   }, [item]);
 
   if (query.isLoading) return <LoadingState title={COPY.loading} />;
   if (query.isError) return <ErrorState title="Couldn't load sign-in settings" onRetry={() => query.refetch()} />;
+
+  const roles = item?.auto_join_roles || [];
 
   async function submit(enabled) {
     setError(null);
@@ -287,6 +298,12 @@ function GoogleSignInPanel() {
       await save.mutateAsync({
         allowed_domains: domains.split(",").map((d) => d.trim()).filter(Boolean),
         enabled,
+        auto_join: {
+          enabled: joinOn,
+          domains: joinDomains.split(",").map((d) => d.trim()).filter(Boolean),
+          role_id: joinRole || null,
+          require_hd: requireHd,
+        },
       });
       setSaved(true);
     } catch (err) {
@@ -309,6 +326,45 @@ function GoogleSignInPanel() {
         <input value={domains} onChange={(e) => setDomains(e.target.value)}
                placeholder="yourteam.com" />
       </Field>
+      <p className="console-help">
+        This only limits who may use the button. It does not create accounts.
+      </p>
+
+      <label className="ai-toggle">
+        <input type="checkbox" checked={joinOn} onChange={(e) => setJoinOn(e.target.checked)} />
+        <span>Join on their own</span>
+      </label>
+      <p className="console-help">
+        A verified Google address on a domain below gets an account and is signed in. The match
+        is that exact domain, not a subdomain. Turn this off to stop new people joining. People
+        who already joined keep their accounts.
+      </p>
+
+      <Field label="Domains that may join (comma separated)">
+        <input value={joinDomains} onChange={(e) => setJoinDomains(e.target.value)}
+               placeholder="liveutah.com" />
+      </Field>
+      <Field label="Role for people who join">
+        <select value={joinRole} onChange={(e) => setJoinRole(e.target.value)}>
+          <option value="">Choose a role</option>
+          {roles.map((role) => (
+            <option key={role.id} value={role.id}>{role.name}</option>
+          ))}
+        </select>
+      </Field>
+      <p className="console-help">
+        Leadership and admin roles are not listed. Pick the agent role, not a guest or partner role.
+      </p>
+
+      <label className="ai-toggle">
+        <input type="checkbox" checked={requireHd} onChange={(e) => setRequireHd(e.target.checked)} />
+        <span>Workspace accounts only</span>
+      </label>
+      <p className="console-help">
+        Leave this off. A verified address is enough, including a Google account someone created
+        on their work address. Turn it on to also require Google to say the account belongs to
+        that domain's Workspace.
+      </p>
 
       <div className="console-actions">
         <Button onClick={() => submit(on)} busy={save.isPending}>Save</Button>
@@ -325,8 +381,9 @@ function GoogleSignInPanel() {
             : "Off — nobody is shown a Google button."}
       </p>
       <p className="console-help">
-        Signing in with Google matches an address to someone you have already invited. It never
-        creates an account on its own, so a Google address nobody invited still cannot get in.
+        {joinOn
+          ? "New people on the join domains get the role you picked. Everyone else still needs an invite."
+          : "Signing in with Google matches an address to someone already invited. It does not create an account."}
       </p>
     </Panel>
   );

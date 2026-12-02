@@ -33,6 +33,7 @@ const GOOGLE_ERRORS = {
   google: "Google couldn't complete the sign-in. Try again, or ask your admin to check the connection.",
   domain: "That Google account isn't on a domain this workspace allows.",
   no_account: "No account here matches that Google address. Ask your workspace admin to invite you.",
+  seats: "This workspace is full, so a new account could not be created. Ask your admin.",
 };
 const GOOGLE_FALLBACK = "Google sign-in didn't complete. Try again from your workspace's sign-in page.";
 

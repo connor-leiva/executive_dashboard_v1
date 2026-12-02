@@ -1779,9 +1779,57 @@ async def test_the_console_asks_a_workspace_for_no_google_credentials(ctx, monke
     assert not {"client_id", "secret_set", "redirect_uri"} & set(before), before
     assert refused.status_code == 422, refused.text
     assert off.status_code == 200 and off.json()["item"]["enabled"] is False
-    assert on.json()["item"] == {"enabled": True, "allowed_domains": ["team.example.com"],
-                                 "available": True, "status": "Connected"}
+    item = on.json()["item"]
+    assert item["enabled"] is True
+    assert item["allowed_domains"] == ["team.example.com"]
+    assert item["available"] is True and item["status"] == "Connected"
+    assert item["auto_join"] == {"enabled": False, "domains": [], "role_id": None,
+                                 "require_hd": False}
+    role_keys = {role["key"] for role in item["auto_join_roles"]}
+    assert {"buyer_agent", "listing_agent"} <= role_keys
+    assert "team_leader" not in role_keys and "ops_admin" not in role_keys
 
+
+async def test_auto_join_saves_for_an_agent_role_and_refuses_leadership(ctx):
+    """The console can turn auto-join on and off. A leadership role is not a choice it can save,
+    and a later save that does not mention auto-join leaves the choice alone."""
+    h = _H(ctx["a"]["admin"], ctx["a"]["host"])
+    async with SessionLocal() as s:
+        roles = {r.key: r for r in (await s.execute(select(IntranetRole).where(
+            IntranetRole.tenant_id == uuid.UUID(ctx["a"]["tenant_id"])))).scalars()}
+    buyer = str(roles["buyer_agent"].id)
+    leader = str(roles["team_leader"].id)
+    async with _client() as c:
+        refused = await c.patch("/api/console/google-signin", headers=h, json={
+            "auto_join": {"enabled": True, "domains": ["liveutah.com"], "role_id": leader,
+                          "require_hd": False}})
+        empty = await c.patch("/api/console/google-signin", headers=h, json={
+            "auto_join": {"enabled": True, "domains": [], "role_id": buyer, "require_hd": False}})
+        wild = await c.patch("/api/console/google-signin", headers=h, json={
+            "auto_join": {"enabled": True, "domains": ["*.liveutah.com"], "role_id": buyer,
+                          "require_hd": False}})
+        on = await c.patch("/api/console/google-signin", headers=h, json={
+            "auto_join": {"enabled": True, "domains": ["LiveUtah.com"], "role_id": buyer,
+                          "require_hd": False}})
+        # A client that only toggles the button must not clear auto-join.
+        toggled = await c.patch("/api/console/google-signin", headers=h, json={"enabled": True})
+        off = await c.patch("/api/console/google-signin", headers=h, json={
+            "auto_join": {"enabled": False}})
+
+    assert refused.status_code == 422, refused.text
+    assert empty.status_code == 422, empty.text
+    assert wild.status_code == 422, wild.text
+    assert on.status_code == 200, on.text
+    saved = on.json()["item"]["auto_join"]
+    assert saved == {"enabled": True, "domains": ["liveutah.com"], "role_id": buyer,
+                     "require_hd": False}
+    assert toggled.status_code == 200, toggled.text
+    assert toggled.json()["item"]["auto_join"]["enabled"] is True
+    assert toggled.json()["item"]["auto_join"]["domains"] == ["liveutah.com"]
+    assert off.status_code == 200 and off.json()["item"]["auto_join"]["enabled"] is False
+    # Turning it off keeps the domain and the role, so turning it back on is one checkbox.
+    assert off.json()["item"]["auto_join"]["role_id"] == buyer
+    assert off.json()["item"]["auto_join"]["domains"] == ["liveutah.com"]
 
 
 # ── a credential typed into the config editor ────────────────────────────────────────────

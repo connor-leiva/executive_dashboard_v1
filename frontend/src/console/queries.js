@@ -381,7 +381,10 @@ export function usePatchGoogleSignin() {
     mutationFn: (body) => patchGoogleSignin(body),
     // Sign-in configuration is live the moment it saves -- it is not staged for publish like
     // content is -- so the overview's setup checklist should reflect it immediately.
-    onSuccess: () => invalidateIntegrations(queryClient),
+    onSuccess: (data) => {
+      invalidateIntegrations(queryClient);
+      queryClient.setQueryData(keys.googleSignin, data);
+    },
   });
 }
 
