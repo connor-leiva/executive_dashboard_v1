@@ -1,0 +1,94 @@
+[
+ {
+  "title": "Training library",
+  "file": null,
+  "width": 1440,
+  "height": 1760,
+  "bytes": 20331,
+  "component": "Main.dc.html",
+  "wrapper": false,
+  "match": 0.96,
+  "note": "identical to components/Main.dc.html (desktop)"
+ },
+ {
+  "title": "Course page",
+  "file": "pages/course-page.dc.html",
+  "width": 1440,
+  "height": 2000,
+  "bytes": 22546,
+  "component": "Lesson.dc.html",
+  "wrapper": false,
+  "match": 0.86
+ },
+ {
+  "title": "Lesson: video",
+  "file": null,
+  "width": 1440,
+  "height": 1280,
+  "bytes": 26705,
+  "component": "Lesson.dc.html",
+  "wrapper": false,
+  "match": 0.96,
+  "note": "identical to components/Lesson.dc.html (desktop)"
+ },
+ {
+  "title": "Lesson: reading",
+  "file": "pages/lesson-reading.dc.html",
+  "width": 1440,
+  "height": 1280,
+  "bytes": 561,
+  "component": "Lesson.dc.html",
+  "props": "kind=\"reading\"",
+  "wrapper": true
+ },
+ {
+  "title": "Lesson: live session (new type)",
+  "file": "pages/lesson-live-session-new-type.dc.html",
+  "width": 1440,
+  "height": 1280,
+  "bytes": 563,
+  "component": "Lesson.dc.html",
+  "props": "kind=\"live\"",
+  "wrapper": true
+ },
+ {
+  "title": "Lesson: task (new type)",
+  "file": "pages/lesson-task-new-type.dc.html",
+  "width": 1440,
+  "height": 1280,
+  "bytes": 555,
+  "component": "Lesson.dc.html",
+  "props": "kind=\"task\"",
+  "wrapper": true
+ },
+ {
+  "title": "Home",
+  "file": "pages/home.dc.html",
+  "width": 1440,
+  "height": 1360,
+  "bytes": 17860,
+  "component": "Lesson.dc.html",
+  "wrapper": false,
+  "match": 0.81
+ },
+ {
+  "title": "Your first 30 days",
+  "file": "pages/your-first-30-days.dc.html",
+  "width": 1440,
+  "height": 900,
+  "bytes": 12279,
+  "component": "Main.dc.html",
+  "wrapper": false,
+  "match": 0.85
+ },
+ {
+  "title": "Rail collapsed",
+  "file": "pages/rail-collapsed.dc.html",
+  "width": 1440,
+  "height": 1760,
+  "bytes": 583,
+  "component": "Main.dc.html",
+  "props": "collapsed=\"{{ true }}\"",
+  "wrapper": true
+ }
+]

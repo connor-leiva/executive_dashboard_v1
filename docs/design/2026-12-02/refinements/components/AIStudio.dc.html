@@ -1,0 +1,303 @@
+<!doctype html>
+<style data-dc-design-system-vars>@layer{:root{--ul-dark:#41484b;--ul-color:#395262;--ul-black:#171e22;--ul-white:#ffffff;--ul-paper:#eae7e6;--ul-accent:#aecbd4;--ul-navy:#29404f;--ul-sky:#9cbbc5;--ul-sold:#7fa4b0;--ul-steel:#4a6475;--ul-gray:#757575;--ul-gray-warm:#a8a4a2;--ul-hairline:#dad9d8;--surface:#eae7e6;--surface-raised:#ffffff;--surface-brand:#395262;--on-brand:#ffffff;--ink:#41484b;--ink-muted:#757575;--brand:#395262;--accent-fill:#aecbd4;--on-accent:#29404f;--line:#dad9d8;--focus-ring:#395262;--space-tile:10px;--space-stack:17px;--space-row:26px;--space-page:60px;--radius-md:12px;--radius-lg:13px;--radius-pill:999px;--font-display:"TT Drugs", "DM Sans", system-ui, sans-serif;--font-sans:"TT Norms Pro", "DM Sans", system-ui, sans-serif;--font-mono:"TT Norms Pro Mono", "DM Mono", ui-monospace, monospace;--font-serif:"Playfair Display", Georgia, serif;--text-headline-1:400 48px/1 var(--font-display);--text-heading-4:400 27px/1.2 var(--font-display);--text-body:400 16px/1.4 var(--font-sans);--text-eyebrow:400 13px/1.2 var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Studio</title>
+<script src="../../_shared/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"TT Norms Pro","DM Sans",system-ui,sans-serif;--fh:"TT Drugs","DM Sans",system-ui,sans-serif;--fl:"TT Norms Pro Mono","DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f;--brandh:#4d6372;--inkh:#33393d;--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+.bp,.bk,.bs,.bw,.rw,.ri,.cd,.tb,.fi{transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease),color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.bp:hover{background-color:var(--brandh)!important}
+.bk:hover{background-color:var(--inkh)!important}
+.bs:hover{background-color:var(--wash)!important;border-color:var(--mute)!important}
+.bw:hover{background-color:var(--soft)!important}
+.rw:hover{background-color:var(--wash)!important}
+.pg{transition:background-color var(--t1) var(--ease)}
+.pg:hover{background-color:var(--card)}
+.ri:hover{background-color:var(--rail2)!important;color:#fff!important}
+.tb:hover{color:var(--ink)!important}
+.fi:focus-within{border-color:var(--bar)!important}
+.bp:active,.bk:active,.bs:active,.bw:active{transform:scale(.98)}
+.cd:hover{border-color:var(--mute)!important}
+.go{display:inline-block;transition:transform var(--t2) var(--ease)}
+.cd:hover .go{transform:translateX(3px)}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.bar{transform-origin:left center;transition:transform var(--t3) var(--ease)}
+.in{animation:in var(--t3) var(--ease) both}
+.in2,.pop{animation:in2 var(--t2) var(--ease) both}
+.dr{animation:dr var(--t3) var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@keyframes in2{from{opacity:0;transform:translateY(-6px)}}
+@keyframes dr{from{opacity:0;transform:translateX(18px)}}
+@keyframes shl{from{transform:translateX(184px)}}
+@keyframes shr{from{transform:translateX(-184px)}}
+.sk{display:block;position:relative;overflow:hidden;background:var(--soft)}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; overflow-x: clip; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45">
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 0 0 {{railW}}; width: {{railW}}; position: relative; z-index: 0; background: var(--rail)">
+<div style="position: sticky; top: 0; width: 256px; max-height: 100vh; overflow-y: auto; scrollbar-width: none">
+<dc-import name="Rail" active="studio" collapsed="{{railClosed}}" on-toggle="{{ toggleRail }}" hint-size="256px,900px"></dc-import>
+</div>
+</div>
+</sc-if>
+<div style="flex: 999 1 320px; min-width: 0; position: relative; z-index: 1; background: var(--page); display: flex; flex-direction: column; animation: {{railAnim}} 260ms var(--ease)">
+<div style="position: sticky; top: 0; z-index: 20">
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ true }}"><dc-import name="TopBar" hint-size="100%,68px"></dc-import></sc-if>
+<sc-if value="{{ mob }}" hint-placeholder-val="{{ false }}"><dc-import name="MobileBar" active="studio" hint-size="100%,60px"></dc-import></sc-if>
+</div>
+<main class="in" style="width: 100%; max-width: 1180px; margin: 0 auto; padding: {{pad}}; display: flex; flex-direction: column; gap: 28px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="eb">Marketing</span>
+<h1 class="h" style="font-size: {{h1}}; line-height: 1.1">AI Studio</h1>
+<p style="margin: 0; max-width: 560px; font-size: 15px; color: var(--mute)">Set Claude up to make your posts in the Utah Life brand. Three steps, done once.</p>
+</div>
+<div style="flex: 0 1 320px; min-width: 220px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><strong class="h" style="font-size: 22px">{{count}}</strong><span style="font-size: 13px; color: var(--mute)">{{left}}</span></div>
+<div style="height: 8px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div class="bar" style="height: 100%; width: 100%; transform: scaleX({{scale}}); background: var(--bar)"></div></div>
+</div>
+</header>
+
+<nav aria-label="Setup steps" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+<a class="tb" href="{{s.hash}}" style="min-height: 76px; padding: 14px 16px 14px {{s.pl}}; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); display: flex; align-items: center; gap: 14px; color: var(--body)">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 34px; height: 34px; border-radius: 999px; border: 2px solid {{s.bd}}; background: {{s.fill}}; color: {{s.fg}}; transition: background-color var(--t1) var(--ease), border-color var(--t1) var(--ease), color var(--t1) var(--ease); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">
+<sc-if value="{{ s.done }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+<sc-if value="{{ s.todo }}" hint-placeholder-val="{{ true }}">{{s.n}}</sc-if>
+</span>
+<span style="min-width: 0; display: flex; flex-direction: column">
+<strong style="font-size: 14.5px; font-weight: {{s.tw}}; color: var(--ink)">{{s.short}}</strong>
+<span style="font-size: 13px; color: var(--mute)">{{s.note}}</span>
+</span>
+</a>
+</sc-for>
+</nav>
+
+<section id="step-1" aria-labelledby="step-1-h" style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden">
+<div style="padding: 18px {{cardX}}; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; border-bottom: 1px solid var(--hair)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span class="eb">Step 1 · {{s1.note}}</span>
+<h2 id="step-1-h" class="h" style="font-size: 22px">Get The Skill</h2>
+</div>
+<button class="{{s1.cls}}" type="button" onClick="{{ s1.toggle }}" style="flex: 0 0 auto; height: 44px; padding: 0 18px; border-radius: var(--rb); border: 1px solid {{s1.bbd}}; background: {{s1.bbg}}; color: {{s1.bfg}}; font-weight: 600; font-size: 13.5px">{{s1.btn}}</button>
+</div>
+<div style="display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 340px; min-width: 0; padding: 22px {{cardX}}; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 48px; height: 48px; border-radius: var(--r); background: var(--soft); color: var(--deep); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"></path></svg></span>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px">
+<strong class="h" style="font-size: 17px">Utah Life AI Studio Skill</strong>
+<sc-if value="{{ newVersion }}" hint-placeholder-val="{{ true }}"><span style="padding: 2px 9px; border-radius: var(--rb); background: var(--brand); color: var(--onbrand); font-size: 11.5px; font-weight: 600">New Version</span></sc-if>
+</div>
+<span style="font-size: 13px; color: var(--mute)">Version [0.0] · Released [Month 0, 0000] · ZIP</span>
+</div>
+</div>
+<sc-if value="{{ newVersion }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; padding: 10px 14px; background: var(--soft); border-radius: var(--rs); color: var(--deep)">You downloaded [v0.0] on [date]. Download this one and upload it to Claude again.</p>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px">
+<a class="bp" href="#" style="display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 20px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"></path></svg>Download The Skill</a>
+<span style="font-size: 13px; color: var(--mute)">Leave the ZIP zipped.</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<span class="eb" style="padding-bottom: 8px">What changed in [0.0]</span>
+<div style="padding: 9px 0; border-top: 1px solid var(--hair); display: flex; align-items: baseline; gap: 12px"><span aria-hidden="true" style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; background: var(--accent); transform: translateY(-2px)"></span><span>[Change in this version]</span></div>
+<div style="padding: 9px 0; border-top: 1px solid var(--hair); display: flex; align-items: baseline; gap: 12px"><span aria-hidden="true" style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; background: var(--accent); transform: translateY(-2px)"></span><span>[Change in this version]</span></div>
+<a class="lk" href="#" style="padding-top: 10px; border-top: 1px solid var(--hair); font-size: 13px; font-weight: 600; color: var(--deep)">Earlier Versions →</a>
+</div>
+</div>
+<div style="flex: 1 1 340px; min-width: 0; padding: 22px {{cardX}}; background: var(--wash); box-shadow: -1px 0 0 var(--hair), 0 -1px 0 var(--hair); display: flex; flex-direction: column; gap: 12px">
+<span class="eb">Add it to Claude</span>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<li style="display: flex; align-items: baseline; gap: 12px"><span aria-hidden="true" style="flex: 0 0 auto; width: 22px; font-family: var(--fl); font-size: 12px; color: var(--deep)">01</span><span>Open Claude and go to <strong style="font-weight: 600; color: var(--ink)">Customize</strong>, then <strong style="font-weight: 600; color: var(--ink)">Skills</strong>.</span></li>
+<li style="display: flex; align-items: baseline; gap: 12px"><span aria-hidden="true" style="flex: 0 0 auto; width: 22px; font-family: var(--fl); font-size: 12px; color: var(--deep)">02</span><span>Select the <strong style="font-weight: 600; color: var(--ink)">+</strong> button, then <strong style="font-weight: 600; color: var(--ink)">Create skill</strong>.</span></li>
+<li style="display: flex; align-items: baseline; gap: 12px"><span aria-hidden="true" style="flex: 0 0 auto; width: 22px; font-family: var(--fl); font-size: 12px; color: var(--deep)">03</span><span>Choose <strong style="font-weight: 600; color: var(--ink)">Upload a skill</strong> and pick the ZIP you just downloaded.</span></li>
+<li style="display: flex; align-items: baseline; gap: 12px"><span aria-hidden="true" style="flex: 0 0 auto; width: 22px; font-family: var(--fl); font-size: 12px; color: var(--deep)">04</span><span>Check that it shows in your skills list and is switched on.</span></li>
+</ol>
+<p style="margin: 4px 0 0; font-size: 13px; color: var(--mute)">Skills need code execution turned on in Claude.</p>
+</div>
+</div>
+</section>
+
+<section id="step-2" aria-labelledby="step-2-h" style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden">
+<div style="padding: 18px {{cardX}}; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; border-bottom: 1px solid var(--hair)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span class="eb">Step 2 · {{s2.note}}</span>
+<h2 id="step-2-h" class="h" style="font-size: 22px">Set Up Your Content Studio Project</h2>
+</div>
+<button class="{{s2.cls}}" type="button" onClick="{{ s2.toggle }}" style="flex: 0 0 auto; height: 44px; padding: 0 18px; border-radius: var(--rb); border: 1px solid {{s2.bbd}}; background: {{s2.bbg}}; color: {{s2.bfg}}; font-weight: 600; font-size: 13.5px">{{s2.btn}}</button>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
+<li style="padding: 18px {{cardX}}; border-top: 1px solid {{f.rule}}; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 24px">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; align-items: baseline; gap: 12px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 22px; font-family: var(--fl); font-size: 12px; color: var(--deep)">{{f.n}}</span>
+<span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 600; color: var(--ink)">{{f.title}}</strong><span style="font-size: 13px; color: var(--mute)">{{f.help}}</span></span>
+</div>
+<div style="flex: 2 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px">
+<code style="flex: 1 1 200px; min-width: 0; min-height: {{f.h}}; padding: 12px 14px; background: var(--wash); border: 1px solid var(--hair); border-radius: var(--rs); font-family: var(--fl); font-size: 13px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere">{{f.value}}</code>
+<button class="bs" type="button" onClick="{{ f.copy }}" style="flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; font-size: 13.5px; color: var(--ink)">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{f.icon}}"></path></svg>{{f.label}}</button>
+</div>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<section id="step-3" aria-labelledby="step-3-h" style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden">
+<div style="padding: 18px {{cardX}}; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; border-bottom: 1px solid var(--hair)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span class="eb">Step 3 · {{s3.note}}</span>
+<h2 id="step-3-h" class="h" style="font-size: 22px">Your Profile, Ready To Paste</h2>
+</div>
+<button class="{{s3.cls}}" type="button" onClick="{{ s3.toggle }}" style="flex: 0 0 auto; height: 44px; padding: 0 18px; border-radius: var(--rb); border: 1px solid {{s3.bbd}}; background: {{s3.bbg}}; color: {{s3.bfg}}; font-weight: 600; font-size: 13.5px">{{s3.btn}}</button>
+</div>
+<div style="display: flex; flex-wrap: wrap">
+<div style="flex: 2 1 380px; min-width: 0; padding: 22px {{cardX}}; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{ hasBlanks }}" hint-placeholder-val="{{ true }}">
+<div role="status" style="padding: 12px 14px; background: var(--soft); border-radius: var(--rs); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--deep)">
+<strong style="font-weight: 600">{{blankCount}}</strong>
+<span style="flex: 1 1 220px; min-width: 0">{{blankList}} are not in your roster profile. Fill the brackets after you paste.</span>
+<a class="lk" href="#" style="font-weight: 600">Update My Profile →</a>
+</div>
+</sc-if>
+<div style="background: var(--wash); border: 1px solid var(--hair); border-radius: var(--rs); overflow: hidden">
+<div style="padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span class="eb">From your roster profile</span>
+<button class="bp" type="button" onClick="{{ copyProfile }}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600; font-size: 13.5px">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{profileIcon}}"></path></svg>{{profileLabel}}</button>
+</div>
+<div style="padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; font-family: var(--fl); font-size: 13px; line-height: 1.5">
+<sc-for list="{{profile}}" as="p" hint-placeholder-count="9">
+<div style="display: flex; flex-wrap: wrap; gap: 0 8px"><span style="flex: 0 0 132px; color: var(--mute)">{{p.k}}</span><span style="flex: 1 1 180px; min-width: 0; color: {{p.fg}}; background: {{p.bg}}; border-radius: 4px; padding: 0 {{p.px}}; overflow-wrap: anywhere">{{p.v}}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; padding: 22px {{cardX}}; background: var(--wash); box-shadow: -1px 0 0 var(--hair), 0 -1px 0 var(--hair); display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span class="eb">Headshot</span>
+<sc-if value="{{ shotOk }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 14px">
+<span role="img" aria-label="Headshot placeholder" style="flex: 0 0 auto; width: 64px; height: 64px; border-radius: 999px; background: var(--brand); color: var(--onbrand); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600">CL</span>
+<span style="min-width: 0; display: flex; flex-direction: column"><strong style="font-weight: 600; color: var(--ink)">[Headshot file]</strong><span style="font-size: 13px; color: var(--mute)">From your Who’s Who profile</span></span>
+</div>
+<a class="bs" href="#" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; color: var(--ink)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"></path></svg>Download Headshot</a>
+</sc-if>
+<sc-if value="{{ shotMissing }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 64px; height: 64px; border-radius: 999px; border: 1.5px dashed var(--mute); color: var(--mute); display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8c0-3.5 3-6 7-6s7 2.5 7 6"></path></svg></span>
+<span style="min-width: 0; display: flex; flex-direction: column"><strong style="font-weight: 600; color: var(--ink)">No Headshot On File</strong><span style="font-size: 13px; color: var(--mute)">Add one so your posts can carry your photo.</span></span>
+</div>
+<a class="bs" href="#" style="align-self: flex-start; display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; color: var(--ink)">Add One In Who’s Who</a>
+</sc-if>
+</div>
+<div style="padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px">
+<span class="eb">Keep it in your personal Claude memory</span>
+<p style="margin: 0">Paste your profile into Claude once and ask it to remember it, so you do not paste it again.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<code style="flex: 1 1 160px; min-width: 0; min-height: 44px; padding: 12px 14px; background: var(--card); border: 1px solid var(--hair); border-radius: var(--rs); font-family: var(--fl); font-size: 13px; color: var(--ink)">Remember this profile.</code>
+<button class="bs" type="button" onClick="{{ copyMem }}" style="flex: 0 0 auto; height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; font-size: 13.5px; color: var(--ink)">{{memLabel}}</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="st-train" style="border-top: 1px solid var(--line); padding-top: 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span class="eb">Training</span>
+<h2 id="st-train" class="h" style="font-size: 20px">Learn AI Studio In Amplified LMS</h2>
+</div>
+<a class="bs" href="#" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; color: var(--ink)">Open The Training
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 18 6M10 6h8v8"></path></svg></a>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"newVersion":{"editor":"boolean","default":false},"headshot":{"editor":"enum","options":["on file","missing"],"default":"on file"},"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+copy(key, text) {
+try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).catch(() => {}); } } catch (e) {}
+this.setState({ copied: key });
+clearTimeout(this._t);
+this._t = setTimeout(() => this.setState({ copied: '' }), 1600);
+}
+componentWillUnmount() { clearTimeout(this._t); }
+renderVals() {
+const m = this.props.device === 'mobile';
+const rs = this.state || {};
+const railClosed = rs.railClosed === true;
+const newVersion = this.props.newVersion === true;
+const done = rs.done || [!newVersion, false, false];
+const firstTodo = done.indexOf(false);
+const titles = ['Get The Skill', 'Set Up Your Project', 'Paste Your Profile'];
+const steps = titles.map((t, i) => {
+const d = done[i], cur = i === firstTodo;
+return { n: i + 1, short: t, hash: '#step-' + (i + 1), done: d, todo: !d, tw: cur ? 600 : 500,
+note: d ? 'Done' : cur ? (i === 0 && newVersion ? 'Update ready' : 'Up next') : 'To do',
+bd: d || cur ? 'var(--bar)' : 'var(--mute)', fill: d ? 'var(--bar)' : 'transparent', fg: d ? '#fff' : cur ? 'var(--ink)' : 'var(--mute)',
+pl: i === 0 || m ? '0' : '20px',
+btn: d ? 'Undo' : 'Mark Done', cls: cur ? 'bp' : 'bs', bbg: cur ? 'var(--brand)' : 'transparent', bfg: cur ? 'var(--onbrand)' : d ? 'var(--mute)' : 'var(--ink)', bbd: cur ? 'var(--brand)' : 'var(--line)',
+toggle: () => { const next = done.slice(); next[i] = !d; this.setState({ done: next }); } };
+});
+const n = done.filter(Boolean).length;
+const CP = 'M9 9h10v11H9zM5 15V4h10';
+const OK = 'M5 12l5 5 9-10';
+const fields = [
+['01', 'Name The Project', 'In Claude, create a new project and give it this name.', 'Content Studio', 'name', 'Copy Name'],
+['02', 'Add The Instructions', 'Paste this into the project’s instructions.', '[Project instructions. The same text for every agent, set in the Console.]', 'inst', 'Copy Instructions'],
+['03', 'Say The Word', 'Open a new chat in the project and send this.', 'set me up', 'go', 'Copy Message']
+].map((f, i) => ({ n: f[0], title: f[1], help: f[2], value: f[3], h: i === 1 ? '96px' : '44px', rule: i === 0 ? 'transparent' : 'var(--hair)',
+label: rs.copied === f[4] ? 'Copied' : f[5], icon: rs.copied === f[4] ? OK : CP, copy: () => this.copy(f[4], f[3]) }));
+const roster = [['Name', 'Connor Leiva'], ['Role', 'Owner'], ['Team', 'Utah Life Real Estate Group'], ['Brokerage', 'eXp Realty, powered by PLACE'],
+['Phone', ''], ['Email', ''], ['License Number', ''], ['Service Areas', ''], ['Bio', '']];
+const blanksHint = { 'Phone': '[Phone]', 'Email': '[Email]', 'License Number': '[License number]', 'Service Areas': '[Cities or neighborhoods you serve]', 'Bio': '[Two or three sentences about you]' };
+const profile = roster.map((r) => {
+const missing = r[1] === '';
+return { k: r[0] + ':', v: missing ? blanksHint[r[0]] : r[1], missing: missing, fg: missing ? 'var(--deep)' : 'var(--ink)', bg: missing ? 'var(--soft)' : 'transparent', px: missing ? '6px' : '0' };
+});
+const blanks = roster.filter((r) => r[1] === '').map((r) => r[0]);
+const profileText = profile.map((p) => p.k + ' ' + p.v).join('\n');
+const shot = (this.props.headshot ?? 'on file') === 'on file';
+return { desk: !m, mob: m, pad: m ? '24px 20px 56px' : '36px 40px 72px', h1: m ? '28px' : '34px', cardX: m ? '18px' : '26px',
+railClosed: railClosed, railW: railClosed ? '72px' : '256px', railAnim: rs.railAnim || 'none',
+toggleRail: () => this.setState({ railClosed: !railClosed, railAnim: railClosed ? 'shr' : 'shl' }),
+steps: steps, s1: steps[0], s2: steps[1], s3: steps[2], newVersion: newVersion,
+count: n + ' of 3 Steps', left: n === 3 ? 'All done' : (3 - n) + ' to go', scale: String(n / 3),
+fields: fields, profile: profile,
+hasBlanks: blanks.length > 0, blankCount: blanks.length + (blanks.length === 1 ? ' blank to fill' : ' blanks to fill'),
+blankList: blanks.length > 1 ? blanks.slice(0, -1).join(', ') + ' and ' + blanks[blanks.length - 1] : blanks.join(''),
+copyProfile: () => this.copy('profile', profileText), profileLabel: rs.copied === 'profile' ? 'Copied' : 'Copy Profile', profileIcon: rs.copied === 'profile' ? OK : CP,
+copyMem: () => this.copy('mem', 'Remember this profile.'), memLabel: rs.copied === 'mem' ? 'Copied' : 'Copy',
+shotOk: shot, shotMissing: !shot };
+}
+}
+</script>
+</body>
+</html>

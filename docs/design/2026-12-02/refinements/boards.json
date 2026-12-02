@@ -1,0 +1,171 @@
+[
+ {
+  "title": "Home \u00b7 This Week + New Skill Version",
+  "file": null,
+  "width": 1440,
+  "height": 1820,
+  "bytes": 27026,
+  "component": "Main.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/Main.dc.html (desktop)"
+ },
+ {
+  "title": "Home \u00b7 Mobile",
+  "file": "pages/home-mobile.dc.html",
+  "width": 390,
+  "height": 3400,
+  "bytes": 5030,
+  "component": "Main.dc.html",
+  "props": "device=\"mobile\"",
+  "wrapper": true
+ },
+ {
+  "title": "Tool Launchpad",
+  "file": null,
+  "width": 1440,
+  "height": 1960,
+  "bytes": 16796,
+  "component": "Launchpad.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/Launchpad.dc.html (desktop)"
+ },
+ {
+  "title": "Tool Launchpad \u00b7 Mobile",
+  "file": "pages/tool-launchpad-mobile.dc.html",
+  "width": 390,
+  "height": 2800,
+  "bytes": 5045,
+  "component": "Launchpad.dc.html",
+  "props": "device=\"mobile\"",
+  "wrapper": true
+ },
+ {
+  "title": "Follow-Ups \u00b7 Detail Drawer Open",
+  "file": null,
+  "width": 1440,
+  "height": 1320,
+  "bytes": 24171,
+  "component": "FollowUps.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/FollowUps.dc.html (desktop)"
+ },
+ {
+  "title": "Follow-Ups \u00b7 Mobile List",
+  "file": "pages/follow-ups-mobile-list.dc.html",
+  "width": 390,
+  "height": 1160,
+  "bytes": 5063,
+  "component": "FollowUps.dc.html",
+  "props": "device=\"mobile\" open-lead=\"none\"",
+  "wrapper": true
+ },
+ {
+  "title": "Follow-Ups \u00b7 Mobile Detail",
+  "file": "pages/follow-ups-mobile-detail.dc.html",
+  "width": 390,
+  "height": 1160,
+  "bytes": 5062,
+  "component": "FollowUps.dc.html",
+  "props": "device=\"mobile\" open-lead=\"0\"",
+  "wrapper": true
+ },
+ {
+  "title": "Brand Kit \u00b7 Design System",
+  "file": null,
+  "width": 1440,
+  "height": 3100,
+  "bytes": 28072,
+  "component": "BrandKit.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/BrandKit.dc.html (desktop)"
+ },
+ {
+  "title": "Brand Kit \u00b7 Mobile",
+  "file": "pages/brand-kit-mobile.dc.html",
+  "width": 390,
+  "height": 5600,
+  "bytes": 5039,
+  "component": "BrandKit.dc.html",
+  "props": "device=\"mobile\"",
+  "wrapper": true
+ },
+ {
+  "title": "JV Partners \u00b7 Our Joint Ventures",
+  "file": null,
+  "width": 1440,
+  "height": 1300,
+  "bytes": 18338,
+  "component": "JVPartners.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/JVPartners.dc.html (desktop)"
+ },
+ {
+  "title": "JV Partners \u00b7 Mobile",
+  "file": "pages/jv-partners-mobile.dc.html",
+  "width": 390,
+  "height": 2500,
+  "bytes": 5043,
+  "component": "JVPartners.dc.html",
+  "props": "device=\"mobile\"",
+  "wrapper": true
+ },
+ {
+  "title": "AI Studio \u00b7 3-Step Setup",
+  "file": null,
+  "width": 1440,
+  "height": 2000,
+  "bytes": 29041,
+  "component": "AIStudio.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/AIStudio.dc.html (desktop)"
+ },
+ {
+  "title": "AI Studio \u00b7 Mobile",
+  "file": "pages/ai-studio-mobile.dc.html",
+  "width": 390,
+  "height": 4000,
+  "bytes": 5039,
+  "component": "AIStudio.dc.html",
+  "props": "device=\"mobile\"",
+  "wrapper": true
+ },
+ {
+  "title": "Component \u00b7 Rail",
+  "file": null,
+  "width": 256,
+  "height": 1040,
+  "bytes": 11997,
+  "component": "Rail.dc.html",
+  "wrapper": false,
+  "match": 0.96,
+  "note": "identical to components/Rail.dc.html (desktop)"
+ },
+ {
+  "title": "Component \u00b7 Top Bar",
+  "file": null,
+  "width": 1184,
+  "height": 68,
+  "bytes": 10957,
+  "component": "TopBar.dc.html",
+  "wrapper": false,
+  "match": 0.97,
+  "note": "identical to components/TopBar.dc.html (desktop)"
+ },
+ {
+  "title": "Component \u00b7 Mobile Bar",
+  "file": null,
+  "width": 390,
+  "height": 60,
+  "bytes": 10440,
+  "component": "MobileBar.dc.html",
+  "wrapper": false,
+  "match": 0.96,
+  "note": "identical to components/MobileBar.dc.html (desktop)"
+ }
+]

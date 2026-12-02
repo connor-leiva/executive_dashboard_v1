@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lesson player</title>
+<script src="../../_shared/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;family=Poppins:wght@300;400;500;600&amp;family=Archivo:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f;--brandh:#4d6372;--inkh:#33393d;--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2;--brandh:#304567;--inkh:#304567}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+.bp,.bk,.bs,.bw,.rw,.ri,.cd,.tb,.fi{transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease),color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.bp:hover{background-color:var(--brandh)!important}
+.bk:hover{background-color:var(--inkh)!important}
+.bs:hover{background-color:var(--wash)!important;border-color:var(--mute)!important}
+.bw:hover{background-color:var(--soft)!important}
+.rw:hover{background-color:var(--wash)!important}
+.ri:hover{background-color:var(--rail2)!important;color:#fff!important}
+.tb:hover{color:var(--ink)!important}
+.fi:focus-within{border-color:var(--bar)!important}
+.bp:active,.bk:active,.bs:active,.bw:active{transform:scale(.98)}
+.cd:hover{border-color:var(--mute)!important}
+.go{display:inline-block;transition:transform var(--t2) var(--ease)}
+.cd:hover .go{transform:translateX(3px)}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.bar{transform-origin:left center;transition:transform var(--t3) var(--ease)}
+.in{animation:in var(--t3) var(--ease) both}
+.in2,.pop{animation:in2 var(--t2) var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@keyframes in2{from{opacity:0;transform:translateY(-6px)}}
+@keyframes shl{from{transform:translateX(184px)}}
+@keyframes shr{from{transform:translateX(-184px)}}
+.sk{display:block;position:relative;overflow:hidden;background:var(--soft)}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.art h3{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);font-size:19px;margin:26px 0 8px}
+.art p{margin:0 0 12px}.art ul{margin:0 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.art a{color:var(--deep);font-weight:600;text-decoration:underline}
+</style>
+</helmet>
+<div class="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 100vh; overflow-x: clip; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 {{railW}}; width: {{railW}}; position: relative; z-index: 0; background: var(--rail)">
+<div style="position: sticky; top: 0; width: 256px; max-height: 100vh; overflow-y: auto; scrollbar-width: none">
+<dc-import name="Rail" tenant="{{tenant}}" active="training" collapsed="{{railClosed}}" on-toggle="{{ toggleRail }}" hint-size="256px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; position: relative; z-index: 1; background: var(--page); display: flex; flex-direction: column; animation: {{railAnim}} 260ms var(--ease)">
+<div style="position: sticky; top: 0; z-index: 20">
+<dc-import name="TopBar" tenant="{{tenant}}" hint-size="100%,68px"></dc-import>
+</div>
+<main class="in" style="width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 40px 72px; display: flex; flex-direction: column; gap: 20px">
+
+<nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--mute)">
+<a class="lk" href="Main.dc.html" style="font-weight: 500; color: var(--ink)">Training library</a><span aria-hidden="true">/</span>
+<a class="lk" href="Course.dc.html" style="font-weight: 500; color: var(--ink)">Base Camp</a><span aria-hidden="true">/</span>
+<span>Day 1 · Start Here</span>
+</nav>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px">
+<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+
+<sc-if value="{{ isBuffer }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="aspect-ratio: 16 / 9; background: var(--rail); border-radius: var(--r); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--railfg)">
+<svg class="spin" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"></path></svg>
+<span>Getting the video ready</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlayer }}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; aspect-ratio: 16 / 9; background: var(--rail); border-radius: var(--r); overflow: hidden; display: flex; align-items: center; justify-content: center">
+<span class="h" aria-hidden="true" style="position: absolute; left: 24px; bottom: 34px; font-size: 150px; line-height: 1; white-space: nowrap; color: var(--rail2)">WELCOME</span>
+<button class="bw" type="button" aria-label="Play video" style="position: relative; width: 78px; height: 78px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></button>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px; display: flex; align-items: center; gap: 14px; color: #fff; font-size: 12.5px">
+<span>0:00</span>
+<div style="flex: 1; height: 4px; background: rgba(255,255,255,.28); border-radius: 999px"></div>
+<span>3:00</span><span style="font-weight: 600">1x</span><span style="font-weight: 600">CC</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLocked }}" hint-placeholder-val="{{ false }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 56px 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 999px; background: var(--wash); color: var(--mute); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z"></path></svg></span>
+<h2 class="h" style="font-size: 22px">Not yet</h2>
+<p style="margin: 0; max-width: 420px; color: var(--mute)">This course runs in order. Finish <strong style="font-weight: 600; color: var(--ink)">Win Your Day with Follow Up Boss (FUB)</strong> and this lesson opens.</p>
+<a class="bp" href="LessonReading.dc.html" style="margin-top: 6px; display: inline-flex; align-items: center; height: 44px; padding: 0 20px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Go to that lesson</a>
+</section>
+</sc-if>
+
+<header style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--soft); color: var(--deep); border-radius: var(--rb); font-size: 12px; font-weight: 600"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{L.kd}}"></path></svg>{{L.chip}}</span>
+<span class="eb">Day 1 · Lesson {{L.n}} of 53</span>
+</div>
+<h1 class="h" style="font-size: 32px; line-height: 1.15">{{L.title}}</h1>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 13.5px; color: var(--mute)">
+<sc-if value="{{ L.hasBy }}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 999px; background: var(--brand); color: var(--onbrand); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600">{{L.ini}}</span><strong style="font-weight: 600; color: var(--ink)">{{L.by}}</strong></span>
+</sc-if>
+<span>{{L.len}}</span>
+<a class="lk" href="#" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--deep)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Ask about this lesson</a>
+</div>
+</header>
+
+<sc-if value="{{ isNoMedia }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 14px 18px; background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
+<span style="flex: 1 1 260px; color: var(--body)">The document for this lesson has not been attached yet. The written version is below.</span>
+<a class="lk" href="ConsoleCourses.dc.html" style="font-weight: 600; color: var(--deep)">Attach it in the console →</a>
+</div>
+</sc-if>
+
+<sc-if value="{{ isExternal }}" hint-placeholder-val="{{ false }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 26px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px">
+<div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 4px">
+<strong class="h" style="font-size: 18px">This one happens in Skool</strong>
+<span style="color: var(--mute)">Skool needs its own sign-in, so it opens in a new tab. Come back here and mark it done.</span>
+</div>
+<a class="bp" href="#" style="display: inline-flex; align-items: center; height: 46px; padding: 0 22px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Open Skool ↗</a>
+</section>
+</sc-if>
+
+<sc-if value="{{ isLive }}" hint-placeholder-val="{{ false }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-wrap: wrap">
+<div style="flex: 2 1 320px; padding: 24px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 18px 24px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span class="eb">When</span><strong style="font-weight: 600; color: var(--ink)">Twice a week</strong><span style="font-size: 13px; color: var(--mute)">[Days and time]</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span class="eb">Where</span><strong style="font-weight: 600; color: var(--ink)">Online</strong><span style="font-size: 13px; color: var(--mute)">Opens in a new tab</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span class="eb">Host</span><strong style="font-weight: 600; color: var(--ink)">Justin Nelson</strong><span style="font-size: 13px; color: var(--mute)">Sales training</span></div>
+</div>
+<div style="flex: 1 1 220px; padding: 24px 28px; background: var(--wash); display: flex; flex-direction: column; justify-content: center; gap: 10px">
+<a class="bp" href="#" style="display: flex; align-items: center; justify-content: center; height: 46px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Join the session ↗</a>
+<span style="font-size: 12.5px; color: var(--mute); text-align: center">Mark it attended once you have been.</span>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isTask }}" hint-placeholder-val="{{ false }}">
+<section style="background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 24px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px">
+<span class="eb">Your task</span>
+<strong class="h" style="font-size: 18px; line-height: 1.3">Add 25 people from your sphere to Follow Up Boss</strong>
+<span style="color: var(--mute)">Counts toward the Hello Week standard of 100 SOI added.</span>
+</div>
+<a class="bs" href="#" style="display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: var(--rb); font-weight: 600">Open Follow Up Boss ↗</a>
+</section>
+</sc-if>
+
+<sc-if value="{{ showBody }}" hint-placeholder-val="{{ true }}">
+<article class="art" style="max-width: 700px; font-size: 16px; line-height: 1.65; color: var(--body)">
+<sc-if value="{{ isVideo }}" hint-placeholder-val="{{ true }}"><p>A short welcome from the team before your first day gets going.</p></sc-if>
+<sc-if value="{{ isReading }}" hint-placeholder-val="{{ false }}">
+<p>Every day of ULRG Camp comes with simple homework designed to build habits and skills fast. You'll complete your action items (calls, role-plays, SOI outreach, open house prep, etc.), log your activities in <strong>Sisu</strong>, and post a screenshot in the <a href="#">ULRGCamp Slack channel</a> by 7 PM.</p>
+<h3>Daily expectations</h3>
+<ul><li>In person at your office for the full week, M-F (8 AM-2 PM)</li><li>Complete daily assignments (see checklist)</li><li>Track all calls, texts, convos, and appointments in Follow Up Boss</li><li>Post your EOD screenshot in Slack by 7 PM with your completed daily sheet</li><li>Share wins, lessons, or questions in Slack</li></ul>
+</sc-if>
+<sc-if value="{{ isNoMedia }}" hint-placeholder-val="{{ false }}">
+<p>These standards are non-negotiable and required for full production access. Failure to meet any standard may result in additional training, delayed production access, or manager review.</p>
+<h3>Attendance and professionalism</h3>
+<p><strong>On time: 100% required.</strong> On time means logged in, present, and ready to work at the scheduled start time. Late arrivals are recorded.</p>
+<h3>Activity standards</h3>
+<p><strong>100 conversations and 100 SOI added into Follow Up Boss.</strong></p>
+<ul><li>Definition: two-way conversations where a response is received</li><li>Expectation: completed during Hello Week</li><li>Tracking: CRM or call logs</li></ul>
+</sc-if>
+<sc-if value="{{ isLive }}" hint-placeholder-val="{{ false }}"><p>Participate in this world-class sales training that our team delivers twice per week to agents all across the United States, led by our own Justin Nelson.</p></sc-if>
+<sc-if value="{{ isTask }}" hint-placeholder-val="{{ false }}"><p>Start with the people who already know and trust you. Add each person with a phone number or an email so your follow-ups have somewhere to go.</p></sc-if>
+<sc-if value="{{ isExternal }}" hint-placeholder-val="{{ false }}"><p>Log in to Skool with the invite sent to your Utah Life email, then introduce yourself in the community.</p></sc-if>
+</article>
+</sc-if>
+
+<sc-if value="{{ isVideo }}" hint-placeholder-val="{{ true }}">
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h" style="font-size: 16px">Attachments</h2>
+<a class="bs" href="#" style="max-width: 440px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); display: flex; align-items: center; gap: 12px">
+<span class="eb" style="padding: 6px 8px; background: var(--soft); color: var(--deep); border-radius: var(--rs)">PDF</span>
+<span style="flex: 1; display: flex; flex-direction: column"><strong style="font-weight: 600; color: var(--ink)">[Handout name]</strong><span style="font-size: 12.5px; color: var(--mute)">[File size]</span></span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--mute)"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"></path></svg>
+</a>
+</section>
+</sc-if>
+
+<sc-if value="{{ showActions }}" hint-placeholder-val="{{ true }}">
+<div style="padding-top: 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button class="{{markCls}}" type="button" onClick="{{ mark }}" style="height: 46px; padding: 0 22px; border-radius: var(--rb); border: 1px solid {{markBd}}; background: {{markBg}}; color: {{markFg}}; font-weight: 600; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{markLabel}}</button>
+<a class="bw" href="{{L.nextHref}}" style="min-height: 46px; padding: 8px 22px; border: 1px solid var(--ink); background: var(--card); color: var(--ink); border-radius: var(--rb); font-weight: 600; display: inline-flex; align-items: center; gap: 8px">Next: {{L.next}} →</a>
+<span style="flex: 1 1 0"></span>
+<a class="lk" href="Course.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--mute)">← {{L.prev}}</a>
+</div>
+</sc-if>
+</div>
+
+<aside style="flex: 1 1 280px; max-width: 360px; position: sticky; top: 88px; max-height: calc(100vh - 108px); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden auto; scrollbar-width: thin; display: flex; flex-direction: column">
+<div style="padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--hair)">
+<a href="Course.dc.html" class="h" style="font-size: 17px">Base Camp</a>
+<div style="display: flex; align-items: center; gap: 12px"><div style="flex: 1; height: 6px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div class="bar" style="height: 100%; width: 100%; transform: scaleX({{aScale}}); background: var(--bar)"></div></div><span style="font-size: 12.5px; color: var(--mute)">{{aCount}}</span></div>
+</div>
+<div style="padding: 14px 20px 8px; display: flex; align-items: center; justify-content: space-between"><span class="eb" style="color: var(--ink)">Day 1 · Start Here</span><span style="font-size: 12px; color: var(--mute)">{{dCount}}</span></div>
+<div style="display: flex; flex-direction: column; padding: 0 8px 8px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<a class="rw" href="{{r.href}}" aria-current="{{r.cur}}" style="min-height: 44px; padding: 7px 12px; border-radius: var(--rs); background: {{r.bg}}; display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 20px; height: 20px; border-radius: 999px; border: 2px solid {{r.sbd}}; background: {{r.sbg}}; color: #fff; transition: background-color var(--t1) var(--ease), border-color var(--t1) var(--ease); display: flex; align-items: center; justify-content: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{r.sd}}"></path></svg></span>
+<span style="flex: 1; min-width: 0; font-size: 13.5px; font-weight: {{r.tw}}; color: var(--ink)">{{r.title}}</span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; color: var(--mute)"><path d="{{r.kd}}"></path></svg>
+</a>
+</sc-for>
+</div>
+<sc-for list="{{later}}" as="d" hint-placeholder-count="4">
+<a class="rw" href="Course.dc.html" style="min-height: 48px; padding: 10px 20px; border-top: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 12px"><span class="eb" style="color: var(--body)">{{d.name}}</span><span style="font-size: 12px; color: var(--mute); white-space: nowrap">{{d.n}}</span></a>
+</sc-for>
+</aside>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tenant":{"editor":"enum","options":["utah-life","sympli"],"default":"utah-life"},"kind":{"editor":"enum","options":["video","reading","live","task","nomedia","external","locked","buffer"],"default":"video"},"$preview":{"width":1440,"height":1280}}'>
+class Component extends DCLogic {
+renderVals() {
+const sy = this.props.tenant === 'sympli';
+const kind = this.props.kind || 'video';
+const KD = { video: 'M8 5v14l11-7z', reading: 'M5 6h14M5 10h14M5 14h9M5 18h11', document: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5',
+live: 'M4 6h16v14H4zm0 4h16M8 3v4m8-4v4', task: 'M9 12l2 2 4-4M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z' };
+const HREF = { video: 'Lesson.dc.html', reading: 'LessonReading.dc.html', document: 'LessonReading.dc.html', live: 'LessonLive.dc.html', task: 'LessonTask.dc.html' };
+const list = [['Base Camp Standard: Confirming Accountability','document'],['Login to Skool','task'],['Watch: Welcome to the Utah Life','video'],['Daily Expectations & EOD Submissions','reading'],
+['Attend: Morning Huddle','live'],['Login to Our Place','task'],['Login to PLACE Academy','task'],['Login to Follow-Up Boss','task'],['Attend: ‘The Real Estate Process’ with Justin','live'],
+['Attend: Operations At A Glance','live'],['Watch: ‘Social Proof’ with Nick','video'],['Watch: PLACE Lead Gen Wheel Overview','video'],['Win Your Day with Follow Up Boss (FUB)','reading'],
+['Attend: Justin Time','live'],['Add 25 SOI to your database','task'],['Assignment: Read The Compound Effect, Chapter 1','task']];
+const at = { video: 2, buffer: 2, reading: 3, live: 13, task: 14, nomedia: 0, external: 1, locked: 13 }[kind];
+const meta = { buffer: ['Video','video','3 min',''], video: ['Video','video','3 min',''], reading: ['Reading','reading','1 min read · 97 words',''], live: ['Live session','live','About an hour','Justin Nelson'],
+task: ['Task','task','Do this today',''], nomedia: ['Document','document','255 words',''], external: ['Task','task','Opens in Skool',''], locked: ['Live session','live','Locked','Justin Nelson'] }[kind];
+const st = this.state || {};
+const done = st.done === true;
+const verb = { buffer: ['Mark complete','Completed'], video: ['Mark complete','Completed'], reading: ['Mark as read','Marked as read'], live: ['Mark attended','Attended'], task: ['Mark done','Done'],
+nomedia: ['Mark as read','Marked as read'], external: ['Mark done','Done'], locked: ['',''] }[kind];
+const rows = list.map((l, i) => {
+const isDone = (i < 12 && i !== at) || (i === at && done);
+const cur = i === at;
+return { title: l[0], kd: KD[l[1]], href: HREF[l[1]], cur: cur ? 'true' : 'false', bg: cur ? 'var(--soft)' : 'transparent', tw: cur ? 600 : 400,
+sbg: isDone ? 'var(--bar)' : 'transparent', sbd: isDone || cur ? 'var(--bar)' : 'var(--line)', sd: isDone ? 'M5 12l5 5 9-10' : '' };
+});
+const nx = list[at + 1], pv = list[at - 1];
+const rs = this.state || {};
+const railClosed = rs.railClosed === undefined ? this.props.collapsed === true : rs.railClosed;
+return { theme: sy ? 't-sy' : '', railClosed: railClosed, railW: railClosed ? '72px' : '256px', railAnim: rs.railAnim || 'none',
+toggleRail: () => this.setState({ railClosed: !railClosed, railAnim: railClosed ? 'shr' : 'shl' }), tenant: sy ? 'sympli' : 'utah-life', rows: rows,
+later: [['Day 2 · Scripts & Sphere Lead Gen','10 of 11'],['Day 3 · Open Houses & Pond Scripts','0 of 9'],['Day 4 · Buyer Presentation','0 of 7'],['Day 5 · Wrap-Up & Agent Profiles','0 of 10']].map((d) => ({ name: d[0], n: d[1] })),
+isVideo: kind === 'video' || kind === 'buffer', isPlayer: kind === 'video', isBuffer: kind === 'buffer', isReading: kind === 'reading', isLive: kind === 'live', isTask: kind === 'task', isNoMedia: kind === 'nomedia', isExternal: kind === 'external', isLocked: kind === 'locked',
+showBody: kind !== 'locked', showActions: kind !== 'locked',
+L: { title: list[at][0], n: at + 1, chip: meta[0], kd: KD[meta[1]], len: meta[2], by: meta[3], hasBy: meta[3] !== '', ini: 'JN',
+next: nx ? nx[0] : 'Day 2', nextHref: nx ? HREF[nx[1]] : 'Course.dc.html', prev: pv ? pv[0] : 'Back to the course' },
+mark: () => this.setState({ done: !done }), markLabel: done ? verb[1] : verb[0], markCls: done ? 'bs' : 'bp',
+aScale: done ? '0.434' : '0.415', aCount: done ? '23 of 53' : '22 of 53', dCount: done ? '13 of 16' : '12 of 16',
+markBg: done ? 'var(--soft)' : 'var(--brand)', markFg: done ? 'var(--deep)' : 'var(--onbrand)', markBd: done ? 'var(--soft)' : 'var(--brand)' };
+}
+}
+</script>
+</body>
+</html>

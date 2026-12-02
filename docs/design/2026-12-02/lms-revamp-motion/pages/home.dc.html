@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="../../_shared/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style></style>
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"DM Sans",system-ui,sans-serif;--fh:"DM Sans",system-ui,sans-serif;--fl:"DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f;--brandh:#4d6372;--inkh:#33393d;--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+.t-sy{--rail:#193056;--rail2:#24427a;--railfg:#cbd5e8;--raildim:#93a3c2;--railhi:#508de2;--brand:#193056;--onbrand:#fff;--deep:#193056;--accent:#508de2;--bar:#508de2;--soft:#e8effa;--page:#f4f6f9;--card:#fff;--wash:#f4f6f9;--ink:#193056;--body:#193056;--mute:#55627a;--line:#d5dbe6;--hair:#e7ebf2;--r:0px;--rs:0px;--rb:0px;--f:"Poppins",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--fl:"Archivo",system-ui,sans-serif;--hw:700;--ht:uppercase;--hs:.01em;--lw:600;--ls:.12em;--bw:300;--c1:#193056;--c1w:#24427a;--c2:#508de2;--c2w:#6fa2e8;--c3:#d26075;--c3w:#db7f90;--c4:#193056;--c4w:#508de2;--brandh:#304567;--inkh:#304567}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+.bp,.bk,.bs,.bw,.rw,.ri,.cd,.tb,.fi{transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease),color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.bp:hover{background-color:var(--brandh)!important}
+.bk:hover{background-color:var(--inkh)!important}
+.bs:hover{background-color:var(--wash)!important;border-color:var(--mute)!important}
+.bw:hover{background-color:var(--soft)!important}
+.rw:hover{background-color:var(--wash)!important}
+.pg{transition:background-color var(--t1) var(--ease)}
+.pg:hover{background-color:var(--card)}
+.ri:hover{background-color:var(--rail2)!important;color:#fff!important}
+.tb:hover{color:var(--ink)!important}
+.fi:focus-within{border-color:var(--bar)!important}
+.bp:active,.bk:active,.bs:active,.bw:active{transform:scale(.98)}
+.cd:hover{border-color:var(--mute)!important}
+.go{display:inline-block;transition:transform var(--t2) var(--ease)}
+.cd:hover .go{transform:translateX(3px)}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.bar{transform-origin:left center;transition:transform var(--t3) var(--ease)}
+.in{animation:in var(--t3) var(--ease) both}
+.in2,.pop{animation:in2 var(--t2) var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@keyframes in2{from{opacity:0;transform:translateY(-6px)}}
+@keyframes shl{from{transform:translateX(184px)}}
+@keyframes shr{from{transform:translateX(-184px)}}
+.sk{display:block;position:relative;overflow:hidden;background:var(--soft)}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<div class="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 100vh; overflow-x: clip; background: var(--page); color: var(--body); font-family: var(--f); font-weight: var(--bw); font-size: 14px; line-height: 1.45">
+<div style="flex: 0 0 {{railW}}; width: {{railW}}; position: relative; z-index: 0; background: var(--rail)">
+<div style="position: sticky; top: 0; width: 256px; max-height: 100vh; overflow-y: auto; scrollbar-width: none">
+<dc-import name="Rail" tenant="{{tenant}}" active="home" collapsed="{{railClosed}}" on-toggle="{{ toggleRail }}" hint-size="256px,900px"></dc-import>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; position: relative; z-index: 1; background: var(--page); display: flex; flex-direction: column; animation: {{railAnim}} 260ms var(--ease)">
+<div style="position: sticky; top: 0; z-index: 20">
+<dc-import name="TopBar" tenant="{{tenant}}" hint-size="100%,68px"></dc-import>
+</div>
+<main class="in" style="width: 100%; max-width: 1180px; margin: 0 auto; padding: 36px 40px 72px; display: flex; flex-direction: column; gap: 32px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="eb">Monday, November 30</span>
+<h1 class="h" style="font-size: 34px; line-height: 1.1">Good afternoon, Connor</h1>
+<p style="margin: 0; font-size: 15px; color: var(--mute)">Who is waiting on you today, and how the year is going.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<a class="bs" href="#" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border: 1px solid var(--line); background: var(--card); border-radius: var(--rb); font-weight: 600; color: var(--ink)">Open my tools</a>
+<a class="bp" href="#" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">My numbers</a>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px 32px">
+<section style="flex: 2 1 480px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 180px; min-height: 150px; background: var(--c1); position: relative; overflow: hidden"><span class="h" aria-hidden="true" style="position: absolute; left: 16px; bottom: -22px; font-size: 104px; line-height: 1; white-space: nowrap; color: var(--c1w)">BASE CAMP</span></div>
+<div style="flex: 2 1 300px; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px">
+<span class="eb">Continue learning</span>
+<h2 class="h" style="font-size: 22px; line-height: 1.2">Base Camp</h2>
+<span style="color: var(--mute)">Up next · Win Your Day with Follow Up Boss (FUB)</span>
+<div style="display: flex; align-items: center; gap: 12px"><div style="flex: 1; height: 8px; background: var(--soft); border-radius: var(--rb); overflow: hidden"><div style="height: 100%; width: 42%; background: var(--bar)"></div></div><span style="font-size: 13px; color: var(--mute); white-space: nowrap">22 of 53</span></div>
+<a class="bp" href="LessonReading.dc.html" style="align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; height: 44px; padding: 0 20px; background: var(--brand); color: var(--onbrand); border-radius: var(--rb); font-weight: 600">Resume lesson →</a>
+</div>
+</section>
+
+<section style="flex: 1 1 280px; border-top: 1px solid var(--line); padding-top: 22px; display: flex; flex-direction: column; gap: 12px">
+<span class="eb">Your first 30 days</span>
+<div style="display: flex; align-items: baseline; gap: 8px"><strong class="h" style="font-size: 34px; line-height: 1">3 of 8</strong><span style="color: var(--mute)">steps done</span></div>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px" aria-hidden="true">
+<span style="height: 8px; border-radius: var(--rb); background: var(--bar)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--bar)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--bar)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span>
+</div>
+<span style="color: var(--body)">Next: <strong style="font-weight: 600; color: var(--ink)">Brand assets reviewed</strong></span>
+<a class="lk" href="First30.dc.html" style="margin-top: auto; font-weight: 600; color: var(--deep)">Open the checklist →</a>
+</section>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px">
+<h2 class="h" style="font-size: 20px">My numbers</h2>
+<span style="font-size: 13px; color: var(--mute)">Year to date · synced from Sisu this morning</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
+<sc-for list="{{nums}}" as="n" hint-placeholder-count="4">
+<div style="padding: 20px 24px 20px {{n.pl}}; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: var(--mute)">{{n.label}}</span>
+<strong class="h" style="font-size: 36px; line-height: 1.1; font-variant-numeric: tabular-nums">{{n.value}}</strong>
+<span style="font-size: 13px; color: var(--mute)">{{n.sub}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<sc-if value="{{ sunburst }}" hint-placeholder-val="{{ true }}">
+<section style="background: var(--ink); color: #fff; border-radius: var(--r); padding: 24px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px">
+<div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 6px">
+<span class="eb" style="color: var(--accent)">Sunburst coaching · Your AI business partner, inside Sisu</span>
+<h2 class="h" style="font-size: 22px; color: #fff">Your weekly check-in is ready</h2>
+<p style="margin: 0; max-width: 560px; color: var(--railfg)">Sunburst walks you through what worked, what slipped, and what this week needs to look like.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<a class="bw" href="#" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; background: #fff; color: var(--ink); border-radius: var(--rb); font-weight: 600">Start my check-in</a>
+<a class="ri" href="#" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: var(--rb); font-weight: 600">All prompts</a>
+</div>
+</section>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 32px">
+<section style="flex: 2 1 480px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden">
+<div style="padding: 20px 24px 14px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 class="h" style="font-size: 20px">Needs you today</h2>
+<a class="lk" href="#" style="font-size: 13px; font-weight: 600; color: var(--deep)">All follow-ups →</a>
+</div>
+<sc-for list="{{leads}}" as="l" hint-placeholder-count="5">
+<a class="rw" href="#" style="min-height: 60px; padding: 10px 24px; border-top: 1px solid var(--hair); display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 36px; height: 36px; border-radius: 999px; background: var(--soft); color: var(--deep); display: flex; align-items: center; justify-content: center; "><svg width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8c0-3.5 3-6 7-6s7 2.500 7 6"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><strong style="font-weight: 600; color: var(--ink)">{{l.who}}</strong><span style="font-size: 13px; color: var(--mute)">{{l.what}}</span></span>
+<span style="flex: 0 0 auto; box-sizing: border-box; width: 112px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 9px 4px 7px; border-radius: var(--rb); font-size: 12px; font-weight: 600; white-space: nowrap; background: {{l.bg}}; color: {{l.fg}}; border: 1px solid {{l.bd}}"><svg width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{l.sd}}"></path></svg>{{l.kind}}</span>
+</a>
+</sc-for>
+<div style="padding: 12px 24px; border-top: 1px solid var(--hair); background: var(--wash); font-size: 12.5px; color: var(--mute)">From Follow Up Boss · updated 12 minutes ago</div>
+</section>
+
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 28px">
+<section style="border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; gap: 10px">
+<span class="eb">Win the Day</span>
+<span style="color: var(--body)"><strong class="h" style="font-size: 22px">2 of 5</strong> blocks done today</span>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px" aria-hidden="true"><span style="height: 8px; border-radius: var(--rb); background: var(--bar)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--bar)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span><span style="height: 8px; border-radius: var(--rb); background: var(--soft)"></span></div>
+<a class="lk" href="#" style="font-weight: 600; color: var(--deep)">Open today's plan →</a>
+</section>
+<section style="border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><span class="eb">Quick launch</span><a class="lk" href="#" style="font-size: 13px; font-weight: 600; color: var(--deep)">All tools →</a></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0 -8px">
+<sc-for list="{{tools}}" as="t" hint-placeholder-count="6">
+<a class="pg" href="#" style="min-height: 44px; padding: 6px 8px; border-radius: var(--rs); display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 28px; height: 28px; border-radius: var(--rs); background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600">{{t.ini}}</span>
+<span style="font-size: 13px; font-weight: 500; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{t.label}}</span>
+</a>
+</sc-for>
+</div>
+</section>
+</div>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;tenant&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;utah-life&quot;,&quot;sympli&quot;],&quot;default&quot;:&quot;utah-life&quot;},&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1360}}">
+class Component extends DCLogic {
+renderVals() {
+const sy = this.props.tenant === 'sympli';
+const chip = { 'New lead': ['var(--brand)','var(--onbrand)','var(--brand)','M9.5 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6M19 8v6M16 11h6'],
+'Overdue': ['var(--ink)','#fff','var(--ink)','M12 3.5 2.2 20.5h19.6L12 3.5zM12 9.5V14M12 17h.01'],
+'Due today': ['var(--soft)','var(--deep)','var(--soft)','M12 7.5V12l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'],
+'Going cold': ['transparent','var(--mute)','var(--line)','M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25 3.8 16.75M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M17.25 6.1l-.9 3.4 3.4.9M6.75 6.1l.9 3.4-3.4.9M17.25 17.9l-.9-3.4 3.4-.9M6.75 17.9l.9-3.4-3.4.9'] };
+const leads = [['SM','[Lead name]','Came in from your website 40 minutes ago','New lead'],['DR','[Lead name]','Call back was due yesterday','Overdue'],['AK','[Lead name]','Send the listing packet','Due today'],
+['JT','[Lead name]','Check in on pre-approval','Due today'],['LP','[Lead name]','No contact in 21 days','Going cold']]
+.map((l) => ({ ini: l[0], who: l[1], what: l[2], kind: l[3], bg: chip[l[3]][0], fg: chip[l[3]][1], bd: chip[l[3]][2], sd: chip[l[3]][3] }));
+const rs = this.state || {};
+const railClosed = rs.railClosed === undefined ? this.props.collapsed === true : rs.railClosed;
+return { theme: sy ? 't-sy' : '', railClosed: railClosed, railW: railClosed ? '72px' : '256px', railAnim: rs.railAnim || 'none',
+toggleRail: () => this.setState({ railClosed: !railClosed, railAnim: railClosed ? 'shr' : 'shl' }), tenant: sy ? 'sympli' : 'utah-life', leads: leads, sunburst: !sy,
+nums: [['Closed units','[00]','[Goal] for the year'],['Closed volume','[$0.0M]','[Goal] for the year'],['GCI','[$000k]','[Goal] for the year'],['Under contract','[00]','Pending right now']].map((n, i) => ({ label: n[0], value: n[1], sub: n[2], pl: i === 0 ? '0' : '24px' })),
+tools: [['FB','Follow Up Boss'],['Si','Sisu'],['Sk','SkySlope'],['Br','Brivity'],['Ca','Canva'],['Sl','Slack']].map((t) => ({ ini: t[0], label: t[1] })) };
+}
+}
+</script>
+
+
+</body></html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<style data-dc-design-system-vars>@layer{:root{--ul-dark:#41484b;--ul-color:#395262;--ul-black:#171e22;--ul-white:#ffffff;--ul-paper:#eae7e6;--ul-accent:#aecbd4;--ul-navy:#29404f;--ul-sky:#9cbbc5;--ul-sold:#7fa4b0;--ul-steel:#4a6475;--ul-gray:#757575;--ul-gray-warm:#a8a4a2;--ul-hairline:#dad9d8;--surface:#eae7e6;--surface-raised:#ffffff;--surface-brand:#395262;--on-brand:#ffffff;--ink:#41484b;--ink-muted:#757575;--brand:#395262;--accent-fill:#aecbd4;--on-accent:#29404f;--line:#dad9d8;--focus-ring:#395262;--space-tile:10px;--space-stack:17px;--space-row:26px;--space-page:60px;--radius-md:12px;--radius-lg:13px;--radius-pill:999px;--font-display:"TT Drugs", "DM Sans", system-ui, sans-serif;--font-sans:"TT Norms Pro", "DM Sans", system-ui, sans-serif;--font-mono:"TT Norms Pro Mono", "DM Mono", ui-monospace, monospace;--font-serif:"Playfair Display", Georgia, serif;--text-headline-1:400 48px/1 var(--font-display);--text-heading-4:400 27px/1.2 var(--font-display);--text-body:400 16px/1.4 var(--font-sans);--text-eyebrow:400 13px/1.2 var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal navigation rail</title>
+<script src="../../_shared/dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;--rail:#171e22;--rail2:#232d33;--railfg:#c3ccd0;--raildim:#8b979d;--railhi:#aecbd4;--brand:#395262;--onbrand:#fff;--deep:#29404f;--accent:#aecbd4;--bar:#395262;--soft:#e3ebee;--page:#eae7e6;--card:#fff;--wash:#f5f3f2;--ink:#171e22;--body:#41484b;--mute:#5d6468;--line:#d6d3d1;--hair:#eae7e5;--r:12px;--rs:8px;--rb:999px;--f:"TT Norms Pro","DM Sans",system-ui,sans-serif;--fh:"TT Drugs","DM Sans",system-ui,sans-serif;--fl:"TT Norms Pro Mono","DM Mono",ui-monospace,monospace;--hw:500;--ht:none;--hs:-.02em;--lw:500;--ls:.14em;--bw:400;--c1:#395262;--c1w:#29404f;--c2:#171e22;--c2w:#232d33;--c3:#aecbd4;--c3w:#9cbbc5;--c4:#41484b;--c4w:#363c3f;--brandh:#4d6372;--inkh:#33393d;--ease:cubic-bezier(.22,1,.36,1);--t1:140ms;--t2:200ms;--t3:300ms}
+*{box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.h{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--ht);letter-spacing:var(--hs);color:var(--ink);margin:0}
+.eb{font-family:var(--fl);font-weight:var(--lw);letter-spacing:var(--ls);text-transform:uppercase;font-size:11px;color:var(--mute)}
+.bp,.bk,.bs,.bw,.rw,.ri,.cd,.tb,.fi{transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease),color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.bp:hover{background-color:var(--brandh)!important}
+.bk:hover{background-color:var(--inkh)!important}
+.bs:hover{background-color:var(--wash)!important;border-color:var(--mute)!important}
+.bw:hover{background-color:var(--soft)!important}
+.rw:hover{background-color:var(--wash)!important}
+.pg{transition:background-color var(--t1) var(--ease)}
+.pg:hover{background-color:var(--card)}
+.ri:hover{background-color:var(--rail2)!important;color:#fff!important}
+.tb:hover{color:var(--ink)!important}
+.fi:focus-within{border-color:var(--bar)!important}
+.bp:active,.bk:active,.bs:active,.bw:active{transform:scale(.98)}
+.cd:hover{border-color:var(--mute)!important}
+.go{display:inline-block;transition:transform var(--t2) var(--ease)}
+.cd:hover .go{transform:translateX(3px)}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.bar{transform-origin:left center;transition:transform var(--t3) var(--ease)}
+.in{animation:in var(--t3) var(--ease) both}
+.in2,.pop{animation:in2 var(--t2) var(--ease) both}
+.dr{animation:dr var(--t3) var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@keyframes in2{from{opacity:0;transform:translateY(-6px)}}
+@keyframes dr{from{opacity:0;transform:translateX(18px)}}
+@keyframes shl{from{transform:translateX(184px)}}
+@keyframes shr{from{transform:translateX(-184px)}}
+.sk{display:block;position:relative;overflow:hidden;background:var(--soft)}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{transform:translateX(100%)}}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<nav aria-label="Portal" style="width: 256px; min-height: 100vh; background: var(--rail); color: var(--railfg); font-family: var(--f); font-weight: var(--bw); font-size: 14px; display: flex; flex-direction: column; gap: 22px; padding: 20px 14px 28px">
+
+<a href="Main.dc.html" aria-label="Utah Life, home" style="position: relative; display: block; height: 44px; width: {{itemW}}">
+<img src="/_blob/c3460773f43324a2e6747e08b81e86ab" alt="" style="position: absolute; left: 8px; top: 2px; height: 40px; width: auto; max-width: none; opacity: {{fullOp}}; transition: opacity var(--t1) var(--ease)">
+<span aria-hidden="true" style="position: absolute; left: 7px; top: 7px; height: 30px; width: 30px; border-radius: var(--rs); border: 1px solid var(--raildim); color: #fff; display: flex; align-items: center; justify-content: center; font-family: var(--fl); font-size: 11px; letter-spacing: .06em; opacity: {{markOp}}; transition: opacity var(--t1) var(--ease)">UL</span>
+</a>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-if value="{{ g.head }}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; height: 24px">
+<span style="position: absolute; left: 12px; top: 0; font-family: var(--fl); font-weight: var(--lw); letter-spacing: var(--ls); text-transform: uppercase; font-size: 10.5px; color: var(--raildim); opacity: {{g.lop}}; transition: opacity var(--t1) var(--ease)">{{g.label}}</span>
+<span aria-hidden="true" style="position: absolute; left: 10px; top: 8px; width: 24px; height: 1px; background: var(--rail2); opacity: {{g.rop}}; transition: opacity var(--t1) var(--ease)"></span>
+</div>
+</sc-if>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<a class="ri" href="{{it.href}}" title="{{it.label}}" aria-label="{{it.label}}" aria-current="{{it.cur}}" style="display: flex; align-items: center; gap: 12px; width: {{it.w}}; height: 40px; padding: 0 13px; border-radius: var(--rs); background: {{it.bg}}; color: {{it.fg}}; font-weight: {{it.wt}}; white-space: nowrap">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; color: {{it.ic}}"><path d="{{it.d}}"></path></svg>
+<span style="opacity: {{it.lop}}; transition: opacity var(--t1) var(--ease)">{{it.label}}</span>
+</a>
+</sc-for>
+</div>
+</sc-for>
+
+<button class="ri" type="button" onClick="{{ toggle }}" aria-label="{{toggleLabel}}" title="{{toggleLabel}}" aria-expanded="{{expanded}}" style="display: flex; align-items: center; gap: 12px; width: {{itemW}}; height: 40px; padding: 0 13px; border: 0; border-radius: var(--rs); background: transparent; color: var(--raildim); white-space: nowrap; text-align: left">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; transform: rotate({{chevRot}}); transition: transform var(--t2) var(--ease)"><path d="M14 6l-6 6 6 6M19 5v14"></path></svg>
+<span style="opacity: {{labelOp}}; transition: opacity var(--t1) var(--ease)">Collapse Menu</span>
+</button>
+
+<div style="width: 228px; padding: 14px; border: 1px solid var(--rail2); border-radius: var(--r); display: flex; flex-direction: column; gap: 4px; opacity: {{labelOp}}; pointer-events: {{handPe}}; transition: opacity var(--t1) var(--ease)">
+<strong style="font-weight: 600; color: #fff">Need A Hand?</strong>
+<span style="font-size: 13px; color: var(--raildim)">Ask a question and get an answer from your team's own training and SOPs.</span>
+<a class="lk" href="#" style="margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--railhi)">Ask Utah Life →</a>
+</div>
+
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["home","follow","tools","brand","studio","jv"],"default":"home"},"collapsed":{"editor":"boolean","default":false},"onToggle":{"editor":null},"$preview":{"width":256,"height":1040}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const controlled = typeof this.props.onToggle === 'function';
+const closed = controlled ? this.props.collapsed === true : (st.closed === undefined ? this.props.collapsed === true : st.closed);
+const open = !closed;
+const active = this.props.active || 'home';
+const I = {
+home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+wtd: 'M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+follow: 'M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+first30: 'M5 21V4m0 0h12l-2 4 2 4H5',
+training: 'M3 9l9-5 9 5-9 5-9-5zm4 2.5V16c1.5 1.5 3.2 2 5 2s3.5-.5 5-2v-4.5',
+sops: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 13h6m-6 4h6',
+calendar: 'M4 6h16v14H4zm0 4h16M8 3v4m8-4v4',
+tools: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z',
+numbers: 'M5 20V10m7 10V4m7 16v-7',
+coach: 'M4 5h16v11H9l-5 4z',
+people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6 9c0-3.3 2.7-6 6-6s6 2.7 6 6m1-15.5a3.5 3.5 0 0 1 0 6.5m2 3.5c1.8.9 3 2.8 3 5',
+brand: 'M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z',
+studio: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+requests: 'M4 13l3-8h10l3 8v6H4zm0 0h5l1 2h4l1-2h5',
+jv: 'M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 8a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 11l2 2'
+};
+const nav = [
+['', [['home','Home','Main.dc.html','home'],['wtd','Win The Day','#','wtd'],['follow','Follow-Ups','FollowUps.dc.html','follow']]],
+['Learn', [['first30','Your First 30 Days','#','first30'],['training','Training Library','#','training'],['sops','SOPs','#','sops']]],
+['Work', [['calendar','Team Calendar','#','calendar'],['tools','Tool Launchpad','Launchpad.dc.html','tools'],['numbers','My Numbers','#','numbers'],['coach','Sunburst Coaching','#','coach']]],
+['Marketing', [['brand','Brand Kit','BrandKit.dc.html','brand'],['studio','AI Studio','AIStudio.dc.html','studio'],['requests','Requests','#','requests']]],
+['Team', [['people','Who’s Who','#','people'],['jv','JV Partners','JVPartners.dc.html','jv']]]
+];
+const op = open ? '1' : '0';
+const groups = nav.map((g) => ({
+label: g[0], head: g[0] !== '', lop: op, rop: open ? '0' : '1',
+items: g[1].map((x) => {
+const on = x[0] === active;
+return { label: x[1], href: x[2], d: I[x[3]], cur: on ? 'page' : 'false', w: open ? '100%' : '44px', lop: op,
+bg: on ? 'var(--rail2)' : 'transparent', fg: on ? '#fff' : 'var(--railfg)', ic: on ? 'var(--railhi)' : 'var(--raildim)', wt: on ? 600 : 'inherit' };
+}) }));
+return { groups: groups,
+itemW: open ? '100%' : '44px', fullOp: op, markOp: open ? '0' : '1', labelOp: op, handPe: open ? 'auto' : 'none',
+toggle: controlled ? this.props.onToggle : () => this.setState({ closed: !closed }),
+toggleLabel: open ? 'Collapse Menu' : 'Expand Menu', expanded: open ? 'true' : 'false',
+chevRot: open ? '0deg' : '180deg' };
+}
+}
+</script>
+</body>
+</html>
