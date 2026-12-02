@@ -10,7 +10,6 @@ from fastapi import (APIRouter, Body, Depends, File, Form, HTTPException, Query,
                      Response, UploadFile)
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -38,6 +37,7 @@ from ..services import (binder_storage, course_sections, download_names, follow_
 from ..services.inheritance import dashboard_connections
 from ..services.portal_palette import public_palette
 from ..services.intranet_permissions import DENIED, allows, capability_levels
+from ..services.upsert import insert_for
 from ..services.users import primary_host
 from ..services.audit import audit
 
@@ -2112,36 +2112,52 @@ async def put_state(scope: str, body: IntranetStateIn,
     key = _state_key(scope, body.state_key)
     value = _check_state_value(body.value)
     timezone = (body.timezone or "").strip()[:64] or None
-
-    async def apply():
-        row = (await s.execute(select(IntranetUserState).where(
-            IntranetUserState.tenant_id == user.tenant_id,
-            IntranetUserState.user_id == user.id,
-            IntranetUserState.scope == scope,
-            IntranetUserState.state_key == key,
-        ))).scalar_one_or_none()
-        if row is None:
-            row = IntranetUserState(
-                tenant_id=user.tenant_id, user_id=user.id,
-                scope=scope, state_key=key)
-            s.add(row)
-        row.timezone = timezone
-        row.value = value
-        return row
-
-    row = await apply()
-    try:
-        await s.commit()
-    except IntegrityError:
-        await s.rollback()
-        row = await apply()
-        await s.commit()
+    # Taken before the write. The old path committed, then read `updated_at` off the ORM
+    # object. That column's onupdate is a SQL timestamp, so the flush expired it, and the
+    # async session cannot lazy-load: the save had succeeded and the response was a 500.
+    # A concurrent first save lost the unique-key race, rolled the session back (which
+    # expired `user` too) and 500'd on the retry. One upsert does the insert or the update,
+    # returns the row it wrote, and leaves a single row either way.
+    tenant_id = user.tenant_id
+    user_id = user.id
+    now = dt.datetime.now(dt.timezone.utc)
+    ins = insert_for(s)
+    stmt = ins(IntranetUserState).values(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        user_id=user_id,
+        scope=scope,
+        state_key=key,
+        timezone=timezone,
+        value=value,
+        updated_at=now,
+    ).on_conflict_do_update(
+        index_elements=["tenant_id", "user_id", "scope", "state_key"],
+        set_={"timezone": timezone, "value": value, "updated_at": now},
+    ).returning(
+        IntranetUserState.scope,
+        IntranetUserState.state_key,
+        IntranetUserState.timezone,
+        IntranetUserState.value,
+        IntranetUserState.updated_at,
+    )
+    saved = (await s.execute(stmt)).one()
+    await s.commit()
+    raw = saved.value
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    updated = saved.updated_at
     return {
-        "scope": scope,
-        "state_key": key,
-        "timezone": row.timezone,
-        "value": row.value,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "scope": saved.scope,
+        "state_key": saved.state_key,
+        "timezone": saved.timezone,
+        "value": raw,
+        "updated_at": updated if isinstance(updated, str) else _iso(updated),
     }
 
 

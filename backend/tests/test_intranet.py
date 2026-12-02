@@ -144,6 +144,54 @@ async def test_win_the_day_state_resets_by_user_and_local_date():
         assert other_tenant["value"] == {}
 
 
+async def test_progress_saves_return_200_and_a_first_save_race_keeps_one_row():
+    """Training, onboarding and Win the Day all save through this one route.
+
+    A second save used to 500 after the row was committed, and two first saves at once
+    could lose the unique-key race. Both have to come back 200, and the race leaves one row.
+    """
+    import asyncio
+
+    from app.models import IntranetUserState
+
+    host, tenant, tokens = await _tenant("progsave", intranet=True)
+    headers = _H(tokens["member"], host)
+    bodies = {
+        "training": {"value": {"done": {"lesson-1": True}}},
+        "onboarding": {"value": {"step": 2}},
+        "wtd": {"state_key": "2026-12-02", "timezone": "America/Denver",
+                "value": {"checked": {"calls": True}}},
+    }
+    async with _client() as c:
+        for scope, body in bodies.items():
+            first = await c.put(f"/api/v1/intranet/state/{scope}", headers=headers, json=body)
+            assert first.status_code == 200, first.text
+            again = await c.put(f"/api/v1/intranet/state/{scope}", headers=headers,
+                                json={**body, "value": {**body["value"], "saved": True}})
+            assert again.status_code == 200, again.text
+            assert again.json()["value"]["saved"] is True
+            stored = (await c.get(f"/api/v1/intranet/state/{scope}", headers=headers,
+                                  params={"state_key": body.get("state_key", "global")})).json()
+            assert stored["value"]["saved"] is True
+
+        async def once(n):
+            async with _client() as c2:
+                return await c2.put(
+                    "/api/v1/intranet/state/training", headers=headers,
+                    json={"state_key": "race", "value": {"n": n}})
+
+        raced = await asyncio.gather(once(1), once(2))
+    assert [r.status_code for r in raced] == [200, 200], [r.text for r in raced]
+    async with SessionLocal() as s:
+        rows = (await s.execute(select(IntranetUserState).where(
+            IntranetUserState.tenant_id == tenant.id,
+            IntranetUserState.user_id.is_not(None),
+            IntranetUserState.scope == "training",
+            IntranetUserState.state_key == "race",
+        ))).scalars().all()
+    assert len(rows) == 1
+
+
 async def _marketing_ready(tenant_id, *, required=None, enabled=True):
     """Configure the workspace the way the console would, and put the submitter on the roster."""
     import uuid as _uuid

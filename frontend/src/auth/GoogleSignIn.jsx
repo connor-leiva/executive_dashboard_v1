@@ -29,6 +29,7 @@ export const GOOGLE_ERRORS = {
   // difference is that this person has just proved to Google they own the address, so we are not
   // telling a stranger anything about somebody else's.
   no_account: "No account here matches that Google address. Ask your workspace admin to invite you.",
+  seats: "This workspace is full, so a new account could not be created. Ask your admin.",
 };
 
 /** The error a Google round trip came back with, read from the URL once, or null. */

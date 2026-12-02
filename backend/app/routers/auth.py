@@ -344,7 +344,7 @@ async def google_callback(code: str = Query(None), state: str = Query(None),
         await s.commit()
         return await fail("google", tid, back)
 
-    email = (claims.get("email") or "").lower()
+    email = (claims.get("email") or "").strip().lower()
     if not google_auth.domain_allowed(claims, cfg["allowed_domains"]):
         audit(s, tid, None, "auth.google_denied", "tenant", tid,
               {"reason": "domain", "email": email[:160]})
@@ -353,10 +353,23 @@ async def google_callback(code: str = Query(None), state: str = Query(None),
 
     user = (await s.execute(select(User).where(
         User.tenant_id == tid, User.email == email))).scalar_one_or_none()
-    # MATCHED, NEVER CREATED. No row means nobody invited this person to this workspace, and a
-    # verified address at an allowed domain is not an invitation -- see services/google_auth.
+    # No row yet. Auto-join, when this workspace turned it on for this exact domain, creates
+    # the account. Every other address is still "nobody invited you" -- see google_auth.
     # An account whose invite is still HELD counts as no account: the admin added them to the
-    # roster and has not invited them yet, and signing in would be how they found out.
+    # roster and has not invited them yet, and signing in would be how they found out. A
+    # disabled account is left disabled. Neither is recreated.
+    created = False
+    if user is None:
+        joined = await google_auth.provision_auto_join(
+            s, tenant, cfg["auto_join"], claims, email)
+        if joined.user is not None:
+            user = joined.user
+            created = joined.created
+        elif joined.applicable:
+            audit(s, tid, None, "auth.google_denied", "tenant", tid,
+                  {"reason": joined.detail, "email": email[:160], "hd": joined.hd})
+            await s.commit()
+            return await fail(joined.redirect, tid, back)
     if user is None or user.status == "disabled" or user.invite_held:
         reason = ("no_account" if user is None else
                   "disabled" if user.status == "disabled" else "invite_not_sent")
@@ -378,7 +391,8 @@ async def google_callback(code: str = Query(None), state: str = Query(None),
     user.failed_logins = 0
     user.locked_until = None
     user.last_login_at = _now()
-    audit(s, tid, user.id, "auth.login", "user", user.id, {"via": "google"})
+    audit(s, tid, user.id, "auth.login", "user", user.id,
+          {"via": "google", "joined": created})
     await roster.activate_on_sign_in(s, user, via="google")
     await s.commit()
     token = make_token(user.id, user.tenant_id, user.token_version or 0, remember=True)

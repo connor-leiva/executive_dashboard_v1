@@ -1597,7 +1597,7 @@ async def _google_row(s: AsyncSession, tenant_id: uuid.UUID) -> IntranetIntegrat
     return row
 
 
-def _google_out(row: IntranetIntegration | None) -> dict:
+async def _google_out(s: AsyncSession, tenant_id, row: IntranetIntegration | None) -> dict:
     choices = google_auth.workspace_choices(row)
     available = google_auth.platform_configured()
     return {
@@ -1606,6 +1606,9 @@ def _google_out(row: IntranetIntegration | None) -> dict:
         # while this is false; the button simply does not appear until it is true.
         "available": available,
         "status": "Connected" if available and choices["enabled"] else "Not Connected",
+        # Only roles a new person may safely receive. Leadership and console admins are absent,
+        # so the picker cannot offer them.
+        "auto_join_roles": await google_auth.join_role_choices(s, tenant_id),
     }
 
 
@@ -1617,14 +1620,15 @@ async def get_google_signin(p: ConsolePrincipal = Depends(require_console_access
     row = (await s.execute(select(IntranetIntegration).where(
         IntranetIntegration.tenant_id == p.user.tenant_id,
         IntranetIntegration.provider_key == google_auth.PROVIDER_KEY))).scalar_one_or_none()
-    return {"item": _google_out(row)}
+    return {"item": await _google_out(s, p.user.tenant_id, row)}
 
 
 @router.patch("/google-signin")
 async def patch_google_signin(body: dict = Body(...),
                               p: ConsolePrincipal = Depends(require_console_access),
                               s: AsyncSession = Depends(get_session)):
-    """Whether this workspace offers Google sign-in, and to which email domains.
+    """Whether this workspace offers Google sign-in, which domains may use it, and whether a
+    verified address on a named domain may join on its own.
 
     NOT publish-aware, and that is deliberate. Everything else in this console is content an
     admin stages and publishes to their members; this is the door, and it either works now or it
@@ -1633,9 +1637,13 @@ async def patch_google_signin(body: dict = Body(...),
     THERE ARE NO CREDENTIALS TO SET. The app is Axcion's and every workspace uses it, so a body
     that still carries a client id or secret is refused rather than quietly ignored -- an old form
     must not look as though it saved one.
+
+    AUTO-JOIN IS ITS OWN LIST. `allowed_domains` still only restricts who may sign in. `auto_join`
+    names who is created when they have no account. Omitting `auto_join` leaves that choice
+    exactly as it was, so a client that only toggles the button cannot turn joining on or off.
     """
     body = _body(body)
-    _unknown(body, {"allowed_domains", "enabled"})
+    _unknown(body, {"allowed_domains", "enabled", "auto_join"})
     row = await _google_row(s, p.user.tenant_id)
     cfg = dict(row.config or {})
     # What the per-workspace design stored, dropped on the first save: a client id nothing reads
@@ -1660,11 +1668,16 @@ async def patch_google_signin(body: dict = Body(...),
         cfg["allowed_domains"] = domains
     if "enabled" in body:
         cfg["enabled"] = bool(_bool(body, "enabled"))
+    if "auto_join" in body:
+        cfg["auto_join"] = await _auto_join_from_body(s, p.user.tenant_id, body.get("auto_join"), cfg)
 
     row.config = cfg
-    out = _google_out(row)
+    out = await _google_out(s, p.user.tenant_id, row)
     row.status = out["status"]
-    if "enabled" in body:
+    if "auto_join" in body:
+        summary = ("Google auto-join turned on" if out["auto_join"]["enabled"]
+                   else "Google auto-join turned off")
+    elif "enabled" in body:
         summary = "Google sign-in turned on" if out["enabled"] else "Google sign-in turned off"
     else:
         summary = "Google sign-in domains updated"
@@ -1674,10 +1687,53 @@ async def patch_google_signin(body: dict = Body(...),
         category="Sign-in",
         summary=summary,
         target_type="integration", target_id=row.id,
-        detail={"allowed_domains": out["allowed_domains"], "enabled": out["enabled"]},
+        detail={"allowed_domains": out["allowed_domains"], "enabled": out["enabled"],
+                "auto_join": out["auto_join"]},
         pending=False)
     await s.commit()
     return {"item": out}
+
+
+async def _auto_join_from_body(s: AsyncSession, tenant_id, raw, cfg: dict) -> dict:
+    """The auto-join object to store. Starts from what is already saved, so a partial body
+    changes only the keys it names."""
+    if not isinstance(raw, dict):
+        _unprocessable("auto_join", "Expected an object.")
+    _unknown(raw, {"enabled", "domains", "role_id", "require_hd"})
+    current = google_auth.auto_join_settings(cfg)
+    if "domains" in raw:
+        domains, err = google_auth.normalize_domains(raw.get("domains"))
+        if err:
+            _unprocessable("auto_join.domains", err)
+        current["domains"] = domains
+    if "role_id" in raw:
+        role_raw = raw.get("role_id")
+        if role_raw in (None, ""):
+            current["role_id"] = None
+        else:
+            role = await google_auth.acceptable_join_role(s, tenant_id, role_raw)
+            if role is None:
+                _unprocessable(
+                    "auto_join.role_id",
+                    "Choose an agent role. Leadership and admin roles cannot be used here.")
+            current["role_id"] = str(role.id)
+    if "require_hd" in raw:
+        if not isinstance(raw.get("require_hd"), bool):
+            _unprocessable("auto_join.require_hd", "Expected a boolean.")
+        current["require_hd"] = raw["require_hd"]
+    if "enabled" in raw:
+        if not isinstance(raw.get("enabled"), bool):
+            _unprocessable("auto_join.enabled", "Expected a boolean.")
+        current["enabled"] = raw["enabled"]
+    if current["enabled"]:
+        if not current["domains"]:
+            _unprocessable("auto_join.domains",
+                           "Name at least one email domain before turning auto-join on.")
+        role = await google_auth.acceptable_join_role(s, tenant_id, current.get("role_id"))
+        if role is None:
+            _unprocessable("auto_join.role_id", "Choose the role new people get.")
+        current["role_id"] = str(role.id)
+    return current
 
 
 @router.get("/marketing/requests")

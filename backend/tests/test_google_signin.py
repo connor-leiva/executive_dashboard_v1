@@ -1,16 +1,14 @@
-"""Google sign-in: one Axcion app for every workspace, and a door that only opens for invited people.
+"""Google sign-in: one Axcion app for every workspace.
 
-The properties worth guarding here are mostly about what this must NOT do.
-
-MATCHING, NEVER PROVISIONING. A verified Google address at an allowed domain is not an
-invitation. If a successful sign-in could create a user, then "who is in this workspace" would be
-controlled by whoever administers that email domain rather than by the workspace's own admin --
-and domain membership changes without us being told.
+By default a verified Google address is not an invitation. Auto-join is the exception, and
+only for a workspace that turned it on and named the exact email domain. Every other address,
+and every workspace that has not turned it on, still matches an existing account or refuses.
 
 ONE APP, NOTHING FOR A WORKSPACE TO SET UP. The client id and secret are Axcion's and live in the
 deployment's settings, so a workspace is offered Google the moment the app exists. What a
-workspace still decides is whether to keep it on and which domains may use it -- and turning it
-off must close the door, not merely hide the button.
+workspace still decides is whether to keep it on, which domains may use it, and whether a
+verified address on a named domain may join -- and turning it off must close the door, not
+merely hide the button.
 """
 import datetime as dt
 import uuid
@@ -23,7 +21,10 @@ from sqlalchemy import select
 from app.config import settings
 from app.db import SessionLocal
 from app.main import app
-from app.models import IntranetIntegration, Tenant, User
+from app.models import (
+    AuditLog, Domain, IntranetCapability, IntranetIntegration, IntranetMember,
+    IntranetPermission, IntranetRole, Tenant, User,
+)
 from app.security import make_capability, read_token
 from app.seed import seed
 from app.services import google_auth
@@ -362,3 +363,243 @@ async def test_a_failure_from_the_console_is_shown_on_the_console(monkeypatch):
 
     where = r.headers["location"]
     assert "/console/?google_error=no_account" in where, where
+
+
+# ── auto-join: a verified address at a named domain, and nobody else ─────────────────────
+#
+# Off unless the workspace saved it. The domain is the address's own host, exactly.
+# `hd` is not required unless the workspace asks. An account that already exists is
+# signed in and not rewritten. A disabled one stays disabled.
+
+
+def test_the_domain_match_is_the_host_exactly():
+    settings_on = {"enabled": True, "domains": ["liveutah.com"], "require_hd": False, "role_id": None}
+    verified = {"email": "A@LiveUtah.com", "email_verified": True}
+    assert google_auth.email_domain("A@LiveUtah.com") == "liveutah.com"
+    assert google_auth.email_domain("a@mail.liveutah.com") == "mail.liveutah.com"
+    assert google_auth.email_domain("a@liveutah.com.evil.com") == "liveutah.com.evil.com"
+    assert google_auth.email_domain("a@notliveutah.com") == "notliveutah.com"
+    assert google_auth.email_domain("a@@liveutah.com") is None
+    assert google_auth.auto_join_domain(verified, settings_on) == ("liveutah.com", "ok")
+    assert google_auth.auto_join_domain(
+        {**verified, "email": "a@mail.liveutah.com"}, settings_on)[1] == "domain"
+    assert google_auth.auto_join_domain({**verified, "email_verified": False}, settings_on)[1] == "unverified"
+    asked = {**settings_on, "require_hd": True}
+    assert google_auth.auto_join_domain(verified, asked)[1] == "hd"
+    assert google_auth.auto_join_domain({**verified, "hd": "liveutah.com"}, asked) == ("liveutah.com", "ok")
+    assert google_auth.auto_join_domain({**verified, "hd": "gmail.com"}, asked)[1] == "hd"
+    assert google_auth.auto_join_domain(verified, {**settings_on, "enabled": False})[1] == "off"
+
+
+async def _join_tenant(slug, *, plan="portfolio", domains=("liveutah.com",), require_hd=False,
+                       leadership=False, console=None):
+    """A workspace with auto-join on, and one agent role to put new people in."""
+    async with SessionLocal() as s:
+        tenant = Tenant(slug=slug, name=slug, status="active", plan=plan)
+        s.add(tenant)
+        await s.flush()
+        s.add(Domain(tenant_id=tenant.id, hostname=f"{slug}.test", is_primary=True))
+        role = IntranetRole(tenant_id=tenant.id, key="buyer_agent", name="Buyer Agent",
+                            sort=1, is_leadership=leadership)
+        s.add(role)
+        await s.flush()
+        if console is not None:
+            cap = IntranetCapability(tenant_id=tenant.id, key="console_access", name="Console",
+                                     description="", sort=1)
+            s.add(cap)
+            await s.flush()
+            s.add(IntranetPermission(tenant_id=tenant.id, capability_id=cap.id, role_id=role.id,
+                                     level=console))
+        s.add(IntranetIntegration(
+            tenant_id=tenant.id, provider_key=google_auth.PROVIDER_KEY,
+            display_name="Google Workspace", role_label="Sign-in", status="Connected",
+            config={"enabled": True, "auto_join": {
+                "enabled": True, "domains": list(domains), "role_id": str(role.id),
+                "require_hd": require_hd,
+            }}))
+        await s.commit()
+        return tenant.id, role.id
+
+
+async def _users(tid, email):
+    async with SessionLocal() as s:
+        rows = (await s.execute(select(User).where(
+            User.tenant_id == tid, User.email == email))).scalars().all()
+        members = (await s.execute(select(IntranetMember).where(
+            IntranetMember.tenant_id == tid, IntranetMember.email == email))).scalars().all()
+        return rows, members
+
+
+async def _callback_claims(monkeypatch, *, tid, **claims):
+    async def fake_exchange(client_id, client_secret, code, redirect_uri):
+        return {"id_token": _id_token(**claims)}
+    monkeypatch.setattr(google_auth, "exchange_code", fake_exchange)
+    state = make_capability("google_signin", minutes=15, tid=str(tid))
+    async with _client() as c:
+        return await c.get(f"/api/v1/auth/google/callback?code=x&state={state}",
+                           follow_redirects=False)
+
+
+async def test_a_verified_address_at_the_domain_is_created_once_and_signed_in(monkeypatch):
+    tid, role_id = await _join_tenant("join-once")
+    email = "casey.agent@liveutah.com"
+    first = await _callback_claims(monkeypatch, tid=tid, email="Casey.Agent@LiveUtah.com",
+                                   name="Casey Agent")
+    assert "#google_token=" in first.headers["location"], first.headers["location"]
+    second = await _callback_claims(monkeypatch, tid=tid, email=email, name="Someone Else")
+    assert "#google_token=" in second.headers["location"]
+
+    users, members = await _users(tid, email)
+    assert len(users) == 1 and len(members) == 1
+    user, member = users[0], members[0]
+    assert user.status == "active" and user.role == "member"
+    assert user.invite_held is False and user.password_hash is None
+    assert user.tab_access == []
+    assert user.name == "Casey Agent"
+    assert member.role_id == role_id and member.status == "Active"
+    assert member.auth_source == "SSO" and member.user_id == user.id
+    assert member.agent_email is None and member.agent_links is None
+    from app.services.member_identity import addresses
+    assert addresses(member) == [email]
+    async with SessionLocal() as s:
+        role = await s.get(IntranetRole, role_id)
+        audits = (await s.execute(select(AuditLog).where(
+            AuditLog.tenant_id == tid, AuditLog.action == "user.auto_provisioned"))).scalars().all()
+    assert role.key == "buyer_agent" and role.is_leadership is False
+    assert len(audits) == 1
+
+
+async def test_the_wrong_domain_a_subdomain_and_an_unverified_address_are_refused(monkeypatch):
+    tid, _ = await _join_tenant("join-refuse")
+    for claims in (
+        {"email": "a@gmail.com"},
+        {"email": "a@mail.liveutah.com"},
+        {"email": "a@liveutah.com.evil.com"},
+        {"email": "a@notliveutah.com"},
+        {"email": "a@liveutah.com", "email_verified": False},
+    ):
+        r = await _callback_claims(monkeypatch, tid=tid, **claims)
+        assert "google_error=" in r.headers["location"], claims
+        assert "google_token=" not in r.headers["location"]
+        email = claims["email"].lower()
+        users, members = await _users(tid, email)
+        assert users == [] and members == [], claims
+
+
+async def test_require_hd_refuses_a_missing_or_different_workspace_domain(monkeypatch):
+    tid, _ = await _join_tenant("join-hd", require_hd=True)
+    missing = await _callback_claims(monkeypatch, tid=tid, email="a@liveutah.com")
+    other = await _callback_claims(monkeypatch, tid=tid, email="b@liveutah.com", hd="gmail.com")
+    assert "google_error=no_account" in missing.headers["location"]
+    assert "google_error=no_account" in other.headers["location"]
+    assert (await _users(tid, "a@liveutah.com"))[0] == []
+    assert (await _users(tid, "b@liveutah.com"))[0] == []
+    ok = await _callback_claims(monkeypatch, tid=tid, email="c@liveutah.com", hd="liveutah.com")
+    assert "#google_token=" in ok.headers["location"]
+    users, _ = await _users(tid, "c@liveutah.com")
+    assert len(users) == 1
+
+
+async def test_a_disabled_account_and_a_removed_roster_entry_are_left_alone(monkeypatch):
+    tid, role_id = await _join_tenant("join-existing")
+    async with SessionLocal() as s:
+        other = IntranetRole(tenant_id=tid, key="listing_agent", name="Listing Agent",
+                             sort=2, is_leadership=False)
+        s.add(other)
+        await s.flush()
+        kept = User(tenant_id=tid, email="kept@liveutah.com", name="Kept", password_hash=None,
+                    role="member", status="active", tab_access=["books"], token_version=3)
+        s.add(kept)
+        await s.flush()
+        s.add(IntranetMember(tenant_id=tid, user_id=kept.id, role_id=other.id,
+                             full_name="Kept", email="kept@liveutah.com",
+                             auth_source="Manual", status="Active"))
+        s.add(User(tenant_id=tid, email="gone@liveutah.com", name="Gone", password_hash="x",
+                   role="member", status="disabled", tab_access=[], token_version=4))
+        s.add(IntranetMember(tenant_id=tid, role_id=role_id, full_name="Removed",
+                             email="removed@liveutah.com", auth_source="SSO", status="Removed"))
+        held = User(tenant_id=tid, email="held@liveutah.com", name="Held", password_hash=None,
+                    role="member", status="invited", tab_access=[], token_version=0,
+                    invite_held=True)
+        s.add(held)
+        await s.commit()
+        kept_id, other_id = kept.id, other.id
+
+    signed = await _callback_claims(monkeypatch, tid=tid, email="kept@liveutah.com", name="New Name")
+    assert "#google_token=" in signed.headers["location"]
+    refused = await _callback_claims(monkeypatch, tid=tid, email="gone@liveutah.com")
+    removed = await _callback_claims(monkeypatch, tid=tid, email="removed@liveutah.com")
+    held_r = await _callback_claims(monkeypatch, tid=tid, email="held@liveutah.com")
+    assert "google_error=no_account" in refused.headers["location"]
+    assert "google_error=no_account" in removed.headers["location"]
+    assert "google_error=no_account" in held_r.headers["location"]
+
+    async with SessionLocal() as s:
+        kept = await s.get(User, kept_id)
+        member = (await s.execute(select(IntranetMember).where(
+            IntranetMember.tenant_id == tid,
+            IntranetMember.email == "kept@liveutah.com"))).scalar_one()
+        gone = (await s.execute(select(User).where(
+            User.tenant_id == tid, User.email == "gone@liveutah.com"))).scalar_one()
+        roster = (await s.execute(select(IntranetMember).where(
+            IntranetMember.tenant_id == tid,
+            IntranetMember.email == "removed@liveutah.com"))).scalar_one()
+        held_user = (await s.execute(select(User).where(
+            User.tenant_id == tid, User.email == "held@liveutah.com"))).scalar_one()
+        made = (await s.execute(select(User).where(
+            User.tenant_id == tid, User.email == "removed@liveutah.com"))).scalar_one_or_none()
+    assert kept.name == "Kept" and kept.tab_access == ["books"] and kept.token_version == 3
+    assert member.role_id == other_id and member.auth_source == "Manual"
+    assert gone.status == "disabled" and gone.token_version == 4 and gone.password_hash == "x"
+    assert roster.status == "Removed" and roster.role_id == role_id and made is None
+    assert held_user.status == "invited" and held_user.invite_held is True
+
+
+async def test_another_workspace_does_not_auto_join_and_a_full_plan_refuses(monkeypatch):
+    tid, _ = await _join_tenant("join-here")
+    other = await _choose(domains=[])  # springb, auto-join off
+    email = "only-here@liveutah.com"
+    there = await _callback_claims(monkeypatch, tid=other, email=email)
+    assert "google_error=no_account" in there.headers["location"]
+    assert (await _users(other, email))[0] == []
+    here = await _callback_claims(monkeypatch, tid=tid, email=email, name="Only Here")
+    assert "#google_token=" in here.headers["location"]
+    assert len((await _users(tid, email))[0]) == 1
+    assert (await _users(other, email))[0] == []
+
+    full, _ = await _join_tenant("join-full", plan="team")
+    async with SessionLocal() as s:
+        for i in range(5):
+            s.add(User(tenant_id=full, email=f"seat{i}@join-full.test", name="Seat",
+                       role="member", status="active", tab_access=[], token_version=0))
+        await s.commit()
+    refused = await _callback_claims(monkeypatch, tid=full, email="sixth@liveutah.com")
+    assert "google_error=seats" in refused.headers["location"], refused.headers["location"]
+    assert (await _users(full, "sixth@liveutah.com"))[0] == []
+
+
+async def test_a_leadership_or_admin_role_does_not_receive_new_people(monkeypatch):
+    lead, _ = await _join_tenant("join-lead", leadership=True)
+    admin, _ = await _join_tenant("join-admin", console="Full")
+    for tid, email in ((lead, "a@liveutah.com"), (admin, "b@liveutah.com")):
+        r = await _callback_claims(monkeypatch, tid=tid, email=email)
+        assert "google_error=no_account" in r.headers["location"], email
+        assert (await _users(tid, email))[0] == []
+
+
+async def test_two_first_logins_at_once_create_one_account(monkeypatch):
+    import asyncio
+
+    tid, _ = await _join_tenant("join-race")
+    email = "race@liveutah.com"
+
+    async def once():
+        return await _callback_claims(monkeypatch, tid=tid, email=email, name="Race")
+
+    results = await asyncio.gather(once(), once())
+    assert all("#google_token=" in r.headers["location"] for r in results), \
+        [r.headers["location"] for r in results]
+    users, members = await _users(tid, email)
+    assert len(users) == 1 and len(members) == 1
+    subs = {read_token(r.headers["location"].split("#google_token=")[1])["sub"] for r in results}
+    assert subs == {str(users[0].id)}
