@@ -28,16 +28,16 @@ Not cleared, and still on the profile until someone edits it in the console:
 
 Downgrade does not put the filler back.
 
-Revision ID: 0115_clear_who_quotes
-Revises: 0114_home_onboarding
+Revision ID: 0116_clear_who_quotes
+Revises: 0115_launchpad_home
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0115_clear_who_quotes"
-down_revision: Union[str, None] = "0114_home_onboarding"
+revision: str = "0116_clear_who_quotes"
+down_revision: Union[str, None] = "0115_launchpad_home"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

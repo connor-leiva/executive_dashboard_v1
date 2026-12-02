@@ -1,4 +1,4 @@
-"""Migration 0115 — clear the mockup's Who's Who lines on Utah Life, and nowhere else.
+"""Migration 0116 — clear the mockup's Who's Who lines on Utah Life, and nowhere else.
 
 The quote and the three leadership lines are nulled. The person row stays, and so
 does every other field on it. The same quote on another tenant is left alone.
@@ -6,7 +6,7 @@ A second run finds nothing left to clear.
 """
 import sqlalchemy as sa
 
-MIGRATION = "alembic/versions/0115_clear_who_quotes.py"
+MIGRATION = "alembic/versions/0116_clear_who_quotes.py"
 UTAH = "db508d6d-dcc5-4a28-8dab-7822e2547d31"
 OTHER = "11111111-1111-1111-1111-111111111111"
 BIO = (
@@ -20,7 +20,7 @@ def _module():
     import importlib.util
     from pathlib import Path
     path = Path(__file__).resolve().parents[1] / MIGRATION
-    spec = importlib.util.spec_from_file_location("mig0115", path)
+    spec = importlib.util.spec_from_file_location("mig0116", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
