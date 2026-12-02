@@ -3,10 +3,10 @@
 
 .ut-hm,
 .ut-f30 {
-  width: min(1100px, 100%);
+  width: min(1180px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 32px;
 }
 
 /* The page head: date or group, the title, the intro, and actions on the right. */
@@ -37,8 +37,8 @@
 .ut-hm-outline.ut-button.secondary:hover { border-color: var(--ink); }
 
 /* Rows: a wide column for a main section, a narrow one for the small sections beside it. */
-.ut-hm-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 22px; }
-.ut-hm-col { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.ut-hm-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 24px 32px; }
+.ut-hm-col { min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 .ut-hm-col.main { flex: 2 1 480px; }
 .ut-hm-col.side { flex: 1 1 280px; }
 .ut-hm-row.flat .ut-hm-col.side { flex: 1 1 260px; }
@@ -52,6 +52,11 @@
   border-radius: var(--r);
   color: var(--body);
 }
+/* NO CARD (the approved Home layout): a hairline above and the content on the page itself. Used
+   by the small blocks beside a main card, so the cards that remain are the ones worth a frame. */
+.ut-hm-flat { border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; gap: 12px; color: var(--body); }
+.ut-hm-flat > .ut-hm-link:last-child { margin-top: auto; }
+.ut-hm-flat .ut-hm-head > span:not(.ut-eb) { font-size: 13px; color: var(--muted); }
 .ut-hm-pad { padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
 .ut-hm-pad-x { padding-left: 24px; padding-right: 24px; }
 .ut-hm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; }
@@ -110,37 +115,45 @@
 .ut-hm-count span { color: var(--muted); }
 .ut-hm-next strong { font-weight: 600; color: var(--ink); }
 
-/* My numbers */
+/* My numbers: a strip on the page, not four cards. Hairline rules above and below, a divider
+   between figures, 36px tabular numerals. The box-shadow draws the dividers so a wrapped row gets
+   its own rule and the first column gets none (the strip clips what falls outside it). */
 .ut-hm-numbers { display: flex; flex-direction: column; gap: 12px; }
-.ut-hm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
-.ut-hm-stat { padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
-.ut-hm-stat > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
-.ut-hm-src {
-  padding: 2px 7px;
-  border: 1px solid var(--line);
-  border-radius: var(--rs);
-  font-family: var(--font-label);
-  font-size: 10px;
-  letter-spacing: var(--label-track, .14em);
-  text-transform: var(--label-case);
+.ut-hm-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
-.ut-hm-stat strong {
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -.02em;
-  color: var(--ink);
-}
-.ut-hm-stat > span:last-child { font-size: 12.5px; color: var(--muted); }
-button.ut-hm-stat {
+.ut-hm-stat {
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font: inherit;
   color: inherit;
   text-align: left;
-  width: 100%;
   cursor: pointer;
 }
-button.ut-hm-stat:hover { border-color: var(--ink); }
+.ut-hm-stat:first-child { padding-left: 0; }
+.ut-hm-stat > span { font-size: 13px; color: var(--muted); }
+.ut-hm-stat strong {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.ut-hm-stat:hover strong { color: var(--deep); }
+.ut-hm-stat:focus-visible { outline: 2px solid var(--bar); outline-offset: -2px; }
+.ut-hm-gap { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 20px 0; display: flex; flex-direction: column; gap: 6px; }
 button.ut-hm-link {
   font: inherit;
   background: none;
@@ -158,6 +171,7 @@ button.ut-hm-link {
   line-height: 1.25;
 }
 .ut-hm-gap strong { font-weight: 600; color: var(--ink); }
+.ut-hm-first30 .ut-hm-focus { margin: 0; color: var(--ink); }
 .ut-hm-gap p { margin: 0; color: var(--muted); }
 
 /* Needs you today */
@@ -192,19 +206,6 @@ a.ut-hm-lead:hover { background: var(--wash); }
 .ut-hm-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ut-hm-who strong { font-weight: 600; color: var(--ink); }
 .ut-hm-who span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ut-hm-chip {
-  flex: 0 0 auto;
-  padding: 4px 11px;
-  border-radius: var(--rb);
-  border: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-}
-.ut-hm-chip.new_lead { background: var(--brand); border-color: var(--brand); color: var(--onbrand); }
-.ut-hm-chip.overdue { background: var(--ink); border-color: var(--ink); color: var(--onink); }
-.ut-hm-chip.due_today { background: var(--soft); border-color: var(--soft); color: var(--deep); }
 .ut-hm-foot {
   margin-top: auto;
   padding: 12px 24px;
@@ -225,8 +226,29 @@ a.ut-hm-lead:hover { background: var(--wash); }
   color: var(--ink);
 }
 
-/* Quick launch. Two columns in the side card, one when the card itself is a phone width. */
-.ut-hm-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Today's blocks, under the count. */
+.ut-hm-blocks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
+.ut-hm-blocks li { min-height: 36px; padding: 6px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.ut-hm-blocks li > span:nth-child(2) { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink); }
+.ut-hm-blocks li > span:nth-child(3) { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ut-hm-blocks li.done > span:nth-child(2) { color: var(--muted); }
+.ut-hm-tick {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--muted);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ut-hm-tick svg { opacity: 0; }
+.ut-hm-blocks li.done .ut-hm-tick { border-color: var(--bar); background: var(--bar); }
+.ut-hm-blocks li.done .ut-hm-tick svg { opacity: 1; }
+
+/* Quick launch. Two columns of plain rows, one when the block itself is a phone width. */
+.ut-hm-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0 -8px; }
 @media (max-width: 420px) {
   .ut-hm-tools { grid-template-columns: 1fr; }
 }
@@ -256,39 +278,43 @@ a.ut-hm-lead:hover { background: var(--wash); }
 .ut-hm-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .ut-hm-byline > span:last-child { font-size: 12px; color: var(--faint); }
 
-/* This Week. Ink ground, the same one the rail uses, so the week's list reads as a schedule. */
-.ut-hm-week { background: var(--ink); color: var(--onink); border-color: var(--ink); }
-.ut-hm-week h2 { color: var(--onink); }
-.ut-hm-week-row {
+/* This Week: a column per day. The same hairline trick as the numbers strip, so a wrapped row
+   of days still has its rules. Today sits on the wash; days that have passed step back. */
+.ut-hm-week { overflow: hidden; }
+.ut-hm-week-head { padding: 20px 24px 16px; }
+.ut-hm-week-head > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ut-hm-week h2 { color: var(--ink); }
+.ut-hm-week-head > div > span { font-size: 13px; color: var(--muted); }
+.ut-hm-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  overflow: hidden;
+  border-top: 1px solid var(--hair);
+}
+.ut-hm-day {
+  min-width: 0;
+  padding: 14px 18px 18px;
+  box-shadow: -1px 0 0 var(--hair), 0 -1px 0 var(--hair);
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 9px 0;
-  border-top: 1px solid var(--dark-line);
-  color: inherit;
-  text-decoration: none;
+  flex-direction: column;
+  gap: 10px;
 }
-a.ut-hm-week-row:hover { opacity: .8; }
-.ut-hm-week-day {
-  width: 32px;
-  flex: 0 0 32px;
-  font-family: var(--font-label);
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--rail-text);
-}
-.ut-hm-week-title { flex: 1; min-width: 0; font-size: 14px; }
-.ut-hm-week-time {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--rail-dim);
-  white-space: nowrap;
-}
+.ut-hm-day.today { background: var(--wash); }
+.ut-hm-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.ut-hm-day.today .ut-hm-day-head .ut-eb { color: var(--deep); }
+.ut-hm-today { padding: 2px 8px; border-radius: var(--rb); background: var(--brand); color: var(--onbrand); font-size: 11px; font-weight: 600; }
+.ut-hm-event { display: flex; flex-direction: column; gap: 1px; color: inherit; text-decoration: none; }
+.ut-hm-event > span:first-child { font-size: 13.5px; font-weight: 500; line-height: 1.3; color: var(--ink); }
+.ut-hm-event > span:nth-child(2) { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ut-hm-day.past .ut-hm-event > span:first-child { color: var(--muted); }
+a.ut-hm-event:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.ut-hm-none { font-size: 13px; color: var(--muted); }
+.ut-hm-more { font-size: 12.5px; font-weight: 600; color: var(--deep); text-decoration: none; }
+a.ut-hm-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ut-hm-week-foot { display: none; margin-top: 0; }
 .ut-hm-tool {
-  min-height: 46px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
+  min-height: 44px;
+  padding: 6px 8px;
   border-radius: var(--rs);
   display: flex;
   align-items: center;
@@ -296,24 +322,8 @@ a.ut-hm-week-row:hover { opacity: .8; }
   color: var(--ink);
   text-decoration: none;
 }
-a.ut-hm-tool:hover { border-color: var(--ink); }
+a.ut-hm-tool:hover { background: var(--card); }
 .ut-hm-tool.muted { color: var(--muted); }
-.ut-hm-tool-mark {
-  position: relative;
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--rs);
-  background: var(--ink);
-  color: var(--onink);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
-  overflow: hidden;
-}
-.ut-hm-tool-mark span { position: absolute; inset: 0; background: #fff center / 80% no-repeat; }
 .ut-hm-tool-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
 
 /* ─── Your first 30 days (board First30) ───────────────────────────────────────────────────── */
@@ -397,4 +407,10 @@ a.ut-hm-tool:hover { border-color: var(--ink); }
   .ut-f30-aside { max-width: none; }
   .ut-f30-progress { flex: 1 1 100%; }
   .ut-hm-lead { padding: 10px 18px; }
+  .ut-hm-stat,
+  .ut-hm-stat:first-child { padding: 16px 0; }
+  .ut-hm-week-head { padding: 18px 18px 14px; }
+  /* A phone shows today and what is next (board Home, Mobile). */
+  .ut-hm-day:not(.m) { display: none; }
+  .ut-hm-week-foot { display: block; padding: 12px 18px; }
 }

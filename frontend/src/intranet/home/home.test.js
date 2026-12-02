@@ -4,15 +4,15 @@ import test from "node:test";
 import {
   continueCourse, experiencedCourse, firstName, greeting, homeRows, homeSectionVisible,
   leadershipPosts, onboardingSteps, onboardingSummary, postDate, quickTools, requiredTraining,
-  thisWeekItems, wtdToday,
+  eventTitle, normalizeTitle, thisWeek, thisWeekItems, wtdBlocks, wtdToday,
 } from "./home.js";
 
 const at = (h) => new Date(2026, 0, 5, h, 0);
 
 test("the greeting follows the viewer's clock and uses a first name only", () => {
-  assert.equal(greeting(at(8)), "Good morning");
-  assert.equal(greeting(at(13)), "Good afternoon");
-  assert.equal(greeting(at(19)), "Good evening");
+  assert.equal(greeting(at(8)), "Good Morning");
+  assert.equal(greeting(at(13)), "Good Afternoon");
+  assert.equal(greeting(at(19)), "Good Evening");
   assert.equal(firstName({ name: "Jace Gillies" }), "Jace");
   assert.equal(firstName({ email: "jace@example.test" }), "jace");
   assert.equal(firstName({}), "");
@@ -95,14 +95,16 @@ test("leadership and this week use real rows only, and disappear when there are 
     ] }],
     wtd: { run: { blocks: [{ key: "b1", title: "Prospecting", minutes: 25 }, { key: "b2", title: " " }] } },
   } };
-  const week = thisWeekItems(config, wednesday);
+  const week = thisWeekItems(config);
+  // Team events only: today's Win the Day blocks are the member's own day, shown in their section.
   assert.deepEqual(week.map((item) => [item.day, item.title, item.time]), [
     ["Tue", "Contracts clinic", "9:00am"],
-    ["Wed", "Prospecting", "25 min"],
     ["Thu", "Contracts clinic", "9:00am"],
   ]);
   assert.equal(week[0].href, "/training/c1/l1");
-  assert.equal(week[1].href, "/wtd");
+  assert.deepEqual(wtdBlocks(config, { blocks: { b1: true } }), {
+    blocks: [{ key: "b1", title: "Prospecting", minutes: 25, done: true }], planned: 25,
+  });
   assert.deepEqual(thisWeekItems({ content: {} }, wednesday), []);
   assert.equal(homeSectionVisible("leadership", {}), false);
   assert.equal(homeSectionVisible("this_week", { content: {} }, wednesday), false);
@@ -121,4 +123,106 @@ test("an experienced home offers the course in progress, not an unstarted onboar
   assert.equal(experiencedCourse(courses, { o1: true }).course.id, "old");
   assert.equal(experiencedCourse(courses, { o1: true }).mode, "resume");
   assert.equal(experiencedCourse(courses, { n1: true, o1: true, o2: true }), null);
+});
+
+/* ─── this week: dedupe, days, caps ───────────────────────────────────────────────────────── */
+
+const live = (id, title, meets) => ({ id, kind: "live", title, meets });
+const weekConfig = (...courses) => ({ content: { courses: courses.map((lessons, i) => ({ id: `c${i + 1}`, lessons })) } });
+
+test("a title is normalized: the verb, case, punctuation and '&' for 'and' do not make a new event", () => {
+  assert.equal(eventTitle("Attend: Growth Circle"), "Growth Circle");
+  assert.equal(eventTitle("Participate: Team Led Role-Play"), "Team Led Role-Play");
+  assert.equal(eventTitle("Attendance Policy"), "Attendance Policy");
+  assert.equal(normalizeTitle("Attend: Script & Role Play"), normalizeTitle("attend: script and role-play"));
+  assert.equal(normalizeTitle("Script & Role Play"), "scriptandroleplay");
+  assert.notEqual(normalizeTitle("Team Led Role-Play"), normalizeTitle("Script & Role Play"));
+});
+
+test("a recurring event listed in two courses is one event: same day, same time, same title", () => {
+  // The week from the screenshot that prompted this (reference/this-week-too-long.png).
+  const config = weekConfig(
+    [
+      live("a1", "Attend: Growth Circle", "Mondays and Fridays at 9:15am"),
+      live("a2", "Attend: Winners Circle", "Mondays and Fridays at 9:15am"),
+      live("a3", "Attend: Script & Role Play", "Tuesdays at 9:30am"),
+      live("a4", "Participate: Team Led Role-Play", "Tuesdays at 9:30am"),
+      live("a5", "Attend: High Performance Sales Training", "Wednesdays at 8:30am"),
+      live("a6", "Attend: Team Meeting", "Wednesdays at 11:00am"),
+      live("a7", "Attend: PLACE All Partner Call", "Fridays at 10:00am"),
+    ],
+    [
+      live("b1", "Attend: Winners Circle", "Mondays and Fridays at 9:15am"),
+      live("b2", "Attend: Script and Role Play", "Tuesdays at 9:30am"),
+      live("b3", "Attend: Team Meeting", "Wednesdays at 11:00am"),
+      live("b4", "Attend: PLACE All Partner Call", "Fridays at 10:00am"),
+    ],
+  );
+  const items = thisWeekItems(config);
+  assert.deepEqual(items.map((item) => [item.day, item.title, item.time]), [
+    ["Mon", "Growth Circle", "9:15am"],
+    ["Mon", "Winners Circle", "9:15am"],
+    ["Tue", "Script & Role Play", "9:30am"],
+    ["Tue", "Team Led Role-Play", "9:30am"],
+    ["Wed", "High Performance Sales Training", "8:30am"],
+    ["Wed", "Team Meeting", "11:00am"],
+    ["Fri", "Growth Circle", "9:15am"],
+    ["Fri", "Winners Circle", "9:15am"],
+    ["Fri", "PLACE All Partner Call", "10:00am"],
+  ]);
+  // The first copy keeps its link.
+  assert.equal(items.find((item) => item.title === "Team Meeting").href, "/training/c1/a6");
+});
+
+test("the same title at another time, or on another day, is a different event", () => {
+  const items = thisWeekItems(weekConfig([
+    live("x1", "Team Meeting", "Wednesdays at 11:00am"),
+    live("x2", "Team Meeting", "Wednesdays at 2:00pm"),
+    live("x3", "Team Meeting", "Thursdays at 11:00am"),
+    live("x4", "Team Meeting", "Wednesdays"),
+    live("x5", "TEAM MEETING", "Wednesdays"),
+  ]));
+  assert.deepEqual(items.map((item) => [item.day, item.time]), [
+    ["Wed", "11:00am"], ["Wed", "2:00pm"], ["Wed", ""], ["Thu", "11:00am"],
+  ]);
+});
+
+test("the week is grouped by day, capped per day with the rest counted, and today is marked", () => {
+  const config = weekConfig([
+    live("m1", "One", "Mondays at 8am"), live("m2", "Two", "Mondays at 9am"),
+    live("m3", "Three", "Mondays at 10am"), live("m4", "Four", "Mondays at 11am"),
+    live("m5", "Five", "Mondays at 1pm"),
+    live("f1", "Friday Call", "Fridays at 10am"),
+  ]);
+  const wednesday = new Date(2026, 11, 2, 9, 0);
+  const week = thisWeek(config, wednesday);
+  assert.deepEqual(week.days.map((day) => day.label), ["Mon 30", "Tue 1", "Wed 2", "Thu 3", "Fri 4"]);
+  assert.equal(week.range, "Nov 30 to Dec 4");
+  assert.equal(week.total, 6);
+  const [mon, tue, wed, , fri] = week.days;
+  assert.deepEqual(mon.events.map((event) => event.title), ["One", "Two", "Three"]);
+  assert.equal(mon.more, 2);
+  assert.equal(mon.past, true);
+  assert.equal(tue.count, 0);
+  assert.equal(tue.more, 0);
+  assert.equal(wed.today, true);
+  assert.equal(fri.more, 0);
+  // A phone shows today and what is next: Monday has passed, so Friday is all there is.
+  assert.deepEqual(week.days.filter((day) => day.mobile).map((day) => day.key), ["Fri"]);
+  // The cap is a setting, and never below one.
+  assert.equal(thisWeek(config, wednesday, 1).days[0].more, 4);
+  assert.equal(thisWeek(config, wednesday, 0).days[0].events.length, 3);
+});
+
+test("a weekend day has a column only when something is on it", () => {
+  const sunday = new Date(2026, 11, 6, 9, 0);
+  const none = thisWeek(weekConfig([live("w1", "Team Meeting", "Wednesdays at 11am")]), sunday);
+  assert.deepEqual(none.days.map((day) => day.key), ["Mon", "Tue", "Wed", "Thu", "Fri"]);
+  // The week Sunday closes is the one that began the Monday before.
+  assert.equal(none.days[0].label, "Mon 30");
+  const open = thisWeek(weekConfig([live("s1", "Open House Tour", "Saturdays at 10am")]), sunday);
+  assert.deepEqual(open.days.map((day) => day.key), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+  assert.equal(open.range, "Nov 30 to Dec 5");
+  // Nothing is left this week, so a phone shows the last days that had something.
+  assert.deepEqual(open.days.filter((day) => day.mobile).map((day) => day.key), ["Sat"]);
 });
