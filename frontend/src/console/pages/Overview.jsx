@@ -62,7 +62,12 @@ export default function Overview({
         {!setupTasksLoading && !setupTasksError && !setupItems.length ? <EmptyState title={COPY.emptySetup} /> : null}
         <div className="setup-list">
           {setupItems.map((task) => {
-            const complete = Boolean(task.completed_at);
+            const ticked = Boolean(task.completed_at);
+            // Configured counts as done, ticked or not: the same rule the percentage above uses,
+            // so the bar and the rows cannot disagree. Such a row is checked and locked, because
+            // there is nothing for a click to add and unticking it would not make it less true.
+            const configured = task.verifiable && task.satisfied === true;
+            const complete = ticked || configured;
             // A verifiable task whose configuration is absent cannot be ticked -- the server
             // refuses it -- so the box is disabled and says why, rather than letting somebody
             // click it and receive a 422 they have to interpret. A task that cannot be derived
@@ -73,12 +78,13 @@ export default function Overview({
                 <input
                   type="checkbox"
                   checked={complete}
-                  disabled={togglingKey === task.key || blocked}
+                  disabled={togglingKey === task.key || blocked || (configured && !ticked)}
                   onChange={() => onToggleTask(task.key, !complete)}
                 />
                 <span>{task.label}</span>
                 {blocked && <em className="setup-hint">nothing configured yet</em>}
-                {complete && task.satisfied === false && (
+                {configured && !ticked && <em className="setup-hint">configured</em>}
+                {ticked && task.satisfied === false && (
                   /* Ticked, but the configuration behind it has since gone. Said out loud
                      because this is the state the checklist exists to catch. */
                   <em className="setup-hint is-warn">marked done, but not configured</em>

@@ -23,6 +23,7 @@ import {
   usePatchSetupTask,
   usePendingChanges,
   usePreview,
+  useRoles,
   usePublish,
   useSetupTasks,
   useWorkspace,
@@ -258,6 +259,7 @@ function Shell({
   preview,
   previewLoading,
   selectedRole,
+  roleOptions = ROLE_OPTIONS,
   setSelectedRole,
   publishMutation,
   discardMutation,
@@ -294,7 +296,7 @@ function Shell({
           <label className="role-switch">
             <span>{COPY.previewingAs}</span>
             <select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)}>
-              {ROLE_OPTIONS.map((role) => (
+              {roleOptions.map((role) => (
                 <option key={role.key} value={role.key}>{role.label}</option>
               ))}
             </select>
@@ -319,7 +321,7 @@ function Shell({
           </div>
           <div className="preview-status">
             <span>{previewLoading ? COPY.loading : `${tileCount} tiles · ${calendarCount} calendars`}</span>
-            <small>{(ROLE_OPTIONS.find((r) => r.key === selectedRole) || {}).label || selectedRole}</small>
+            <small>{(roleOptions.find((r) => r.key === selectedRole) || {}).label || selectedRole}</small>
           </div>
         </section>
 
@@ -346,7 +348,22 @@ export default function Console() {
   const overviewQuery = useOverview(signedIn);
   const setupTasksQuery = useSetupTasks(signedIn);
   const pendingQuery = usePendingChanges(signedIn);
-  const previewQuery = usePreview(selectedRole, signedIn);
+  /* THE ROLES IN "PREVIEWING AS" ARE THE WORKSPACE'S OWN. The list was five compiled-in keys
+     (buyer_agent, listing_agent, ...), which are one customer's roles: a workspace whose roles
+     are Owner / Manager / Member has none of them, so the preview answered 404 for every choice
+     and the line beside it read "0 tiles · 0 calendars" whatever the workspace held. The
+     compiled-in list remains only as the fallback while the roles are loading. */
+  const rolesQuery = useRoles(signedIn);
+  const roleOptions = useMemo(() => {
+    const rows = rolesQuery.data?.items || [];
+    return rows.length ? rows.map((role) => ({ key: role.key || role.id, label: role.name })) : ROLE_OPTIONS;
+  }, [rolesQuery.data]);
+  const roleKnown = roleOptions.some((role) => role.key === selectedRole);
+  useEffect(() => {
+    if (rolesQuery.data && !roleKnown) setSelectedRole(roleOptions[0].key);
+  }, [rolesQuery.data, roleKnown, roleOptions]);
+  // Not asked until the roles have answered, so a role this workspace does not have is never sent.
+  const previewQuery = usePreview(selectedRole, signedIn && Boolean(rolesQuery.data) && roleKnown);
   // So the rail can name the workspace instead of the first customer. GET /console/workspace
   // returns the row directly, not wrapped.
   const workspaceQuery = useWorkspace(signedIn);
@@ -404,6 +421,7 @@ export default function Console() {
         preview={previewQuery.data}
         previewLoading={previewQuery.isLoading}
         selectedRole={selectedRole}
+        roleOptions={roleOptions}
         setSelectedRole={setSelectedRole}
         publishMutation={publishMutation}
         discardMutation={discardMutation}
@@ -426,6 +444,7 @@ export default function Console() {
       preview={previewQuery.data}
       previewLoading={previewQuery.isLoading}
       selectedRole={selectedRole}
+        roleOptions={roleOptions}
       setSelectedRole={setSelectedRole}
       publishMutation={publishMutation}
       discardMutation={discardMutation}
@@ -463,6 +482,7 @@ export default function Console() {
             element={(
               <ToolLaunchpad
                 selectedRole={selectedRole}
+        roleOptions={roleOptions}
                 preview={previewQuery.data}
                 previewLoading={previewQuery.isLoading}
               />
