@@ -12,20 +12,20 @@ export const UTAH_LIFE_SLUG = "utah-life";
 export const BRAND_FOLDER_URL = "https://drive.google.com/drive/folders/1pK55jmQP36MBOKIxLpMz6D9tV5XQUgfw";
 
 export const BRAND_COLORS = [
-  { name: "Dark", hex: "#41484b", use: "Headlines, body copy and logos on Paper or White." },
+  { name: "Dark", hex: "#41484B", use: "Headlines, body copy and logos on Paper or White." },
   { name: "Color", hex: "#395262", use: "The brand blue. Card backs, sign panels and the UL monogram." },
-  { name: "Black", hex: "#171e22", use: "Cover and closing slides. Paper or White text on it." },
-  { name: "White", hex: "#ffffff", use: "Cards, email signatures and reversed logos." },
-  { name: "Paper", hex: "#eae7e6", use: "The warm ground of light pages." },
-  { name: "Accent", hex: "#aecbd4", use: "A highlight, never a ground for body copy." },
+  { name: "Black", hex: "#171E22", use: "Cover and closing slides. Paper or White text on it." },
+  { name: "White", hex: "#FFFFFF", use: "Cards, email signatures and reversed logos." },
+  { name: "Paper", hex: "#EAE7E6", use: "The warm ground of light pages." },
+  { name: "Accent", hex: "#AECBD4", use: "A highlight, never a ground for body copy." },
 ];
 
 export const BRAND_SUPPORT = [
-  { name: "Navy", hex: "#29404f", use: "Text on Accent, sign bands" },
-  { name: "Sky", hex: "#9cbbc5", use: "Status text on Navy bands" },
-  { name: "Steel", hex: "#4a6475", use: "Social icon fill" },
+  { name: "Navy", hex: "#29404F", use: "Text on Accent, sign bands" },
+  { name: "Sky", hex: "#9CBBC5", use: "Status text on Navy bands" },
+  { name: "Steel", hex: "#4A6475", use: "Social icon fill" },
   { name: "Gray", hex: "#757575", use: "Titles and descriptions on White" },
-  { name: "Hairline", hex: "#dad9d8", use: "Rules and dividers" },
+  { name: "Hairline", hex: "#DAD9D8", use: "Rules and dividers" },
 ];
 
 export const BRAND_TYPE = [

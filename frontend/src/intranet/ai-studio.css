@@ -116,7 +116,8 @@
   background: var(--wash);
   border: 1px solid var(--hair);
   border-radius: var(--rs);
-  font-family: var(--font-label);
+  font-family: var(--font-plain-mono);
+  font-variant-ligatures: none;
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink);
@@ -127,7 +128,7 @@
 
 .ut-ai-profile { background: var(--wash); border: 1px solid var(--hair); border-radius: var(--rs); overflow: hidden; }
 .ut-ai-profile > div { padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ut-ai-profile dl { margin: 0; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; font-family: var(--font-label); font-size: 13px; line-height: 1.5; }
+.ut-ai-profile dl { margin: 0; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; font-family: var(--font-plain-mono); font-variant-ligatures: none; font-size: 13px; line-height: 1.5; }
 .ut-ai-profile dl > div { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .ut-ai-profile dt { flex: 0 0 132px; color: var(--muted); }
 .ut-ai-profile dd { flex: 1 1 180px; min-width: 0; margin: 0; color: var(--ink); overflow-wrap: anywhere; }

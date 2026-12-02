@@ -11,6 +11,9 @@
   --t1: 140ms;
   --t2: 200ms;
   --t3: 300ms;
+  /* Text somebody copies or reads letter by letter (a hex code, a line to paste): the system's
+     own monospace, never a brand face that may draw a letter its own way. */
+  --font-plain-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 /* Hover, colour, border and press: 140ms on anything a pointer touches. */
@@ -568,7 +571,19 @@ a:hover > .ut-go { transform: translateX(3px); }
 
 /* ─── brand kit: the design system ────────────────────────────────────────────────────────── */
 .ut-bk { gap: 32px; }
-.ut-bk code { font-family: var(--font-label); font-size: 12px; color: var(--deep); }
+/* A HEX CODE IS READ CHARACTER BY CHARACTER, so it is set in the reader's own plain monospace and
+   in capitals (the data is). It was in the workspace's label face, whose lowercase f is drawn with a descender
+   (and ligates), so #ffffff read as "#ƒƒƒƒƒƒ". Ligatures and alternates are off for the same
+   reason: nothing here may be redrawn into a different-looking letter. */
+.ut-bk code {
+  font-family: var(--font-plain-mono);
+  font-size: 12px;
+  font-style: normal;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0, "ss01" 0, "salt" 0;
+  letter-spacing: .02em;
+  color: var(--deep);
+}
 .ut-bk-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 20px; border-top: 1px solid var(--line); }
 .ut-bk-nav h2 { font-size: 20px; margin-right: 8px; }
 .ut-bk section { scroll-margin-top: calc(var(--ut-topbar-h) + 12px); }
