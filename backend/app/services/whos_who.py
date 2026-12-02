@@ -259,7 +259,11 @@ def photo_version(key: str) -> str:
 
 
 def card(member, *, role_name: str | None, you: bool) -> dict:
-    """What every place a person appears needs: the agents grid, a leadership card, the band."""
+    """What every place a person appears needs: the agents grid, a leadership card, the band.
+
+    Quote, subtitle, tag and the help line are whatever was saved on the roster. An empty field
+    stays empty — the card does not invent a line of copy when nobody has written one.
+    """
     return {
         "id": str(member.id), "name": member.full_name, "title": member.title or role_name,
         "market": member.market, "headline": member.headline, "tag": member.tag,

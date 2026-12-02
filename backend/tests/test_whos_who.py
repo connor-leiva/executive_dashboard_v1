@@ -154,6 +154,20 @@ def test_volume_reads_as_a_figure_on_a_band():
     assert whos_who.money_short(241_800) == "$242k"
 
 
+def test_a_card_shows_no_quote_unless_one_was_saved():
+    """The band and the leadership card render whatever is stored, and nothing when it is empty.
+    A missing quote is not filled with a line of copy."""
+    from types import SimpleNamespace
+    bare = SimpleNamespace(
+        id="p", full_name="Spring Bengtzen", title="Team Leader", market=None,
+        headline=None, tag=None, help_line=None, quote=None, photo_key=None,
+        photo_focus=None, email="spring@liveutah.com", phone=None, owns_items=None)
+    card = whos_who.card(bare, role_name="Team Leader", you=False)
+    assert card["quote"] is None and card["help_line"] is None and card["tag"] is None
+    bare.quote = "A line she actually wrote."
+    assert whos_who.card(bare, role_name="Team Leader", you=False)["quote"] == "A line she actually wrote."
+
+
 # ── who goes where ─────────────────────────────────────────────────────────────────────────
 
 async def test_everyone_but_the_removed_and_hidden_the_featured_person_once():

@@ -910,6 +910,8 @@ function PeopleTargets() {
       <p className="followup-intro">
         A start date puts somebody on the on-ramp, counted in working days. A number here is their
         own and beats both the on-ramp and the team&rsquo;s. Grey numbers are what applies today.
+        Automatic new-agent home follows that start date, or the day Sisu says they joined, and a
+        closed sale turns it off. Always show and Always hide still win.
       </p>
       {!tallies.length ? <p className="followup-hint">Count a scoreboard row on Today&rsquo;s sheet first.</p> : null}
       {items.length ? (
