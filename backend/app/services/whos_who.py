@@ -23,11 +23,10 @@ from typing import Any
 
 from .wtd_playbook import fill, number_words  # noqa: F401 -- number_words is re-exported for tests
 
-PRONOUNS = {
-    "she": {"bring": "Bring Her", "reach": "Reach Her", "owns": "She Owns"},
-    "he": {"bring": "Bring Him", "reach": "Reach Him", "owns": "He Owns"},
-    "they": {"bring": "Bring Them", "reach": "Reach Them", "owns": "They Own"},
-}
+PRONOUNS = ("she", "he", "they")
+# What the profile's three boxes are called. They used to follow the pronoun ("Bring Her",
+# "She Owns"), which read as mockup copy and said nothing a colleague could act on.
+HEADINGS = {"bring": "Ask about", "reach": "Contact", "owns": "Owns"}
 PLACEMENTS = {"auto", "leadership", "agents", "hidden"}
 STAT_SOURCES = {"manual", "team_size", "sisu_units_ytd", "sisu_volume_ytd"}
 SISU_SOURCES = {"sisu_units_ytd", "sisu_volume_ytd"}
@@ -284,7 +283,7 @@ def profile(member, *, role_name: str | None, you: bool, owned_sops: list[dict])
     return {
         **card(member, role_name=role_name, you=you),
         "bio": member.bio, "bring": member.bring or [], "pronoun": pronoun,
-        "headings": PRONOUNS[pronoun],
+        "headings": HEADINGS,
         "phone": member.phone, "email": email, "office": member.office,
         "message_url": member.message_url or (f"mailto:{email}" if email else None),
         "owns_items": [

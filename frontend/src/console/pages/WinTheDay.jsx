@@ -848,10 +848,12 @@ function NumbersSection({ playbook }) {
 function PersonRow({ person, tallies }) {
   const save = usePatchWtdPerson();
   const [started, setStarted] = useState(person.started_on || "");
+  const [home, setHome] = useState(person.home_onboarding || "auto");
   const [goals, setGoals] = useState(person.wtd_goals || {});
   const [note, setNote] = useState("");
   useEffect(() => {
     setStarted(person.started_on || "");
+    setHome(person.home_onboarding || "auto");
     setGoals(person.wtd_goals || {});
   }, [person]);
   async function submit(event) {
@@ -859,7 +861,9 @@ function PersonRow({ person, tallies }) {
     setNote("");
     try {
       const clean = Object.fromEntries(Object.entries(goals).filter(([, v]) => v !== null && v !== ""));
-      await save.mutateAsync({ memberId: person.id, body: { started_on: started || null, wtd_goals: clean } });
+      await save.mutateAsync({ memberId: person.id, body: {
+        started_on: started || null, wtd_goals: clean, home_onboarding: home,
+      } });
       setNote("Saved");
     } catch (err) {
       setNote(errText(err));
@@ -869,6 +873,13 @@ function PersonRow({ person, tallies }) {
     <tr>
       <th scope="row">{person.name}{person.status !== "Active" ? <small>{` · ${person.status}`}</small> : null}</th>
       <td><input type="date" value={started} onChange={(e) => setStarted(e.target.value)} aria-label={`${person.name}'s start date`} /></td>
+      <td>
+        <select value={home} aria-label={`${person.name}'s new-agent home`} onChange={(e) => setHome(e.target.value)}>
+          <option value="auto">Automatic</option>
+          <option value="show">Always show</option>
+          <option value="hide">Always hide</option>
+        </select>
+      </td>
       {tallies.map((t) => (
         <td key={t.key}>
           <input type="number" min={0} max={10000} value={goals[t.key] ?? ""} placeholder={person.goals_today?.[t.key] ?? ""}
@@ -908,6 +919,7 @@ function PeopleTargets() {
               <tr>
                 <th>Person</th>
                 <th>On-ramp start</th>
+                <th>New-agent home</th>
                 {tallies.map((t) => <th key={t.key}>{t.label}</th>)}
                 <th>Today</th>
                 <th />

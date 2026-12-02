@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  continueCourse, firstName, greeting, homeRows, onboardingSteps, onboardingSummary, quickTools,
-  requiredTraining, wtdToday,
+  continueCourse, experiencedCourse, firstName, greeting, homeRows, onboardingSteps,
+  onboardingSummary, quickTools, requiredTraining, wtdToday,
 } from "./home.js";
 
 const at = (h) => new Date(2026, 0, 5, h, 0);
@@ -66,7 +66,21 @@ test("required training, today's blocks and the first six tools come from the wo
   assert.deepEqual(req.map((r) => [r.course.id, r.p.complete, r.p.total]), [["a", 1, 2]]);
   const config = { content: { wtd: { run: { blocks: [{ key: "x" }, { key: "y" }] } },
     tool_groups: [{ tools: [1, 2, 3, 4].map((n) => ({ key: `t${n}` })) }, { tools: [5, 6, 7].map((n) => ({ key: `t${n}` })) }] } };
-  assert.deepEqual(wtdToday(config, { blocks: { x: true } }), { total: 2, done: 1 });
+  assert.deepEqual(wtdToday(config, { blocks: { x: true } }),
+    { total: 2, done: 1, next: { key: "y" } });
   assert.deepEqual(quickTools(config).map((t) => t.key), ["t1", "t2", "t3", "t4", "t5", "t6"]);
-  assert.deepEqual(wtdToday({}, {}), { total: 0, done: 0 });
+  assert.deepEqual(wtdToday({}, {}), { total: 0, done: 0, next: null });
+});
+
+test("an experienced home offers the course in progress, not an unstarted onboarding course", () => {
+  const courses = [
+    course("camp", ["c1"], { required_for_onboarding: true, published_at: "2026-01-01" }),
+    course("new", ["n1"], { published_at: "2026-11-01" }),
+    course("old", ["o1", "o2"], { published_at: "2026-02-01" }),
+  ];
+  assert.equal(experiencedCourse(courses, {}).course.id, "new");
+  assert.equal(experiencedCourse(courses, {}).mode, "new");
+  assert.equal(experiencedCourse(courses, { o1: true }).course.id, "old");
+  assert.equal(experiencedCourse(courses, { o1: true }).mode, "resume");
+  assert.equal(experiencedCourse(courses, { n1: true, o1: true, o2: true }), null);
 });

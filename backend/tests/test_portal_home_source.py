@@ -21,11 +21,15 @@ def test_home_draws_only_the_sections_the_workspace_shows_in_its_order():
     assert "homeRows(homeSections(appearance))" in HOME
     # Each section is reached only through the render map, keyed by the order's ids.
     for key, component in (("needs_you", "NeedsYouCard"), ("sunburst", "SunburstBanner"),
-                           ("continue", "ContinueCard"), ("first30", "First30Card"),
                            ("numbers", "NumbersSection"), ("wtd", "WtdCard"),
                            ("quick_launch", "QuickLaunchCard")):
         assert re.search(rf"{key}: \(\) => <{component}\b", HOME), key
         assert len(re.findall(rf"<{component}\b", HOME)) == 1, component
+    # Continue learning and Your first 30 days stay in the same slots. A new agent sees them;
+    # an experienced agent sees this week's plan and a course they have actually started.
+    assert "viewer?.new_agent === false" in HOME
+    assert "<ContinueCard" in HOME and "<First30Card" in HOME
+    assert "<ExperiencedLearn" in HOME and "<TodayCard" in HOME
 
 
 def test_a_hidden_needs_you_today_asks_follow_up_boss_nothing():

@@ -25,8 +25,9 @@ import sunburstLogo from "./assets/sunburst-ondark.png";
 import {
   FOLLOW_UP_KINDS,
   NAV_GROUPS,
-  SUNBURST_PROMPTS,
+  SUNBURST_GROUPS,
 } from "./constants.js";
+import DealsDrawer from "./numbers-drawer.jsx";
 import WinTheDay, { EMPTY_DAY } from "./WinTheDay.jsx";
 import WhosWho, { Profile as WhosWhoProfile } from "./WhosWho.jsx";
 import Sops, { Procedure } from "./Sops.jsx";
@@ -218,8 +219,20 @@ function useScopedState(scope, stateKey, initial, ready) {
   // `loaded` gates saving and resets on every read; `seen` is for display and stays true.
   const [loaded, setLoaded] = useState(false);
   const [seen, setSeen] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [reads, setReads] = useState(0);
   const saving = useRef(false);
+  // A click before the read returns used to be thrown away: the response replaced the state,
+  // then the save wrote the empty server copy back. `edit` is how many local changes exist.
+  // A read merges under a change that happened while it was in flight.
+  const edit = useRef(0);
+  const saved = useRef(0);
+
+  const update = useCallback((next) => {
+    edit.current += 1;
+    setSaveError("");
+    setValue(next);
+  }, []);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -229,8 +242,9 @@ function useScopedState(scope, stateKey, initial, ready) {
     if (!API_BASE) {
       try {
         const raw = window.localStorage.getItem(`intranet:${scope}:${stateKey}`);
-        if (raw) setValue(mergeDeep(initial, JSON.parse(raw)));
-        else setValue(initial);
+        const server = raw ? mergeDeep(initial, JSON.parse(raw)) : initial;
+        const at = edit.current;
+        setValue((current) => (edit.current === at ? server : mergeDeep(server, current)));
       } catch {
         setValue(initial);
       }
@@ -239,10 +253,12 @@ function useScopedState(scope, stateKey, initial, ready) {
       return undefined;
     }
     const attempt = (n) => {
+      const at = edit.current;
       getJSON(`/intranet/state/${scope}?state_key=${encodeURIComponent(stateKey)}`)
         .then((res) => {
           if (!alive) return;
-          setValue(mergeDeep(initial, res.value || {}));
+          const server = mergeDeep(initial, res.value || {});
+          setValue((current) => (edit.current === at ? server : mergeDeep(server, current)));
           setLoaded(true);
           setSeen(true);
         })
@@ -266,22 +282,37 @@ function useScopedState(scope, stateKey, initial, ready) {
   }, [ready]);
 
   useEffect(() => {
-    if (!ready || !loaded) return undefined;
+    if (!ready || !loaded || edit.current === saved.current) return undefined;
+    const generation = edit.current;
     saving.current = true;
     const t = window.setTimeout(() => {
+      const finish = (ok) => {
+        saving.current = false;
+        if (!ok) {
+          setSaveError("Could not save just now. It is still on this page.");
+          return;
+        }
+        if (edit.current === generation) {
+          saved.current = generation;
+          setSaveError("");
+        }
+      };
       if (!API_BASE) {
         try { window.localStorage.setItem(`intranet:${scope}:${stateKey}`, JSON.stringify(value)); } catch { /* storage optional */ }
-        saving.current = false;
+        finish(true);
         return;
       }
       putJSON(`/intranet/state/${scope}`, { state_key: stateKey, timezone: timezone(), value })
-        .catch(() => {})
-        .finally(() => { saving.current = false; });
+        .then(() => finish(true))
+        .catch(() => finish(false));
     }, 350);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      saving.current = false;
+    };
   }, [scope, stateKey, value, ready, loaded]);
 
-  return [value, setValue, seen];
+  return [value, update, seen, saveError];
 }
 
 function AccessState({ title, message, action }) {
@@ -309,9 +340,10 @@ function SourcePill({ children = "SISU" }) {
   return <span className="ut-source-pill">{children}</span>;
 }
 
-function StatCard({ label, value, sub, note, source = "SISU" }) {
+function StatCard({ label, value, sub, note, source = "SISU", onOpen }) {
+  const Tag = onOpen ? "button" : "article";
   return (
-    <article className="ut-stat-card">
+    <Tag className="ut-stat-card" type={onOpen ? "button" : undefined} onClick={onOpen}>
       <div className="ut-stat-top">
         <span>{label}</span>
         <SourcePill>{source}</SourcePill>
@@ -320,14 +352,15 @@ function StatCard({ label, value, sub, note, source = "SISU" }) {
       {sub && <p>{sub}</p>}
       <div className="ut-stat-line" />
       <small>{note}</small>
-    </article>
+    </Tag>
   );
 }
 
 
 /* One set of figures as four cards, a member's or the team's. The same card reads the same field
    either way, which is why `own` and `team` carry the same names. */
-function FigureCards({ figures, numbers, team = null }) {
+function FigureCards({ figures, numbers, team = null, onOpen }) {
+  const open = (key) => onOpen ? () => onOpen(key) : undefined;
   const scope = team ? "Team " : "";
   const pace = numbers.pace_percent;
   const closedNote = team
@@ -342,24 +375,28 @@ function FigureCards({ figures, numbers, team = null }) {
         value={formatNumber(figures.closed_units_ytd)}
         sub={`${formatMoney(figures.closed_volume_ytd)} in volume`}
         note={closedNote}
+        onOpen={open("closed_units")}
       />
       <StatCard
         label={`${scope}Pending`}
         value={formatNumber(figures.pending_units)}
         sub={`${formatMoney(figures.pending_volume)} in volume`}
         note={`Contracts from the last ${numbers.pending_window_days} days`}
+        onOpen={open("pending")}
       />
       <StatCard
         label={`${scope}Appointments Held`}
         value={formatNumber(figures.appointments_held_mtd)}
         sub="Month to date"
         note={`${formatNumber(figures.appointments_held)} in the last ${numbers.window_days} days`}
+        onOpen={open("week")}
       />
       <StatCard
         label={`${scope}GCI YTD`}
         value={formatMoney(figures.gci_ytd)}
         sub="Gross commission income"
         note="Closed sales, before splits"
+        onOpen={open("gci")}
       />
     </section>
   );
@@ -687,11 +724,12 @@ function Numbers({ config, me, canConfigure }) {
   const numbers = config.numbers || DEFAULT_CONFIG.numbers;
   const team = numbers.team;
   const gap = numbers.own ? null : numbersGap(numbers, me, canConfigure);
+  const [open, setOpen] = useState(null);
   return (
     <Page navId="numbers" title="My numbers" subtitle={numbersSubtitle(numbers)}>
       {numbers.own ? (
         <>
-          <FigureCards figures={numbers.own} numbers={numbers} />
+          <FigureCards figures={numbers.own} numbers={numbers} onOpen={(key) => setOpen({ figure: key, scope: "own" })} />
           {/* The team has its own section below, so the goal card does not repeat it. */}
           <GoalSnapshot numbers={{ ...numbers, team: null }} />
         </>
@@ -703,16 +741,22 @@ function Numbers({ config, me, canConfigure }) {
           <p className="ut-note">{gap.body}</p>
         </Panel>
       )}
-      {team ? <TeamProduction team={team} numbers={numbers} /> : null}
+      {team ? (
+        <TeamProduction team={team} numbers={numbers}
+                        onOpen={(key) => setOpen({ figure: key, scope: "team" })}
+                        onAgent={(key, id) => setOpen({ figure: key, scope: "team", agent: id })} />
+      ) : null}
+      <DealsDrawer figure={open?.figure || null} scope={open?.scope || "own"} agent={open?.agent || null}
+                   onClose={() => setOpen(null)} />
     </Page>
   );
 }
 
 /* Everyone else's numbers: the team's totals, then who they came from. */
-function TeamProduction({ team, numbers }) {
+function TeamProduction({ team, numbers, onOpen, onAgent }) {
   return (
     <>
-      <FigureCards figures={team} numbers={numbers} team={team} />
+      <FigureCards figures={team} numbers={numbers} team={team} onOpen={onOpen} />
       <Panel title="By agent" kicker={`${formatNumber(team.by_agent.length)} with activity`}>
         {/* The table scrolls sideways on a phone, so its box takes keyboard focus too. */}
         {team.by_agent.length ? (
@@ -732,10 +776,10 @@ function TeamProduction({ team, numbers }) {
                 {team.by_agent.map((producer) => (
                   <tr key={producer.id}>
                     <th scope="row">{producer.name}</th>
-                    <td>{formatNumber(producer.closed_units_ytd)}</td>
-                    <td>{formatMoney(producer.closed_volume_ytd)}</td>
-                    <td>{formatMoney(producer.gci_ytd)}</td>
-                    <td>{formatNumber(producer.pending_units)}</td>
+                    <td><button type="button" className="ut-cell-button" onClick={() => onAgent?.("closed_units", producer.id)}>{formatNumber(producer.closed_units_ytd)}</button></td>
+                    <td><button type="button" className="ut-cell-button" onClick={() => onAgent?.("closed_volume", producer.id)}>{formatMoney(producer.closed_volume_ytd)}</button></td>
+                    <td><button type="button" className="ut-cell-button" onClick={() => onAgent?.("gci", producer.id)}>{formatMoney(producer.gci_ytd)}</button></td>
+                    <td><button type="button" className="ut-cell-button" onClick={() => onAgent?.("pending", producer.id)}>{formatNumber(producer.pending_units)}</button></td>
                     <td>{formatNumber(producer.appointments_held)}</td>
                   </tr>
                 ))}
@@ -1240,19 +1284,24 @@ function SunburstPage({ config, me, canConfigure }) {
           <button type="submit" className="ut-button primary" disabled={!typed.trim()}>Ask</button>
         </form>
 
-        <div className="ut-sb-cards">
-          {SUNBURST_PROMPTS.map((p) => (
-            <button type="button" className="ut-sb-card" key={p.kind}
-                    onClick={() => open(p.prompt)}>
-              <span className="ut-kicker">{p.kind}</span>
-              <strong>{p.title}</strong>
-              <em>{p.note}</em>
-              <span className="ut-sb-open">
-                {copied === p.prompt ? "Copied — paste it in ↗" : "Open in Sunburst →"}
-              </span>
-            </button>
-          ))}
-        </div>
+        {SUNBURST_GROUPS.map((group) => (
+          <div className="ut-sb-group" key={group.key}>
+            <h3>{group.label}</h3>
+            <div className="ut-sb-cards">
+              {group.prompts.map((p) => (
+                <button type="button" className="ut-sb-card" key={p.title}
+                        onClick={() => open(p.prompt)}>
+                  <span className="ut-kicker">{group.label}</span>
+                  <strong>{p.title}</strong>
+                  <em>{p.note}</em>
+                  <span className="ut-sb-open">
+                    {copied === p.prompt ? "Copied — paste it in ↗" : "Open in Sunburst →"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {!carries ? (
           <p className="ut-note">
@@ -1332,7 +1381,7 @@ export default function IntranetApp() {
   const appearance = boot.config?.workspace?.appearance || {};
   useLanding(ready, appearance, boot.config?.content?.capabilities);
   const day = useMemo(() => todayKey(), []);
-  const [wtd, setWtd] = useScopedState("wtd", day, DEFAULT_WTD, ready);
+  const [wtd, setWtd, , wtdSaveError] = useScopedState("wtd", day, DEFAULT_WTD, ready);
   const [training, setTraining, trainingLoaded] = useScopedState("training", "global", DEFAULT_PROGRESS, ready);
   const [onboarding, setOnboarding, onboardingLoaded] = useScopedState("onboarding", "global", DEFAULT_PROGRESS, ready);
 
@@ -1358,8 +1407,8 @@ export default function IntranetApp() {
       <Routes>
         <Route path="/" element={<Home config={boot.config} wtd={wtd} training={training} trainingLoaded={trainingLoaded} onboarding={onboarding} onboardingLoaded={onboardingLoaded} me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/tools" element={<Tools config={boot.config} canConfigure={boot.canConfigure} />} />
-        <Route path="/wtd" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
-        <Route path="/wtd/:tab" element={<WinTheDay state={wtd} setState={setWtd} config={boot.config} canConfigure={boot.canConfigure} />} />
+        <Route path="/wtd" element={<WinTheDay state={wtd} setState={setWtd} saveError={wtdSaveError} config={boot.config} canConfigure={boot.canConfigure} />} />
+        <Route path="/wtd/:tab" element={<WinTheDay state={wtd} setState={setWtd} saveError={wtdSaveError} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/follow-ups" element={<FollowUpsPage me={boot.me} canConfigure={boot.canConfigure} />} />
         <Route path="/training" element={<Library state={training} loaded={trainingLoaded} config={boot.config} canConfigure={boot.canConfigure} />} />
         <Route path="/training/:courseId" element={<Course state={training} loaded={trainingLoaded} config={boot.config} onStarted={boot.reload} />} />

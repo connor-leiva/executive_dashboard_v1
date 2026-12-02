@@ -70,6 +70,18 @@ def _style() -> str:
     return style if style in ("path", "virtual") else "path"
 
 
+def _s3_config(addressing_style: str):
+    """Same checksum rule as binder storage: R2 rejects default CRC32 checksums on HEAD."""
+    from botocore.config import Config
+    base = {"signature_version": "s3v4", "s3": {"addressing_style": addressing_style},
+            "retries": {"max_attempts": 3}}
+    try:
+        return Config(**base, request_checksum_calculation="when_required",
+                      response_checksum_validation="when_required")
+    except TypeError:
+        return Config(**base)
+
+
 def client():
     """A cached boto3 client. Imported lazily so tests that never touch a bucket don't need a call."""
     global _client, _client_key
@@ -87,16 +99,13 @@ def client():
     if _client is not None and _client_key == key:
         return _client
     import boto3
-    from botocore.config import Config
     _client = boto3.client(
         "s3",
         endpoint_url=_endpoint(),
         aws_access_key_id=access,
         aws_secret_access_key=secret,
         region_name=region or "auto",
-        config=Config(signature_version="s3v4",
-                      s3={"addressing_style": _style() if _dedicated() else "path"},
-                      retries={"max_attempts": 3}),
+        config=_s3_config(_style() if _dedicated() else "path"),
     )
     _client_key = key
     return _client

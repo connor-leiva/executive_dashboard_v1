@@ -41,20 +41,37 @@ def _r2_enabled() -> bool:
                 and settings.R2_ACCESS_KEY_ID and settings.R2_SECRET_ACCESS_KEY)
 
 
+def _r2_config():
+    """S3 client config for R2.
+
+    boto3 1.36 and later attaches a CRC32 checksum to every PutObject. R2 stores the object and
+    then rejects HeadObject for that key, and ``exists()`` treated the rejection as "not there".
+    A photo would save (the row's key was written, the upload answered 200) and every later read
+    would 404. Checksums are sent only when an API requires them, which R2's put, get and head
+    do not. Older botocore builds the client without those two options.
+    """
+    from botocore.config import Config
+    base = {"signature_version": "s3v4", "retries": {"max_attempts": 3}}
+    try:
+        return Config(**base, request_checksum_calculation="when_required",
+                      response_checksum_validation="when_required")
+    except TypeError:
+        return Config(**base)
+
+
 def _r2_client():
     """A cached boto3 S3 client pointed at the R2 endpoint (imported lazily so boto3 is only
     needed when R2 is actually configured)."""
     global _r2_obj
     if _r2_obj is None:
         import boto3
-        from botocore.config import Config
         _r2_obj = boto3.client(
             "s3",
             endpoint_url=f"https://{settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
             aws_access_key_id=settings.R2_ACCESS_KEY_ID,
             aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
             region_name="auto",
-            config=Config(signature_version="s3v4", retries={"max_attempts": 3}))
+            config=_r2_config())
     return _r2_obj
 
 
@@ -118,12 +135,31 @@ def read(storage_ref: str) -> bytes:
         return f.read()
 
 
+def _missing(exc) -> bool:
+    status = int((getattr(exc, "response", None) or {}).get("ResponseMetadata", {}).get("HTTPStatusCode") or 0)
+    code = str((getattr(exc, "response", None) or {}).get("Error", {}).get("Code") or "")
+    return status == 404 or code in ("404", "NoSuchKey", "NotFound")
+
+
 def exists(storage_ref: str) -> bool:
     if _r2_enabled():
+        from botocore.exceptions import ClientError
+        client = _r2_client()
+        bucket = settings.R2_BUCKET
         try:
-            _r2_client().head_object(Bucket=settings.R2_BUCKET, Key=storage_ref)
+            client.head_object(Bucket=bucket, Key=storage_ref)
             return True
-        except Exception:                 # 404 (missing) or any client error -> treat as absent
+        except ClientError as exc:
+            # A 404 is absence. Anything else (a checksum rejection on HEAD, a transient
+            # error) is not: the object may still be readable, which is what a photo needs.
+            if _missing(exc):
+                return False
+        except Exception:
+            return False
+        try:
+            client.get_object(Bucket=bucket, Key=storage_ref, Range="bytes=0-0")
+            return True
+        except Exception:
             return False
     try:
         return os.path.exists(_resolve(storage_ref))

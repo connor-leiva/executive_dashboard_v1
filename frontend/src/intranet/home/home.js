@@ -124,7 +124,27 @@ export function requiredTraining(courses, done) {
 /** Today's blocks from the workspace's own playbook, and how many are done. */
 export function wtdToday(config, wtd) {
   const blocks = config?.content?.wtd?.run?.blocks || [];
-  return { total: blocks.length, done: blocks.filter((b) => wtd?.blocks?.[b.key]).length };
+  const done = blocks.filter((b) => wtd?.blocks?.[b.key]).length;
+  return { total: blocks.length, done, next: blocks.find((b) => !wtd?.blocks?.[b.key]) || null };
+}
+
+/* AN EXPERIENCED AGENT does not get "Start Base Camp". If they are mid-course, that course.
+   Otherwise the newest course that is not the onboarding course and still has lessons left.
+   Nothing when the library has no such course -- Home then leads with today's plan. */
+export function experiencedCourse(courses, done) {
+  const open = (courses || [])
+    .map((course) => ({ course, p: progressOf(course, done) }))
+    .filter((x) => x.p.total > 0 && !x.p.finished && !x.course.required_for_onboarding);
+  const started = open.filter((x) => x.p.started).sort((a, b) => b.p.complete - a.p.complete)[0];
+  if (started) {
+    const { next } = lessonStates(started.course, done);
+    return { ...started, next, mode: "resume" };
+  }
+  const recent = open.slice().sort((a, b) =>
+    String(b.course.published_at || "").localeCompare(String(a.course.published_at || "")))[0];
+  if (!recent) return null;
+  const { next } = lessonStates(recent.course, done);
+  return { ...recent, next, mode: "new" };
 }
 
 /** The first tools the workspace configured, in its own order: Quick launch has no list of its own. */

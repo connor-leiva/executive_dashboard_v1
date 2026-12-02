@@ -456,3 +456,28 @@ async def test_every_number_the_portal_reads_is_one_the_server_sends():
                                  "renamed, rename it here rather than letting this pass empty")
     unsent = sorted(f"{name}.{key}" for name, keys in reads.items() for key in keys - sent[name])
     assert not unsent, f"the portal reads names the server does not send: {unsent}"
+
+
+async def test_a_card_opens_onto_the_deals_it_counted():
+    ws = await _workspace("mndeals", member_email="ada@mndeals.test", agent_email="ada@mndeals.test")
+    await _deal(ws, "closed", status="closed", sale_price=Decimal("400000"), gci=Decimal("12000"),
+                close_date=TODAY, address="10 Oak St", buyer_name="Pat Client")
+    await _deal(ws, "pend", status="pending", sale_price=Decimal("250000"), contract_date=TODAY,
+                address="9 Pending Ave", buyer_name="Pending Person")
+    token = make_token(ws["user_id"], ws["tenant_id"], 0)
+    headers = {"Authorization": f"Bearer {token}", "x-tenant-host": ws["host"]}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as c:
+        closed = await c.get("/api/v1/intranet/numbers/deals", params={"figure": "closed_units"},
+                             headers=headers)
+        pending = await c.get("/api/v1/intranet/numbers/deals", params={"figure": "pending"},
+                              headers=headers)
+        other = await c.get("/api/v1/intranet/numbers/deals", params={"figure": "closed_units",
+                                                                    "scope": "team"},
+                            headers=headers)
+    assert closed.status_code == 200, closed.text
+    assert [row["address"] for row in closed.json()["deals"]] == ["10 Oak St"]
+    assert closed.json()["deals"][0]["client"] == "Pat Client"
+    assert closed.json()["deals"][0]["price"] == 400000
+    assert closed.json()["deals"][0]["gci"] == 12000
+    assert [row["address"] for row in pending.json()["deals"]] == ["9 Pending Ave"]
+    assert other.status_code == 403

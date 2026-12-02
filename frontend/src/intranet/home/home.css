@@ -133,6 +133,30 @@
   color: var(--ink);
 }
 .ut-hm-stat > span:last-child { font-size: 12.5px; color: var(--muted); }
+button.ut-hm-stat {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+button.ut-hm-stat:hover { border-color: var(--ink); }
+button.ut-hm-link {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.ut-hm-focus {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
 .ut-hm-gap strong { font-weight: 600; color: var(--ink); }
 .ut-hm-gap p { margin: 0; color: var(--muted); }
 

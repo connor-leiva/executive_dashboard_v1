@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
@@ -202,4 +202,86 @@ def pace(closed_ytd: int, annual_goal: int | None, today: dt.date | None = None)
     expected = annual_goal * (elapsed / days)
     if expected <= 0:
         return None
+    return int(round((closed_ytd / expected) * 100))
+
+
+# The home cards and the numbers page ask for the rows behind one figure. `week` is the
+# Sunburst line: appointments set, appointments held, and contracts written in the last 7 days.
+DEAL_FIGURES = ("closed_units", "closed_volume", "gci", "pending", "week")
+DEAL_LIMIT = 150
+
+
+def _money(value) -> float | None:
+    if value is None:
+        return None
+    return round(float(value), 2)
+
+
+def _iso(value) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _signals(row: Transaction, today: dt.date) -> list[str]:
+    since = today - dt.timedelta(days=WINDOW_DAYS)
+    out = []
+    if row.appt_set_date and since <= row.appt_set_date <= today:
+        out.append("Appointment set")
+    if row.appt_met_date and since <= row.appt_met_date <= today:
+        out.append("Appointment held")
+    if row.contract_date and since <= row.contract_date <= today:
+        out.append("Contract written")
+    return out
+
+
+def deal_out(row: Transaction, today: dt.date) -> dict:
+    """One transaction, as a drawer row. No email: the address and the client name are the join."""
+    return {
+        "id": str(row.id),
+        "address": row.address or "",
+        "client": row.buyer_name or "",
+        "side": row.side or "",
+        "status": row.status or "",
+        "close_date": _iso(row.close_date),
+        "contract_date": _iso(row.contract_date),
+        "expected_close_date": _iso(row.expected_close_date),
+        "price": _money(row.sale_price),
+        "gci": _money(row.gci),
+        "signals": _signals(row, today),
+    }
+
+
+def _deal_filter(kind: str, today: dt.date):
+    if kind in ("closed_units", "closed_volume", "gci"):
+        return and_(Transaction.status == "closed", Transaction.sale_price > 0,
+                    _within(Transaction.close_date, dt.date(today.year, 1, 1), today))
+    if kind == "pending":
+        return and_(Transaction.status == "pending",
+                    Transaction.contract_date >= today - dt.timedelta(
+                        days=settings.SISU_CURRENT_WINDOW_DAYS))
+    since = today - dt.timedelta(days=WINDOW_DAYS)
+    return or_(
+        _within(Transaction.appt_set_date, since, today),
+        _within(Transaction.appt_met_date, since, today),
+        _within(Transaction.contract_date, since, today),
+    )
+
+
+async def deals_for(s: AsyncSession, tenant_id, today: dt.date, *, kind: str,
+                    agent_id=None, limit: int = DEAL_LIMIT) -> tuple[list[dict], bool]:
+    """The transactions behind one figure, newest first. `truncated` when the cap cut the list.
+
+    The filter is the same one the cards count with, so the drawer adds up to the number on the card
+    (until the cap, which the caller is told about).
+    """
+    order = Transaction.close_date if kind in ("closed_units", "closed_volume", "gci") else (
+        Transaction.contract_date if kind == "pending" else Transaction.updated_at)
+    q = (select(Transaction)
+         .where(Transaction.tenant_id == tenant_id, _deal_filter(kind, today))
+         .order_by(order.desc(), Transaction.address)
+         .limit(limit + 1))
+    if agent_id is not None:
+        q = q.where(Transaction.agent_id == agent_id)
+    rows = (await s.execute(q)).scalars().all()
+    truncated = len(rows) > limit
+    return [deal_out(row, today) for row in rows[:limit]], truncated
     return int(round((closed_ytd / expected) * 100))

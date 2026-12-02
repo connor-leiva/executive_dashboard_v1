@@ -198,14 +198,27 @@ def _home(value) -> dict:
     return out
 
 
+def _days(value, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise AppearanceError(field, "Expected a whole number of days.")
+    if isinstance(value, str) and not value.strip().isdigit():
+        raise AppearanceError(field, "Expected a whole number of days.")
+    days = int(value)
+    if days < 0 or days > 365:
+        raise AppearanceError(field, "Use 0 to 365 days. 0 turns the automatic new-agent home off.")
+    return days
+
+
 def _defaults(value) -> dict:
     value = _obj(value, "defaults")
-    _only(value, ("rail", "landing"), "defaults")
+    _only(value, ("rail", "landing", "onboarding_days"), "defaults")
     out = {}
     if value.get("rail") is not None:
         out["rail"] = _choice(value["rail"], RAIL_DEFAULTS, "defaults.rail")
     if value.get("landing") is not None:
         out["landing"] = _choice(value["landing"], LANDINGS, "defaults.landing")
+    if value.get("onboarding_days") is not None:
+        out["onboarding_days"] = _days(value["onboarding_days"], "defaults.onboarding_days")
     return out
 
 

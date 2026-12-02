@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 
+import DealsDrawer from "./numbers-drawer.jsx";
+
 import sunburstLogo from "./assets/sunburst-ondark.png";
-import { SUNBURST_PROMPTS } from "./constants.js";
+import { SUNBURST_FEATURED } from "./constants.js";
 import { numbersGap } from "./numbers-gap.js";
 
 /* THEIR ACTUAL LOGO, from the design pack -- assets/logos/sunburst-ondark.png, the variant drawn
@@ -74,6 +76,7 @@ export function SunburstBanner({ config, me, canConfigure }) {
   const numbers = config?.numbers || {};
   const own = numbers.own;
   const { url, copied, open } = useSunburst(config);
+  const [week, setWeek] = useState(false);
   // WAS "Last week: 0 appointments set, 0 held, 0 under contract" -- three literal zeroes and an
   // instruction to configure sources, shown to everybody forever. It is their actual week now,
   // and somebody with no figures is told which reason it is instead of shown a row of noughts.
@@ -100,10 +103,14 @@ export function SunburstBanner({ config, me, canConfigure }) {
             ? <button type="button" className="sun-solid" onClick={() => open("")}>Start my check-in</button>
             : <NavLink className="sun-solid" to="/sunburst">Start my check-in</NavLink>}
           <NavLink className="sun-outline" to="/sunburst">All prompts</NavLink>
+          {own ? (
+            <button type="button" className="sun-outline" onClick={() => setWeek(true)}>See last week&apos;s deals</button>
+          ) : null}
         </div>
       </div>
+      <DealsDrawer figure={week ? "week" : null} scope="own" onClose={() => setWeek(false)} />
       <div className="ut-sunburst-prompts">
-        {SUNBURST_PROMPTS.map((p) => (url ? (
+        {SUNBURST_FEATURED.map((p) => (url ? (
           <button type="button" className="sun-prompt" key={p.kind} onClick={() => open(p.prompt)}>
             {p.title}
             {/* The one place the magenta appears on this band, besides a hover border. */}

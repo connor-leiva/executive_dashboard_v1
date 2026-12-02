@@ -27,9 +27,12 @@ def test_ask_is_in_the_top_bar_only_and_settings_in_the_account_menu():
     assert 'to="/settings"' in menu
 
 
-def test_viewing_as_is_one_control():
-    assert SHELL.count('className="ut-viewing"') == 1
-    assert "<select" in SHELL[SHELL.index('className="ut-viewing"'):]
+def test_the_portal_has_no_viewing_as_role_switcher():
+    """The pill was a mockup. It did not change what a member could open, and it showed inside
+    a support view of somebody else. The console keeps its own role preview."""
+    assert 'className="ut-viewing"' not in SHELL
+    assert "Viewing as" not in SHELL
+    assert "photoUrl={config?.viewer?.photo_url}" in SHELL
 
 
 def test_the_rail_collapses_per_person_and_stays_reachable():

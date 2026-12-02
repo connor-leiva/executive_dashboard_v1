@@ -2481,6 +2481,11 @@ async def patch_member(member_id: uuid.UUID, body: dict = Body(...),
     # targets, which must be ones the playbook's scoreboard counts.
     if "started_on" in body:
         row.started_on = _date_value(body, "started_on")
+    if "home_onboarding" in body:
+        choice = str(body.get("home_onboarding") or "auto").strip().lower()
+        if choice not in ("auto", "show", "hide"):
+            _unprocessable("home_onboarding", "Choose automatic, always show, or always hide.")
+        row.home_onboarding = choice
     if "wtd_goals" in body:
         try:
             row.wtd_goals = wtd_playbook.clean_personal_goals(
@@ -5024,6 +5029,7 @@ async def get_wtd_people(p: ConsolePrincipal = Depends(require_console_access),
         goals, phase = wtd_playbook.goals_for(content["numbers"], m.started_on, m.wtd_goals, today)
         people.append({"id": _id(m.id), "name": m.full_name, "status": m.status,
                        "started_on": _iso(m.started_on), "wtd_goals": m.wtd_goals or {},
+                       "home_onboarding": m.home_onboarding or "auto",
                        "goals_today": goals, "onramp_phase": phase})
     return {"tallies": tallies, "today": today.isoformat(), "items": people}
 

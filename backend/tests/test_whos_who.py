@@ -346,7 +346,7 @@ async def test_a_profile_says_what_its_person_owns_to_those_who_can_open_it():
         assert r.status_code == 200, r.text
         profile = (await c.get(f"/api/v1/intranet/directory/{lead['id']}",
                                headers=_H(viewer["token"], ws["host"]))).json()
-    assert profile["headings"] == {"bring": "Bring Her", "reach": "Reach Her", "owns": "She Owns"}
+    assert profile["headings"] == {"bring": "Ask about", "reach": "Contact", "owns": "Owns"}
     assert profile["owns_items"][0] == {"label": "Referring out of area · SOP v1.0",
                                         "url": f"/sops#sop-{sop_id}", "kind": "sop"}
     assert profile["owns_items"][1]["url"] == "/calendar"

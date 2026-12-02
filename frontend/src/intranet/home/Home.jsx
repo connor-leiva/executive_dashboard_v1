@@ -9,6 +9,7 @@
  * Every figure is the workspace's own: progress from the member's ticks, numbers from Sisu,
  * follow-ups from Follow Up Boss, tools from the launchpad. An empty source says why it is empty.
  */
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 
 import { homeSections, navLabel } from "../appearance.js";
@@ -18,6 +19,7 @@ import {
   KIND_BY_KEY, SyncWarning, TeamGlance, agoLabel, followUpDetail, followUpReason, followUpWhen,
   useFollowUps,
 } from "../followups.jsx";
+import DealsDrawer from "../numbers-drawer.jsx";
 import { numbersGap } from "../numbers-gap.js";
 import { initials } from "../people.js";
 import { Icon } from "../shell/icons.jsx";
@@ -28,7 +30,8 @@ import { RosterNotice, useLocalNow } from "../ui.jsx";
 import { useAppearance, useIntro } from "../useAppearance.js";
 import { logoFor } from "../vendor-logos.js";
 import {
-  continueCourse, firstName, greeting, homeRows, onboardingSummary, quickTools, wtdToday,
+  continueCourse, experiencedCourse, firstName, greeting, homeRows, onboardingSummary, quickTools,
+  wtdToday,
 } from "./home.js";
 import "./home.css";
 
@@ -107,7 +110,88 @@ function First30Card({ config, onboarding, loaded, label }) {
 /* MY NUMBERS: the member's own year, or the team's for somebody who may see it and does not sell,
    or one card saying why there are none -- never four cards of zeroes that read as somebody's
    year. The same card reads the same field either way, so `own` and `team` share names. */
+function ExperiencedLearn({ config, training, loaded, wtd }) {
+  const courses = config?.content?.courses || [];
+  const pick = loaded ? experiencedCourse(courses, training.done || {}) : null;
+  if (!pick) {
+    const { next, done, total } = wtdToday(config, wtd);
+    return (
+      <section className="ut-hm-card ut-hm-continue empty">
+        <div className="ut-hm-body">
+          <span className="ut-eb">This week</span>
+          <h2>{next ? next.title : total ? "Today is won" : "Nothing in progress"}</h2>
+          <span className="ut-hm-mute">
+            {next
+              ? `${done} of ${total} blocks done today${next.text ? `. ${next.text}` : ""}`
+              : loaded ? "No course is in progress, and nothing new is waiting in the library." : "Loading your progress…"}
+          </span>
+          <NavLink className="ut-button primary ut-hm-cta" to="/wtd">
+            Open today&apos;s plan <Icon name="arrow" size={16} stroke={2} />
+          </NavLink>
+        </div>
+      </section>
+    );
+  }
+  const { course, p, next, mode } = pick;
+  const to = next ? `/training/${course.id}/${next.id}` : `/training/${course.id}`;
+  return (
+    <section className="ut-hm-card ut-hm-continue">
+      <Cover n={coverIndex(courses, course.id)} mark={course.title} number={courseNumber(courses, course.id)}
+             imageUrl={course.cover_url} className="ut-hm-cover" />
+      <div className="ut-hm-body">
+        <span className="ut-eb">{mode === "resume" ? "Continue learning" : "New in training"}</span>
+        <h2>{course.title}</h2>
+        {next ? <span className="ut-hm-mute">{mode === "resume" ? "Up next" : "Start with"} · {next.title}</span> : null}
+        <div className="ut-hm-progress">
+          <Bar pct={p.pct} />
+          <span>{p.complete} of {p.total}</span>
+        </div>
+        <NavLink className="ut-button primary ut-hm-cta" to={to}>
+          {mode === "resume" ? "Resume lesson" : "Open course"} <Icon name="arrow" size={16} stroke={2} />
+        </NavLink>
+      </div>
+    </section>
+  );
+}
+
+function TodayCard({ config, wtd }) {
+  const { done, total, next } = wtdToday(config, wtd);
+  return (
+    <section className="ut-hm-card ut-hm-pad ut-hm-first30">
+      <span className="ut-eb">Today</span>
+      {next ? (
+        <>
+          <h2 className="ut-hm-focus">{next.title}</h2>
+          {next.text ? <span className="ut-hm-mute">{next.text}</span> : null}
+          <span className="ut-hm-next">{done} of {total} blocks done{next.minutes ? ` · ${next.minutes} min` : ""}</span>
+        </>
+      ) : (
+        <span className="ut-hm-next">{total ? "Today is won. Every block is checked." : "Today's plan has no blocks yet."}</span>
+      )}
+      <NavLink className="ut-hm-link" to="/wtd">Open today&apos;s plan →</NavLink>
+    </section>
+  );
+}
+
+function YearSoFar({ numbers, label, onOpen }) {
+  const figures = numbers.own || numbers.team;
+  return (
+    <section className="ut-hm-card ut-hm-pad ut-hm-first30">
+      <span className="ut-eb">Year to date</span>
+      <div className="ut-hm-count">
+        <strong>{figures ? formatNumber(figures.closed_units_ytd) : "–"}</strong>
+        <span>closed</span>
+      </div>
+      <span className="ut-hm-next">{figures ? `${formatMoney(figures.gci_ytd)} GCI` : label}</span>
+      {figures
+        ? <button type="button" className="ut-hm-link" onClick={onOpen}>See the closed deals →</button>
+        : <NavLink className="ut-hm-link" to="/numbers">Open {label.toLowerCase()} →</NavLink>}
+    </section>
+  );
+}
+
 function NumbersSection({ numbers, me, canConfigure, label }) {
+  const [figure, setFigure] = useState(null);
   const figures = numbers.own || numbers.team;
   const team = !numbers.own && numbers.team ? numbers.team : null;
   if (!figures) {
@@ -137,23 +221,28 @@ function NumbersSection({ numbers, me, canConfigure, label }) {
         <span>{team ? "The team, year to date" : "Year to date"}{synced}</span>
       </div>
       <div className="ut-hm-stats">
-        <Stat label="Closed units" value={formatNumber(figures.closed_units_ytd)} sub={closedSub} />
-        <Stat label="Closed volume" value={formatMoney(figures.closed_volume_ytd)} sub="Year to date" />
-        <Stat label="GCI" value={formatMoney(figures.gci_ytd)} sub="Closed sales, before splits" />
+        <Stat label="Closed units" value={formatNumber(figures.closed_units_ytd)} sub={closedSub}
+              onOpen={() => setFigure("closed_units")} />
+        <Stat label="Closed volume" value={formatMoney(figures.closed_volume_ytd)} sub="Year to date"
+              onOpen={() => setFigure("closed_volume")} />
+        <Stat label="GCI" value={formatMoney(figures.gci_ytd)} sub="Closed sales, before splits"
+              onOpen={() => setFigure("gci")} />
         <Stat label="Under contract" value={formatNumber(figures.pending_units)}
-              sub={`${formatMoney(figures.pending_volume)} pending right now`} />
+              sub={`${formatMoney(figures.pending_volume)} pending right now`}
+              onOpen={() => setFigure("pending")} />
       </div>
+      <DealsDrawer figure={figure} scope={team ? "team" : "own"} onClose={() => setFigure(null)} />
     </section>
   );
 }
 
-function Stat({ label, value, sub }) {
+function Stat({ label, value, sub, onOpen }) {
   return (
-    <div className="ut-hm-card ut-hm-stat">
+    <button type="button" className="ut-hm-card ut-hm-stat" onClick={onOpen}>
       <div><span>{label}</span><span className="ut-hm-src">Sisu</span></div>
       <strong>{value}</strong>
       <span>{sub}</span>
-    </div>
+    </button>
   );
 }
 
@@ -285,9 +374,20 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
   const name = firstName(me);
   const label = (id) => navLabel(appearance, id);
 
+  const experienced = config?.viewer?.new_agent === false;
+  const learning = experienced && trainingLoaded
+    ? experiencedCourse(config?.content?.courses, training.done || {}) : null;
+  const [yearDeals, setYearDeals] = useState(null);
+
   const render = {
-    continue: () => <ContinueCard config={config} training={training} loaded={trainingLoaded} label={label("training")} />,
-    first30: () => <First30Card config={config} onboarding={onboarding} loaded={onboardingLoaded} label={label("onboarding")} />,
+    continue: () => (experienced
+      ? <ExperiencedLearn config={config} training={training} loaded={trainingLoaded} wtd={wtd} />
+      : <ContinueCard config={config} training={training} loaded={trainingLoaded} label={label("training")} />),
+    first30: () => (experienced
+      ? (learning
+        ? <TodayCard config={config} wtd={wtd} />
+        : <YearSoFar numbers={numbers} label={label("numbers")} onOpen={() => setYearDeals("closed_units")} />)
+      : <First30Card config={config} onboarding={onboarding} loaded={onboardingLoaded} label={label("onboarding")} />),
     numbers: () => <NumbersSection numbers={numbers} me={me} canConfigure={canConfigure} label={label("numbers")} />,
     sunburst: () => <SunburstBanner config={config} me={me} canConfigure={canConfigure} />,
     needs_you: () => <NeedsYouCard me={me} canConfigure={canConfigure} label={label("follow-ups")} />,
@@ -324,6 +424,7 @@ export default function Home({ config, wtd, training, trainingLoaded, onboarding
           ))}
         </div>
       )))}
+      <DealsDrawer figure={yearDeals} scope={numbers.own ? "own" : "team"} onClose={() => setYearDeals(null)} />
     </div>
   );
 }

@@ -30,11 +30,11 @@ from ..models import (IntranetCourse, IntranetLaunchpadTile, IntranetLaunchpadTi
                       IntranetDirectorySetting, Tenant, User,
                       Agent)
 from ..services import (binder_storage, course_sections, download_names, follow_ups,
-                        intranet_assistant, lesson_media, lesson_richtext, lesson_video,
-                        mailer, member_numbers, portal_appearance, sop_library, sunburst, uploads,
-                        whos_who,
-                        wtd_playbook)
+                        home_audience, intranet_assistant, lesson_media, lesson_richtext,
+                        lesson_video, mailer, member_numbers, portal_appearance, sop_library,
+                        sunburst, uploads, whos_who, wtd_playbook)
 from ..services.inheritance import dashboard_connections
+from ..services import member_identity
 from ..services.portal_palette import public_palette
 from ..services.intranet_permissions import DENIED, allows, capability_levels
 from ..services.upsert import insert_for
@@ -647,6 +647,7 @@ async def _published_content(s: AsyncSession, tenant_id, member: IntranetMember 
                          and (le.kind or "video").lower() not in ("reading", *lesson_media.NOT_VIDEO)
                          for le in lessons_by_course.get(c.id, [])),
                      "required_for_onboarding": bool(c.required_for_onboarding),
+                     "published_at": c.published_at.isoformat() if c.published_at else None,
                      "sequential": bool(c.sequential),
                      "track_progress": bool(c.track_progress),
                      "issues_certificate": bool(c.issues_certificate),
@@ -889,6 +890,64 @@ def _may_see_team(levels: dict, member: IntranetMember | None, user: User) -> bo
     return levels.get("team_production", DENIED) != DENIED
 
 
+def _done_map(value: dict | None) -> dict:
+    done = (value or {}).get("done") if isinstance(value, dict) else None
+    return done if isinstance(done, dict) else {}
+
+
+def _required_lessons(content: dict) -> list[str]:
+    ids = []
+    for course in content.get("courses") or []:
+        if not course.get("required_for_onboarding"):
+            continue
+        for lesson in course.get("lessons") or []:
+            if lesson.get("counts_progress") is False:
+                continue
+            if lesson.get("id"):
+                ids.append(str(lesson["id"]))
+    return ids
+
+
+async def _viewer_block(s: AsyncSession, user: User, member: IntranetMember | None,
+                        workspace: IntranetWorkspace | None, content: dict) -> dict:
+    """What Home needs to choose the onboarding blocks, and this person's photo for the avatar."""
+    zone = workspace.timezone if workspace is not None else None
+    today = course_sections.workspace_today(zone)
+    appearance = workspace.appearance if workspace is not None and isinstance(workspace.appearance, dict) else {}
+    defaults = appearance.get("defaults") if isinstance(appearance.get("defaults"), dict) else {}
+    window = home_audience.window_days(defaults.get("onboarding_days"))
+    training = onboarding = {}
+    if member is not None and user.id is not None:
+        rows = (await s.execute(select(IntranetUserState).where(
+            IntranetUserState.tenant_id == user.tenant_id,
+            IntranetUserState.user_id == user.id,
+            IntranetUserState.scope.in_(("training", "onboarding")),
+            IntranetUserState.state_key == "global",
+        ))).scalars().all()
+        by_scope = {row.scope: row.value if isinstance(row.value, dict) else {} for row in rows}
+        training = by_scope.get("training") or {}
+        onboarding = by_scope.get("onboarding") or {}
+    lessons = _required_lessons(content)
+    lesson_done = {str(k) for k, v in _done_map(training).items() if v}
+    anchor = home_audience.anchor_on(member, zone)
+    override = getattr(member, "home_onboarding", None) or "auto"
+    new = home_audience.show_new_agent(
+        override=override, anchor=anchor, today=today, window=window,
+        checklist_done=_done_map(onboarding), required_lesson_ids=lessons,
+        lessons_done=lesson_done)
+    photo = None
+    if member is not None and member.photo_key:
+        photo = (f"/intranet/directory/{member.id}/photo"
+                 f"?v={whos_who.photo_version(member.photo_key)}")
+    return {
+        "new_agent": new,
+        "onboarding_days": window,
+        "onboarding_override": override if override in home_audience.OVERRIDES else "auto",
+        "anchor": anchor.isoformat() if anchor else None,
+        "photo_url": photo,
+    }
+
+
 async def _member_config(s: AsyncSession, tenant: Tenant, user: User) -> dict:
     """The portal payload for this person. GET and PATCH both answer with it -- see patch_config."""
     # Read-only: the console owns this row and creates it. A tenant that has never opened the
@@ -910,14 +969,76 @@ async def _member_config(s: AsyncSession, tenant: Tenant, user: User) -> dict:
     numbers = await member_numbers.numbers_for(
         s, user.tenant_id, member, today,
         team=_may_see_team(content.get("capabilities") or {}, member, user))
-    return _config_out(tenant, user, marketing, role_name, content, workspace, numbers,
-                       member.id if member is not None else None)
+    out = _config_out(tenant, user, marketing, role_name, content, workspace, numbers,
+                      member.id if member is not None else None)
+    out["config"]["viewer"] = await _viewer_block(s, user, member, workspace, content)
+    return out
 
 
 @router.get("/config")
 async def get_config(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     tenant = await _enabled_tenant(s, user)
     return await _member_config(s, tenant, user)
+
+
+_DEAL_TITLES = {
+    "closed_units": "Closed units",
+    "closed_volume": "Closed volume",
+    "gci": "GCI",
+    "pending": "Under contract",
+    "week": "Last 7 days",
+}
+
+
+@router.get("/numbers/deals")
+async def number_deals(figure: str = Query(...), scope: str = Query("own"),
+                       agent: str | None = Query(None),
+                       user: User = Depends(current_user),
+                       s: AsyncSession = Depends(get_session)):
+    """The transactions behind one Home figure. Read-only, from the deals Sisu already synced.
+
+    `scope=own` is the caller's matched agent. `scope=team` and `agent=` need the same permission
+    as the team's numbers. The filter is the one the card counted with, so the rows are that number.
+    """
+    if figure not in member_numbers.DEAL_FIGURES:
+        raise HTTPException(400, "Unknown figure.")
+    if scope not in ("own", "team"):
+        raise HTTPException(400, "scope must be own or team.")
+    tenant = await _enabled_tenant(s, user)
+    member = await _member_for(s, user)
+    levels = await capability_levels(s, tenant.id, member.role_id if member is not None else None)
+    team_ok = _may_see_team(levels, member, user)
+    workspace = (await s.execute(select(IntranetWorkspace).where(
+        IntranetWorkspace.tenant_id == tenant.id))).scalars().first()
+    today = course_sections.workspace_today(workspace.timezone if workspace is not None else None)
+    agent_id = None
+    if agent:
+        if not team_ok:
+            raise HTTPException(403, "Your role does not include the team's numbers.")
+        try:
+            wanted = uuid.UUID(agent)
+        except ValueError:
+            raise HTTPException(404, "No such agent.")
+        found = (await s.execute(select(Agent.id).where(
+            Agent.id == wanted, Agent.tenant_id == tenant.id))).scalar_one_or_none()
+        if found is None:
+            raise HTTPException(404, "No such agent.")
+        agent_id = found
+        scope = "agent"
+    elif scope == "team":
+        if not team_ok:
+            raise HTTPException(403, "Your role does not include the team's numbers.")
+    else:
+        matched = (await member_identity.agents_for(s, tenant.id, member)).get("sisu")
+        if matched is None:
+            return {"figure": figure, "title": _DEAL_TITLES[figure], "scope": "own",
+                    "deals": [], "truncated": False, "reason": "No Sisu agent is matched to you."}
+        agent_id = matched.id
+        scope = "own"
+    deals, truncated = await member_numbers.deals_for(
+        s, tenant.id, today, kind=figure, agent_id=agent_id)
+    return {"figure": figure, "title": _DEAL_TITLES[figure], "scope": scope,
+            "deals": deals, "truncated": truncated, "as_of": today.isoformat()}
 
 
 @router.patch("/config")
@@ -1561,19 +1682,27 @@ async def directory_photo(member_id: uuid.UUID, user: User = Depends(current_use
     an id from somewhere else.
     """
     await _enabled_tenant(s, user)
-    if await _member_for(s, user) is None:
+    viewer = await _member_for(s, user)
+    if viewer is None:
         raise HTTPException(404, "Not found")
     # The directory's own rule (D1): anyone not Removed and not Hidden. It was Active only, which
     # would have 404'd the photo of everybody listed before they signed in.
+    # A hidden person is still allowed to see THEIR OWN photo. The avatar and My Settings both
+    # fetch this route, and hiding the owner from Who's Who used to 404 the picture they had
+    # just saved -- the upload answered 200, and every later read said it was not there.
     row = (await s.execute(select(IntranetMember).where(
         IntranetMember.tenant_id == user.tenant_id,
         IntranetMember.id == member_id,
         IntranetMember.status != "Removed",
-        IntranetMember.directory_placement != "hidden",
     ))).scalars().first()
-    if row is None or not row.photo_key or not binder_storage.exists(row.photo_key):
+    if row is None or (row.directory_placement == "hidden" and row.id != viewer.id):
         raise HTTPException(404, "Not found")
-    data = binder_storage.read(row.photo_key)
+    if not row.photo_key:
+        raise HTTPException(404, "Not found")
+    try:
+        data = binder_storage.read(row.photo_key)
+    except Exception:
+        raise HTTPException(404, "Not found")
     media = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
              "webp": "image/webp"}.get(row.photo_key.rsplit(".", 1)[-1].lower(), "image/jpeg")
     # Inline, unlike the SOP documents: this is displayed in an <img>, and its type comes from

@@ -20,9 +20,9 @@ import { Button, Field } from "./ui.jsx";
 const photoBlob = (path) => getMemberPhoto(path.split("#")[0]);
 
 const PRONOUNS = {
-  they: "They (Bring Them, They Own)",
-  she: "She (Bring Her, She Owns)",
-  he: "He (Bring Him, He Owns)",
+  they: "They / them",
+  she: "She / her",
+  he: "He / him",
 };
 const PLACEMENTS = {
   auto: "Automatic (by role)",
@@ -237,7 +237,7 @@ export default function ProfileEditor({ member, onClose }) {
             <input value={draft.headline} maxLength={120} placeholder="Associate Broker · Utah Life Real Estate Group"
                    onChange={(e) => set("headline", e.target.value)} />
           </Field>
-          <Field label="Pronoun, for the headings">
+          <Field label="Pronoun">
             <select value={draft.pronoun} onChange={(e) => set("pronoun", e.target.value)}>
               {Object.entries(PRONOUNS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
