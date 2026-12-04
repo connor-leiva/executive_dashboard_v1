@@ -236,7 +236,7 @@ async def seed():
         #    sync runs it). QBO/FUB are only "connected" for the local demo's green
         #    source pills; in production they stay disconnected until truly wired
         #    (so the sync doesn't attempt them with placeholder creds).
-        demo = settings.SEED_SAMPLE_OPS
+        demo = settings.seed_sample_ops
         s.add(Integration(tenant_id=tenant.id, provider="sisu", business_id=ulrg.id,
                           status="connected", last_synced_at=dt.datetime.utcnow(),
                           config={
@@ -329,7 +329,7 @@ async def seed():
 
         # ── Representative ULRG operational data (gated; off in prod so the real
         #    Sisu sync is the sole source). ─────────────────────────────────────
-        if settings.SEED_SAMPLE_OPS:
+        if settings.seed_sample_ops:
             # ULRG agents (31 active; first 24 produce).
             agents = []
             for i in range(31):

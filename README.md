@@ -27,6 +27,8 @@ python -m venv .venv
 pip install -e .
 python -m app.seed                       # DEV FIXTURE: one workspace + representative data.
                                          # Refuses to run against a real database - it wipes.
+                                         # Sample ULRG agents/deals/leads need SEED_SAMPLE_OPS=true
+                                         # (off by default; never honoured on a deployment).
 python -m scripts.create_tenant --slug acme --name "Acme" --owner-email o@acme.com
 python -m scripts.create_operator --email you@example.com   # administers TENANTS,
                                                             # not a customer login

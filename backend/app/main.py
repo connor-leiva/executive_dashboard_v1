@@ -54,7 +54,12 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title=f"{settings.PRODUCT_NAME} API", lifespan=lifespan)
+    # The schema lists every route and its parameters. Useful on a laptop; in production it is a
+    # map of the API handed to anyone who asks, so it is off there unless API_DOCS_ENABLED says so.
+    docs = settings.api_docs_enabled
+    app = FastAPI(title=f"{settings.PRODUCT_NAME} API", lifespan=lifespan,
+                  docs_url="/docs" if docs else None, redoc_url="/redoc" if docs else None,
+                  openapi_url="/openapi.json" if docs else None)
 
     # Inner middleware: resolve the tenant, then guarantee every response — even an
     # unhandled 500 — is a real HTTP response. Without this, an exception raised in a

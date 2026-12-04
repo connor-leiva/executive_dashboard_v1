@@ -138,6 +138,10 @@ def validate_config() -> tuple[list[str], list[str]]:
                     f"Google will refuse every sign-in. Set it to this API's public "
                     f"/api/v1/auth/google/callback and register the same URL in Google Cloud.")
 
+    if settings.SEED_SAMPLE_OPS and is_deployed():
+        warn.append("SEED_SAMPLE_OPS is true on a deployment. It is ignored here (sample data is "
+                    "never seeded where the app is deployed); remove the variable.")
+
     if not settings.is_sqlite and settings.ENV.strip().lower() not in DEPLOYED_ENVS:
         warn.append(f"ENV is {settings.ENV!r} while running on Postgres. Anything keyed to ENV "
                     f"- the single-tenant fallback exemption among them - will behave as if "

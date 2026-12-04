@@ -20,8 +20,19 @@ HERE = pathlib.Path(__file__).resolve().parent
 LEDGER = HERE / ".recall_bots.json"
 
 # ── the bot's display name is your DISCLOSURE surface: attendees see it in the participant
-# list, so make it say who it belongs to and what it does. Legal reviews this string.
-BOT_NAME = os.getenv("RECALL_BOT_NAME", "Spring — Call Notetaker")
+# list, so make it say who it belongs to and that it RECORDS. Legal reviews this string. The
+# same rule as app/services/recall.bot_display_name: a name that does not mention recording
+# gets "Recording - " in front of it.
+BOT_NAME = os.getenv("RECALL_BOT_NAME", "Recording - Spring Notetaker").replace("{team}", "Spring")
+if "record" not in BOT_NAME.lower():
+    BOT_NAME = f"Recording - {BOT_NAME}"
+BOT_NAME = BOT_NAME[:100]
+# Posted to the meeting chat when the bot joins - the second disclosure, with how to object.
+JOIN_MESSAGE = ("Notice: this call is being recorded and transcribed by Spring's notetaker "
+                "(Recall.ai) so the team can review it. If you do not consent to being recorded, "
+                "say so now or reply in this chat, and the host will remove the notetaker. To have "
+                "a recording or transcript deleted afterwards, contact "
+                + (os.getenv("RECALL_OBJECTION_CONTACT") or "the host") + ".")
 
 # Recall bills per recorded hour, so a bot that sits in an empty personal room costs real
 # money. These three timeouts are the whole cost story. Seconds.
@@ -72,6 +83,7 @@ def create_bot(client, base, key, meeting_url, join_at_utc, label):
             "transcript": {"provider": {"meeting_captions": {}}},
         },
         "automatic_leave": AUTOMATIC_LEAVE,
+        "chat": {"on_bot_join": {"send_to": "everyone", "message": JOIN_MESSAGE}},
     }
     r = client.post(f"{base}/api/v1/bot/", headers={"Authorization": f"Token {key}"}, json=payload)
     if r.status_code >= 300:

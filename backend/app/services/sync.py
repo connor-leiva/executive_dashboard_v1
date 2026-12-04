@@ -2054,9 +2054,9 @@ async def sync_edge_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integratio
                     source_url=ghl.contact_url(location_id, c.get("id")))
         kind = detail.get("member_kind")
         # EVERY address this person has, not just the primary one. People pay from a different
-        # address than the CRM holds: Ronda White is ronda.white@exprealty.com in GHL and pays
-        # Stripe as ronda@whitecres.com, which GHL already knows as an additionalEmail. Joining
-        # on the primary alone showed her as comped while she was paying $3,666 a quarter.
+        # address than the CRM holds: a member who is crm@example.com in GHL can pay Stripe as
+        # billing@example.com, which GHL already knows as an additionalEmail. Joining on the
+        # primary alone showed one such member as comped while paying $3,666 a quarter.
         emails = [e for e in [(c.get("email") or "").strip().lower()] if e]
         for extra in (c.get("additionalEmails") or []):
             addr = ((extra or {}).get("email") if isinstance(extra, dict) else str(extra or "")).strip().lower()

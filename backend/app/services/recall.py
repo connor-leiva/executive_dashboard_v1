@@ -126,17 +126,68 @@ def _base() -> str:
     return f"https://{settings.RECALL_REGION or 'us-west-2'}.recall.ai"
 
 
-async def create_bot(client: httpx.AsyncClient, meeting_url: str, join_at: dt.datetime) -> tuple[str | None, str]:
+# ── recording disclosure ──────────────────────────────────────────────────────────────────
+# Several states require every party's consent before a call is recorded. The bot discloses
+# twice: its NAME in the participant list, and a chat message the moment it joins. Both are
+# built here so every bot the app books carries them, whatever is set in the environment.
+BOT_NAME_MAX = 100                       # Recall's limit on bot_name
+_DEFAULT_TEAM = "Team"
+
+
+def _fill(template: str, **values) -> str:
+    """str.format that leaves an unknown {placeholder} alone instead of raising - a typo in a
+    Railway variable must not stop every bot from being booked."""
+    class _Keep(dict):
+        def __missing__(self, key):
+            return "{" + key + "}"
+    try:
+        return template.format_map(_Keep(values))
+    except (ValueError, IndexError):
+        return template
+
+
+def bot_display_name(team: str | None = None) -> str:
+    """The name attendees see. Always says the call is being recorded."""
+    team = (team or "").strip() or _DEFAULT_TEAM
+    name = _fill(settings.RECALL_BOT_NAME or "", team=team).strip()
+    if not name:
+        name = f"{team} Notetaker"
+    if "record" not in name.lower():
+        name = f"Recording - {name}"
+    return name[:BOT_NAME_MAX]
+
+
+def join_message(team: str | None = None) -> str:
+    """The chat notice posted when the bot joins: recorded, transcribed, and how to object."""
+    team = (team or "").strip() or _DEFAULT_TEAM
+    contact = (settings.RECALL_OBJECTION_CONTACT or "").strip() or "the host"
+    return _fill(settings.RECALL_JOIN_MESSAGE or "", team=team, contact=contact).strip()[:4000]
+
+
+async def team_name(s: AsyncSession, tenant_id) -> str:
+    """What {team} means for this workspace: an explicit recall_team_name, else its name."""
+    t = await s.get(Tenant, tenant_id)
+    if t is None:
+        return _DEFAULT_TEAM
+    return ((t.config or {}).get("recall_team_name") or t.name or _DEFAULT_TEAM).strip()
+
+
+async def create_bot(client: httpx.AsyncClient, meeting_url: str, join_at: dt.datetime,
+                     team: str | None = None) -> tuple[str | None, str]:
     """Book one bot. Returns (bot_id, error) — never raises, so one bad row can't stall the tick."""
     payload = {
         "meeting_url": meeting_url,
-        "bot_name": settings.RECALL_BOT_NAME or "Call Notetaker",
+        "bot_name": bot_display_name(team),
         "join_at": join_at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "recording_config": {
             "transcript": {"provider": {"meeting_captions": {}}},
         },
         "automatic_leave": AUTOMATIC_LEAVE,       # top level - see the note on AUTOMATIC_LEAVE
     }
+    notice = join_message(team)
+    if notice:
+        # Sent to everyone as soon as the bot is in the call, before anything is said.
+        payload["chat"] = {"on_bot_join": {"send_to": "everyone", "message": notice}}
     try:
         r = await client.post(f"{_base()}/api/v1/bot/",
                               headers={"Authorization": f"Token {settings.RECALL_API_KEY}"},
@@ -430,6 +481,7 @@ async def schedule_due_bots(s: AsyncSession, tenant_id, now: dt.datetime | None 
     stat: dict = {"candidates": len(candidates), "schedulable": len(rows)}
     if not candidates:
         return stat
+    team = await team_name(s, tenant_id)
     async with httpx.AsyncClient(timeout=30) as client:
         # Before booking anything, find out what Recall already has - for past calls too.
         #
@@ -463,7 +515,7 @@ async def schedule_due_bots(s: AsyncSession, tenant_id, now: dt.datetime | None 
             # Recall needs join_at >=10 min out; if the call is closer than that, ask for the
             # soonest it will honour rather than silently booking a bot that arrives late.
             join_at = max(call_at - lead, now + dt.timedelta(minutes=11))
-            bot, err = await create_bot(client, url, join_at)
+            bot, err = await create_bot(client, url, join_at, team=team)
             if not bot:
                 stat["recall_create_failed"] = stat.get("recall_create_failed", 0) + 1
                 print(f"[recall] bot failed for {sc.contact_name!r}: {err}", flush=True)

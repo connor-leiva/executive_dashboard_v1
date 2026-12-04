@@ -67,7 +67,10 @@ async def _seeded():
 
 async def _setup(s, *, platform=True, workspace=True, seat_on=True, dry=False, frozen=False):
     """A workspace with every gate in a stated position."""
-    biz = (await s.execute(select(Business).where(Business.key == "ulrg"))).scalar_one()
+    # Scoped to the seeded workspace: other test modules create their own "ulrg" businesses in
+    # other tenants, and an unscoped lookup finds several once those have run.
+    biz = (await s.execute(select(Business).join(Tenant, Tenant.id == Business.tenant_id).where(
+        Tenant.slug == "springb", Business.key == "ulrg"))).scalar_one()
     tenant = await s.get(Tenant, biz.tenant_id)
     cfg = dict(tenant.config or {})
     cfg.pop("syncs_frozen", None)
@@ -111,6 +114,11 @@ async def _setup(s, *, platform=True, workspace=True, seat_on=True, dry=False, f
                                    opportunity_id="opp_wb")
         s.add(cand)
     cand.contact_id, cand.name, cand.dnd = "contact_wb", "Brandon Reyes", {}
+    # Consent to texts is recorded, and the recipient is known to be in Utah: the tests below are
+    # about the gates and the outbox. Missing consent and unknown zones: test_sms_compliance.py.
+    cand.sms_consent_at = dt.datetime(2026, 9, 1, tzinfo=dt.timezone.utc)
+    cand.sms_consent_source = "ghl_tag:sms-consent"
+    cand.sms_zones = ["America/Denver"]
     cand.stage_group, cand.status = "Offer out", "open"
     await s.flush()
     await s.commit()
@@ -206,7 +214,8 @@ async def _integ(s, t):
 
 async def test_quiet_hours_hold_the_send_rather_than_refusing_it():
     """Refusing at 11pm just moves the same text to somebody's personal phone at the same hour,
-    with none of the logging. Holding it until 8am is the honest control."""
+    with none of the logging. Holding it until the window opens is the honest control. A TEXT
+    opens at 9am in the recipient's zone (sms_compliance); 2026-09-24 is a Thursday."""
     async with SessionLocal() as s:
         t, integ, _, _, cand = await _setup(s)
         tz = A._tz_for(integ)
@@ -214,7 +223,7 @@ async def test_quiet_hours_hold_the_send_rather_than_refusing_it():
         at_2am = dt.datetime(2026, 9, 24, 2, 0, tzinfo=tz)
         held = A.check_compliance("send_sms", cand, integ, at_2am)
         assert "scheduled_at" in held
-        assert held["scheduled_at"].astimezone(tz).hour == 8
+        assert held["scheduled_at"].astimezone(tz).hour == 9
         assert held["scheduled_at"].astimezone(tz).date() == at_2am.date(), "same morning"
 
         at_10pm = dt.datetime(2026, 9, 24, 22, 0, tzinfo=tz)

@@ -1,36 +1,53 @@
 /* Axcion's Privacy Policy and Terms of Service, rendered by pages/Legal.jsx at /privacy, /terms.
  *
  * WRITTEN FROM THE CODE, NOT FROM A TEMPLATE. Every statement about what Axcion stores, sends or
- * deletes was checked against backend/app when this was written (September 2026): the
- * providers, the 365-day transcript purge, the read-only integrations, the absence of cookies
- * and analytics. When the product changes one of those, this file has to change with it — a
- * policy that describes last year's data flows is a policy that is wrong.
+ * deletes was checked against backend/app when this was written (September 2026, revised
+ * December 2026): the providers, the 365-day transcript purge, which integrations can write
+ * (Meta Ads and GoHighLevel recruiting; every other connection only reads), the recording notice,
+ * and the absence of cookies and analytics. When the product changes one of those, this file has
+ * to change with it — a policy that describes last year's data flows is a policy that is wrong.
  *
- * WHAT THE CODE CANNOT SAY lives in LEGAL_FACTS. Until each one has a value the page shows a
- * "Draft" notice and a highlighted blank where the fact goes, so it cannot go live looking
- * finished. These are the company's to supply, and the finished text deserves a lawyer's read:
- * it makes commitments (deletion on request, notice of changes) as well as descriptions.
+ * WHAT THE CODE CANNOT SAY is the four constants below. They are the company's to supply, and the
+ * finished text deserves a lawyer's read: it makes commitments (deletion on request, notice of
+ * changes) as well as descriptions. Until one is filled in, the page reads around it in plain
+ * words (see LEGAL_FACTS) rather than inventing a fact: no company name, no governing law.
  *
  * A paragraph is a string, or an array of strings and {fact: "name"} pieces.
  */
 
+import { SITE } from "./content.js";
+
+// TODO(owner): the legal name of the company that operates Axcion, e.g. "Example Holdings, LLC".
+// Empty: the documents say "the company that operates Axcion".
+export const LEGAL_ENTITY_NAME = "";
+// TODO(owner): an address that actually receives mail (hello@axcion.io has no MX record yet —
+// see content.js). Empty: falls back to SITE.contactEmail.
+export const LEGAL_CONTACT_EMAIL = "";
+// TODO(owner): the governing-law state, e.g. "the State of Utah". Empty: the Terms' governing-law
+// section is left out rather than guessed.
+export const LEGAL_GOVERNING_LAW = "";
+// TODO(owner): the date these versions take effect, e.g. "January 1, 2027". Empty: no date shown.
+export const LEGAL_EFFECTIVE_DATE = "";
+
+/* `value` is what renders. `fallback` is the plain wording used while a constant is empty, and
+   `Cap` the same at the start of a sentence. */
 export const LEGAL_FACTS = {
-  entity: { value: "", ask: "legal name of the company that operates Axcion" },
-  contactEmail: { value: "", ask: "an address that receives mail" },
-  governingLaw: { value: "", ask: "governing-law state" },
-  effectiveDate: { value: "", ask: "effective date" },
+  entity: { value: LEGAL_ENTITY_NAME, fallback: "the company that operates Axcion" },
+  entityCap: { value: LEGAL_ENTITY_NAME, fallback: "The company that operates Axcion" },
+  contactEmail: { value: LEGAL_CONTACT_EMAIL || SITE.contactEmail, fallback: "us through axcion.io" },
+  governingLaw: { value: LEGAL_GOVERNING_LAW, fallback: "" },
+  effectiveDate: { value: LEGAL_EFFECTIVE_DATE, fallback: "" },
 };
 
-export const LEGAL_IS_DRAFT = Object.values(LEGAL_FACTS).some((f) => !f.value);
-
 const ENTITY = { fact: "entity" };
+const ENTITY_CAP = { fact: "entityCap" };
 const CONTACT = { fact: "contactEmail" };
 const LAW = { fact: "governingLaw" };
 
 const privacy = {
   title: "Privacy Policy",
   intro: [
-    ENTITY, " (“Axcion”, “we”) makes Axcion, software that real estate teams use to bring their production, books and operations into one place. This policy explains what information we handle, what we use it for, which other companies receive it, and how long we keep it. It covers axcion.io, app.axcion.io and every workspace we host, such as your-team.axcion.io.",
+    ENTITY_CAP, " (“Axcion”, “we”) makes Axcion, software that real estate teams use to bring their production, books and operations into one place. This policy explains what information we handle, what we use it for, which other companies receive it, and how long we keep it. It covers axcion.io, app.axcion.io and every workspace we host, such as your-team.axcion.io.",
   ],
   sections: [
     {
@@ -48,9 +65,10 @@ const privacy = {
         { list: [
           "Account details: your name, work email address, role and which parts of the workspace you can open. Passwords are stored only as bcrypt hashes. If you set up an authenticator app, its secret is stored encrypted and its recovery codes are stored as hashes.",
           "Google sign-in, if you use it: your email address, name and whether Google has verified the address. We use them only to match an account your team already created, and we do not keep Google’s tokens.",
-          "Data from systems a workspace connects. Depending on which ones it uses — QuickBooks Online, Sisu, Follow Up Boss, GoHighLevel, Stripe, Arive and Meta Ads — this can include financial statements and transactions with their payees and memos, real estate transactions and the contact details of the clients on them, leads, members and payments, loan records including borrower contact details, and advertising results.",
+          "Data from systems a workspace connects. Depending on which ones it uses — QuickBooks Online, Sisu, Follow Up Boss, GoHighLevel, Stripe, Arive, SkySlope, Zoom and Meta Ads — this can include financial statements and transactions with their payees and memos, real estate transactions, transaction files and the contact details of the clients on them, leads, members and payments, loan records including borrower contact details, who attended a team’s Zoom meetings and webinars, and advertising results.",
+          "Messages a workspace sends through Axcion, if it turns recruiting messaging on: the text messages and emails sent to its recruiting contacts through its own GoHighLevel account, the record of each send, and whether the contact consented to texts.",
           "Content a team adds: uploaded documents and images, training material, directory details such as a title, phone number or photo, marketing requests, and questions put to the in-product assistants.",
-          "Call recordings and transcripts, only in a workspace that turns call recording on.",
+          "Call recordings and transcripts, only in a workspace that turns call recording on. See “Call recording and transcription” below.",
           "Security records: an audit log of changes to people, access and connections, which can include the email address typed into a failed sign-in. To limit repeated sign-in and lookup attempts we count requests per IP address in memory for a few minutes; we do not store IP addresses in our database.",
         ] },
       ],
@@ -64,7 +82,12 @@ const privacy = {
           "To keep accounts and data secure: authentication, rate limits, two-factor checks and the audit log.",
           "To answer questions asked of the built-in assistants and to read documents uploaded for that purpose, using Anthropic’s models.",
         ] },
-        "We do not sell personal information. We do not use a team’s data for advertising, and we do not use it to train AI models. Connections to other systems are read-only: Axcion reads from them and does not change anything in them.",
+        "We do not sell personal information. We do not use a team’s data for advertising, and we do not use it to train AI models.",
+        "Most connections to other systems only read: Axcion reads from QuickBooks Online, Sisu, Follow Up Boss, Stripe, Arive, SkySlope and Zoom and does not change anything in them. Two connections can also write, and only when a workspace turns that on and one of its people acts:",
+        { list: [
+          "Meta Ads. A workspace owner or admin can apply changes to the workspace’s own ad account from Axcion — pausing or activating a campaign, ad set or ad, changing a budget, duplicating, fixing tracking parameters, or creating an ad. Each change is made by a person; previews that change nothing are the default.",
+          "GoHighLevel. A workspace that turns on recruiting messaging can, from its own GoHighLevel account, send text messages and emails to its recruiting contacts, add notes and tasks, move a contact between pipeline stages, and book appointments. A text is never sent to a contact who has opted out or who has no recorded consent to texts, and texts are held outside daytime hours in the recipient’s time zone.",
+        ] },
       ],
     },
     {
@@ -81,10 +104,38 @@ const privacy = {
             ["Recall.ai", "The call itself: its bot joins through the meeting link as a visible participant, then records and transcribes the call. Recall keeps the recording under its own retention policy.", "Call recording, only where a workspace turns it on"],
             ["Resend", "The recipient’s address and the contents of each email the product sends.", "Email delivery"],
             ["Google", "Your sign-in, if you choose Google. Pages also load fonts from Google, which receives your IP address when they do.", "Sign-in and web fonts"],
+            ["Stripe", "Billing details for a workspace’s Axcion plan: the billing contact and invoices. Payment details are entered on Stripe’s own pages; Axcion does not see or store card numbers.", "Payments to Axcion"],
+          ],
+        } },
+        "A workspace also connects its own accounts at the systems below. Axcion signs in to each with the workspace’s credentials, so each receives those requests and, where noted, the changes a workspace makes through Axcion.",
+        { table: {
+          head: ["Provider", "What passes between it and Axcion", "Direction"],
+          rows: [
+            ["QuickBooks Online (Intuit)", "Financial statements, accounts and transactions.", "Read only"],
+            ["Sisu", "Real estate transactions, agents and client contact details.", "Read only"],
+            ["Follow Up Boss", "Leads, their sources and activity.", "Read only"],
+            ["GoHighLevel", "Contacts, members, pipelines, appointments and payments. With recruiting messaging on: the texts, emails, notes, tasks, stage moves and bookings a workspace sends.", "Read, and write when turned on"],
+            ["Stripe (the workspace’s own account)", "Customers, invoices and payments.", "Read only"],
+            ["Arive", "Loan records, including borrower contact details.", "Read only"],
+            ["SkySlope", "Transaction files and their documents’ status.", "Read only"],
+            ["Zoom", "Meeting and webinar attendance: participant names, email addresses and times.", "Read only"],
+            ["Meta (Meta Ads)", "Ad accounts, campaigns and results. With ad changes on: the changes a workspace applies.", "Read, and write when turned on"],
           ],
         } },
         "A team can also send data to services it chooses: a marketing request posted to its own Slack workspace or webhook, or a training video embedded from YouTube, Vimeo or Loom. Those services handle it under their own terms.",
         "Our providers may process data in the United States and in other countries where they operate. We may also disclose information when the law requires it.",
+      ],
+    },
+    {
+      id: "recording",
+      h: "Call recording and transcription",
+      blocks: [
+        "A workspace can turn on call recording for the calls its clients book with it. When it does, a notetaker bot from Recall.ai joins those calls through the meeting link, records them and produces a transcript. Axcion stores the transcript so the team can review and search its calls, and sends transcript lines to Anthropic to divide a call into chapters.",
+        { list: [
+          "Notice in the call. The bot appears in the participant list under a name that says it is recording, and as soon as it joins it posts a message in the meeting chat saying that the call is recorded and transcribed and how to object.",
+          "Objecting. Anyone on the call can say they do not consent, in the call or in the chat, and the host will remove the bot. Some states require every participant’s consent before a call is recorded; the workspace that books the call is responsible for obtaining it.",
+          "Deletion. Transcripts are deleted automatically 365 days after they are stored. To have a recording or transcript deleted sooner, ask the team you met with, or write to us.",
+        ] },
       ],
     },
     {
@@ -127,14 +178,14 @@ const privacy = {
       id: "changes",
       h: "Changes to this policy",
       blocks: [
-        "When this policy changes we will update the effective date above, and we will email workspace owners before a change that affects how their data is used.",
+        "When this policy changes we will update the date at the top of this page, and we will email workspace owners before a change that affects how their data is used.",
       ],
     },
     {
       id: "contact",
       h: "Contact",
       blocks: [
-        [ENTITY, " — ", CONTACT],
+        [ENTITY_CAP, " — ", CONTACT],
       ],
     },
   ],
@@ -164,7 +215,8 @@ const terms = {
       id: "connections",
       h: "Connected systems",
       blocks: [
-        "When the customer connects a system such as QuickBooks Online, Sisu or Follow Up Boss, it authorizes Axcion to read data from that system to provide the service. The customer must have the right to connect each system and to share its data with us. Connections are read-only. Each connected system is governed by its own terms, and we cannot control its availability or the data it returns.",
+        "When the customer connects a system such as QuickBooks Online, Sisu or Follow Up Boss, it authorizes Axcion to read data from that system to provide the service. The customer must have the right to connect each system and to share its data with us. Each connected system is governed by its own terms, and we cannot control its availability or the data it returns.",
+        "Most connections only read. Two can write when the customer turns that on: Meta Ads, where the customer’s owners and admins can apply changes to its ad account, and GoHighLevel, where the customer can send text messages and emails to its recruiting contacts and update their records. The customer is responsible for what it sends and changes through Axcion, including having each recipient’s consent to be texted and complying with the laws on texting and marketing that apply to it.",
       ],
     },
     {
@@ -185,7 +237,7 @@ const terms = {
       id: "recording",
       h: "Call recording",
       blocks: [
-        "If the customer turns on call recording, a recording bot joins calls as a visible participant. The customer is responsible for giving any notice and obtaining any consent that the law requires before a call is recorded.",
+        "If the customer turns on call recording, a recording bot joins calls as a visible participant whose name says it is recording, and posts a notice in the meeting chat when it joins. That notice does not replace the customer’s own obligations: the customer is responsible for giving any notice and obtaining any consent that the law requires before a call is recorded, including the consent of every participant where the law requires it, and for removing the bot when a participant objects.",
       ],
     },
     {
@@ -232,12 +284,13 @@ const terms = {
       id: "changes",
       h: "Changes to these terms",
       blocks: [
-        "We may update these terms. We will change the effective date above and email workspace owners before a material change takes effect. Continuing to use Axcion after that means accepting the updated terms.",
+        "We may update these terms. We will change the date at the top of this page and email workspace owners before a material change takes effect. Continuing to use Axcion after that means accepting the updated terms.",
       ],
     },
     {
       id: "law",
       h: "Governing law",
+      requires: "governingLaw",           // left out until LEGAL_GOVERNING_LAW is set
       blocks: [
         ["These terms are governed by the laws of ", LAW, ", and disputes about them will be resolved in the courts located there."],
       ],
@@ -246,7 +299,7 @@ const terms = {
       id: "contact",
       h: "Contact",
       blocks: [
-        [ENTITY, " — ", CONTACT],
+        [ENTITY_CAP, " — ", CONTACT],
       ],
     },
   ],

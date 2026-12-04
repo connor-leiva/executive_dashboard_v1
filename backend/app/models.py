@@ -3719,6 +3719,14 @@ class RecruitingCandidate(Base):
     # Per-channel do-not-contact, as GHL reports it: {"sms": true, "email": false, "call": false}.
     # Read before every send (§5.5) and never overridable from the UI.
     dnd: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # RECORDED consent to texts. NULL = none, and every text to this person is refused (§5.5).
+    # Set by the sync while the contact carries the workspace's `sms_consent_tag` in GHL, and
+    # cleared when the tag is gone - GHL is where consent is captured and withdrawn.
+    sms_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sms_consent_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Every IANA zone the recipient may be in (phone number + address state), for quiet hours.
+    # NULL = unknown = every US zone. services/sms_compliance.contact_zones.
+    sms_zones: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     # The open "Recruiting next step" task in GHL, so the drawer upserts ONE task per candidate
     # rather than a new one per keystroke (§5.4).
     ghl_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

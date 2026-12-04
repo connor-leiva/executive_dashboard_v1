@@ -100,7 +100,7 @@ def _mock_recall(monkeypatch, bots, created=None):
         def raise_for_status(self): pass
         def json(self): return {"results": bots}
 
-    async def fake_create(client, url, join_at):
+    async def fake_create(client, url, join_at, **_):
         if created is not None:
             created.append(url)
         return f"bot-created-{len(created or [1])}", ""

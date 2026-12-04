@@ -498,9 +498,9 @@ async def test_charge_metadata_invoice_id_labels_when_txn_hop_is_missing(monkeyp
         t = (await s.execute(select(Tenant).where(Tenant.slug == "springb"))).scalar_one()
         biz = (await s.execute(select(Business).where(
             Business.tenant_id == t.id, Business.key == "springb"))).scalar_one()
-        member = "vija@vija.com"
+        member = "member@example.com"
         s.add(MetricRecord(tenant_id=t.id, business_id=biz.id, source="ghl", kind="member",
-                           external_id="rs_vija", email=member, status="active"))
+                           external_id="rs_member", email=member, status="active"))
         s.add(Integration(tenant_id=t.id, provider="ghl_legacy", business_id=biz.id, status="connected",
                           access_token_enc=enc("tok"), config={"location_id": "OLDLOC"}))
         s.add(Integration(tenant_id=t.id, provider="stripe_legacy", business_id=biz.id, status="connected",

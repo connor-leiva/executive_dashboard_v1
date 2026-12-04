@@ -1,5 +1,52 @@
+# ── Security headers ─────────────────────────────────────────────────────────────────────────
+# Snippets, imported per handle below, because what may frame or load into a page differs by
+# bundle. Every value is a plain string so a change here never needs a rebuild of the bundles.
+#
+# CSP, ENFORCED on the marketing site (www + the app. workspace finder): the bundle is static and
+# loads only itself, Google Fonts, and one API call (the finder's POST to the API origin).
+# CSP_API_ORIGIN must match the build's VITE_API_BASE origin, or the finder's lookup is blocked.
+# 'unsafe-inline' in style-src is for index.html's <style> and the one <style> block ui.jsx renders;
+# no script is inline, so script-src needs none.
+#
+# CSP, REPORT-ONLY on the dashboard, intranet, console and operator bundles. They load signed
+# file URLs (R2), embedded players (YouTube, Vimeo, Loom), a team's Google Calendar and PDFs in
+# frames, and blob: downloads, so an enforced policy is a guess until the browser's console has
+# shown it violation-free in real use. Promote it to Content-Security-Policy once it has.
+# frame-ancestors IS enforced on them, on its own header (a report-only policy ignores it).
+(security_base) {
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+    -Server
+  }
+}
+
+(csp_marketing) {
+  header {
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' {$CSP_API_ORIGIN:https://api.axcion.io}; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+    X-Frame-Options "DENY"
+  }
+}
+
+(csp_app_report_only) {
+  header {
+    Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' {$CSP_API_ORIGIN:https://api.axcion.io} https:; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+  }
+}
+
+# A signed-in screen may be framed by its own origin only.
+(frame_self) {
+  header {
+    Content-Security-Policy "frame-ancestors 'self'"
+    X-Frame-Options "SAMEORIGIN"
+  }
+}
+
 :{$PORT:3000} {
   encode zstd gzip
+  import security_base
 
   # AXCION'S OWN HOSTS FIRST. Every other host that reaches this service is a workspace
   # ({slug}.axcion.io, or a customer's own domain), and the catch-all `handle` at the bottom
@@ -45,6 +92,10 @@
   # customer's browser never downloads the screen that suspends customers.
   @operator host {$OPERATOR_HOST:admin.axcion.io}
   handle @operator {
+    import csp_app_report_only
+    # The screen that suspends customers is never framed, not even by itself.
+    header Content-Security-Policy "frame-ancestors 'none'"
+    header X-Frame-Options "DENY"
     root * /srv/operator
     try_files {path} /index.html
     file_server
@@ -52,6 +103,7 @@
 
   @marketing host {$MARKETING_HOST:www.axcion.io} {$FRONTDOOR_HOST:app.axcion.io}
   handle @marketing {
+    import csp_marketing
     root * /srv/marketing
     try_files {path} /index.html
     file_server
@@ -60,6 +112,8 @@
   redir /intranet /intranet/ 308
 
   handle_path /intranet/* {
+    import csp_app_report_only
+    import frame_self
     root * /srv/intranet
     try_files {path} /index.html
     file_server
@@ -68,12 +122,27 @@
   redir /console /console/ 308
 
   handle_path /console/* {
+    import csp_app_report_only
+    import frame_self
     root * /srv/console
     try_files {path} /index.html
     file_server
   }
 
+  # /share/{token} is the read-only Scorecard that ClickUp embeds (routers/share.py), so it - and
+  # only it - may be framed by ClickUp. public/serve.json says the same, but Caddy never reads it.
+  @share path /share/*
+  handle @share {
+    import csp_app_report_only
+    header Content-Security-Policy "frame-ancestors 'self' https://*.clickup.com"
+    root * /srv/dashboard
+    try_files {path} /index.html
+    file_server
+  }
+
   handle {
+    import csp_app_report_only
+    import frame_self
     root * /srv/dashboard
     try_files {path} /index.html
     file_server

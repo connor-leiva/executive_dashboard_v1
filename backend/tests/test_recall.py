@@ -90,7 +90,7 @@ async def test_only_imminent_unbooked_real_calls_get_a_bot(monkeypatch):
 
     sent = []
 
-    async def fake_create(client, url, join_at):
+    async def fake_create(client, url, join_at, **_):
         sent.append((url, join_at))
         return f"bot-{len(sent)}", ""
     monkeypatch.setattr(recall, "create_bot", fake_create)
@@ -218,7 +218,7 @@ async def test_a_bot_recall_already_has_is_adopted_not_duplicated(monkeypatch):
     async def fake_get(url, **kw): return FakeResp()
     created = []
 
-    async def fake_create(client, url, join_at):
+    async def fake_create(client, url, join_at, **_):
         created.append(url)
         return f"bot-new-{len(created)}", ""
 
@@ -329,7 +329,7 @@ async def test_the_bot_joins_before_the_call_not_after_it(monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "get", lambda self, url, **kw: _resp(FakeResp()))
     sent = []
 
-    async def fake_create(client, url, join_at):
+    async def fake_create(client, url, join_at, **_):
         sent.append(join_at)
         return "bot-x", ""
     monkeypatch.setattr(recall, "create_bot", fake_create)
@@ -453,8 +453,76 @@ async def test_create_bot_sends_automatic_leave_where_recall_reads_it(monkeypatc
     assert isinstance(al["everyone_left_timeout"], dict), "a bare number is ignored"
     # the transcript config DOES belong under recording_config - that one was right
     assert sent["recording_config"]["transcript"]["provider"] == {"meeting_captions": {}}
-    assert sent["bot_name"] == "Spring - Call Notetaker"      # the disclosure attendees see
+    # The configured name does not mention recording, so the disclosure is put in front of it.
+    assert sent["bot_name"] == "Recording - Spring - Call Notetaker"
     assert sent["join_at"] == "2026-08-20T14:00:00Z"
+    assert sent["chat"]["on_bot_join"]["send_to"] == "everyone"
+    assert "recorded" in sent["chat"]["on_bot_join"]["message"]
+
+
+# ── recording disclosure ─────────────────────────────────────────────────────────────────
+
+def test_the_default_bot_name_says_it_records_and_names_the_team(monkeypatch):
+    monkeypatch.setattr(settings, "RECALL_BOT_NAME", "Recording - {team} Notetaker")
+    assert recall.bot_display_name("beCollective") == "Recording - beCollective Notetaker"
+    assert recall.bot_display_name(None) == "Recording - Team Notetaker"
+
+
+def test_a_configured_name_that_hides_the_recording_is_still_disclosed(monkeypatch):
+    """Railway carried RECALL_BOT_NAME="beCollective — Call Notetaker" before this change. A value
+    like that must not be able to take the word "recording" back out of what attendees see."""
+    for configured in ("beCollective — Call Notetaker", "", "   ", "{team}"):
+        monkeypatch.setattr(settings, "RECALL_BOT_NAME", configured)
+        name = recall.bot_display_name("Spring")
+        assert "record" in name.lower(), configured
+        assert len(name) <= recall.BOT_NAME_MAX
+    monkeypatch.setattr(settings, "RECALL_BOT_NAME", "Spring is recording")
+    assert recall.bot_display_name("Spring") == "Spring is recording"      # already says it
+    monkeypatch.setattr(settings, "RECALL_BOT_NAME", "x" * 300)
+    assert len(recall.bot_display_name("Spring")) == recall.BOT_NAME_MAX
+
+
+def test_the_join_message_says_recorded_transcribed_and_how_to_object(monkeypatch):
+    monkeypatch.setattr(settings, "RECALL_JOIN_MESSAGE", settings.model_fields["RECALL_JOIN_MESSAGE"].default)
+    monkeypatch.setattr(settings, "RECALL_OBJECTION_CONTACT", "")
+    msg = recall.join_message("beCollective")
+    assert "recorded" in msg and "transcribed" in msg and "beCollective" in msg
+    assert "remove" in msg and "the host" in msg
+    monkeypatch.setattr(settings, "RECALL_OBJECTION_CONTACT", "privacy@example.com")
+    assert "privacy@example.com" in recall.join_message("beCollective")
+    # A typo'd placeholder in the env must not stop bots from being booked.
+    monkeypatch.setattr(settings, "RECALL_JOIN_MESSAGE", "Recorded by {team} {oops}")
+    assert recall.join_message("T") == "Recorded by T {oops}"
+
+
+async def test_scheduled_bots_carry_the_workspace_name(monkeypatch):
+    """schedule_due_bots passes the workspace's own name, so attendees see whose bot it is."""
+    tid, lid = await _launch()
+    NOW = dt.datetime(2026, 8, 19, 18, tzinfo=U)
+    monkeypatch.setattr(settings, "RECALL_API_KEY", "k")
+    monkeypatch.setattr(settings, "RECALL_LEAD_MINUTES", 5)
+    monkeypatch.setattr(recall, "adopt_existing_bots", _no_adopt)
+    async with SessionLocal() as s:
+        t = await s.get(Tenant, tid)
+        t.config = {**(t.config or {}), "recall_enabled": True, "recall_team_name": "Named Team"}
+        s.add(SalesCall(tenant_id=tid, launch_id=lid, opportunity_id="team-o", booking_id="team-b",
+                        contact_name="team-call", is_current=True,
+                        meeting_url="https://us06web.zoom.us/j/987654",
+                        call_time_utc=NOW + dt.timedelta(minutes=8)))
+        await s.commit()
+    seen = []
+
+    async def fake_create(client, url, join_at, team=None):
+        seen.append(team)
+        return f"bot-team-{len(seen)}", ""
+    monkeypatch.setattr(recall, "create_bot", fake_create)
+    async with SessionLocal() as s:
+        await recall.schedule_due_bots(s, tid, now=NOW)
+    assert seen and set(seen) == {"Named Team"}
+
+
+async def _no_adopt(*a, **k):
+    return 0
 
 
 async def test_a_past_call_gets_its_backfill_bot_linked_with_the_real_status(monkeypatch):

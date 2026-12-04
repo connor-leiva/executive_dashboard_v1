@@ -232,11 +232,11 @@ async def test_a_comped_member_is_not_a_missed_payment():
 
 
 async def test_a_member_who_pays_from_another_address_is_not_comped():
-    """Ronda White is ronda.white@exprealty.com in GHL and pays Stripe as ronda@whitecres.com --
-    an address GHL already holds under additionalEmails. Joining on the primary alone showed her
-    as comped while she had paid $3,666 three times.
+    """A member is crm@example.com in GHL and pays Stripe as billing@example.com -- an address
+    GHL already holds under additionalEmails. Joining on the primary alone showed them as comped
+    while they had paid $3,666 three times.
 
-    It looked like a missing status and it was not: her status was already Active. The CRM was
+    It looked like a missing status and it was not: their status was already Active. The CRM was
     right and the join was wrong, which is the reason to check a record before editing one.
     """
     import datetime as dt

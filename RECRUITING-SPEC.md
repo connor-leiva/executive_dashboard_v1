@@ -494,9 +494,15 @@ there. **Stay on `2021-07-28`**, and treat a v3 move as a separate, repo-wide ch
   candidate (and re-read on send if the candidate row is more than 10 min old).
   - Refuse with "Brandon has opted out of texts".
   - Never offer an override.
-- **Quiet hours.** Recruit-local is unknown, so use the location timezone: 08:00–21:00. Outside
-  that, offer "Send at 8:00 am" (using `scheduledTimestamp`) instead of sending. This is a
-  TCPA-motivated default, and it isn't configurable below 08:00 or above 21:00.
+- **Consent to texts (SMS).** A text needs RECORDED consent on the candidate (`sms_consent_at`),
+  which the sync sets while the GHL contact carries the workspace's `sms_consent_tag` and clears
+  when the tag is removed. No recorded consent: refuse ("Brandon has no recorded consent to
+  texts"). Checked at submit and again immediately before every send, retries included.
+- **Quiet hours.** Texts follow the RECIPIENT's clock (`services/sms_compliance.py`): Mon–Sat
+  09:00–20:00 and Sunday 12:00–20:00 in every zone the recipient may be in (phone number +
+  address state; unknown = every US zone). That satisfies Florida, Oklahoma and Texas at once.
+  Outside it the text is held with `scheduledTimestamp`. A workspace's `quiet_hours` can only
+  narrow this. Email keeps the location timezone, 08:00–21:00.
 - **A2P 10DLC.** SMS writes stay off until D6 is confirmed. On the first send attempt, GHL returns
   an error if the number isn't registered. Map it to "This number isn't registered for business
   texting yet" (§5.7).

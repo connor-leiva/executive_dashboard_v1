@@ -704,7 +704,7 @@ async def test_roster_surfaces_call_reps_outside_the_directory_and_naming_maps_t
     async with SessionLocal() as s:
         await s.execute(delete(SalesRep).where(SalesRep.tenant_id == tid))
         s.add(SalesRep(tenant_id=tid, email="dir@springb.com", display_name="Dir Member", is_active=True))
-        for opp, rep in (("o1", "jplove1978@gmail.com"), ("o2", "ikwillsey@gmail.com")):
+        for opp, rep in (("o1", "rep.one@example.com"), ("o2", "rep.two@example.com")):
             s.add(SalesCall(tenant_id=tid, launch_id=lid, opportunity_id=opp, booking_id="b" + opp,
                             rep_email=rep, outcome=None, is_current=True, contact_name=opp,
                             call_time_utc=dt.datetime(2026, 8, 21, tzinfo=U)))
@@ -716,27 +716,27 @@ async def test_roster_surfaces_call_reps_outside_the_directory_and_naming_maps_t
         H = {"Authorization": f"Bearer {tok}"}
         g1 = (await c.get("/api/v1/businesses/springb/sales-desk/reps", headers=H)).json()
         by = {r["email"]: r for r in g1}
-        assert by["jplove1978@gmail.com"]["unmapped"] is True and by["jplove1978@gmail.com"]["display_name"] is None
-        assert by["ikwillsey@gmail.com"]["unmapped"] is True
+        assert by["rep.one@example.com"]["unmapped"] is True and by["rep.one@example.com"]["display_name"] is None
+        assert by["rep.two@example.com"]["unmapped"] is True
         assert by["dir@springb.com"]["unmapped"] is False
-        assert [r["email"] for r in g1][:2] == sorted(["jplove1978@gmail.com", "ikwillsey@gmail.com"])  # needs-name first
+        assert [r["email"] for r in g1][:2] == sorted(["rep.one@example.com", "rep.two@example.com"])  # needs-name first
 
         body = {"reps": [
-            {"email": "jplove1978@gmail.com", "display_name": "J.P. Love", "is_active": True},
-            {"email": "ikwillsey@gmail.com", "display_name": "", "is_active": True},      # left unnamed
+            {"email": "rep.one@example.com", "display_name": "Rep One", "is_active": True},
+            {"email": "rep.two@example.com", "display_name": "", "is_active": True},      # left unnamed
             {"email": "dir@springb.com", "display_name": "Dir Member", "is_active": True},
         ]}
         r = await c.put("/api/v1/businesses/springb/sales-desk/reps", json=body, headers=H)
         assert r.status_code == 200 and r.json()["updated"] == 1                          # only the named one changed
 
         g2 = {x["email"]: x for x in (await c.get("/api/v1/businesses/springb/sales-desk/reps", headers=H)).json()}
-        assert g2["jplove1978@gmail.com"]["display_name"] == "J.P. Love" and g2["jplove1978@gmail.com"]["unmapped"] is False
-        assert g2["ikwillsey@gmail.com"]["unmapped"] is True                              # still surfaced, no ghost
+        assert g2["rep.one@example.com"]["display_name"] == "Rep One" and g2["rep.one@example.com"]["unmapped"] is False
+        assert g2["rep.two@example.com"]["unmapped"] is True                              # still surfaced, no ghost
 
     async with SessionLocal() as s:
         emails = {r.email for r in
                   (await s.execute(select(SalesRep).where(SalesRep.tenant_id == tid))).scalars().all()}
-        assert "jplove1978@gmail.com" in emails and "ikwillsey@gmail.com" not in emails   # upsert vs no ghost
+        assert "rep.one@example.com" in emails and "rep.two@example.com" not in emails   # upsert vs no ghost
 
 
 async def test_roster_case_insensitive_collapse_blank_preserve_and_dup_safe():
@@ -786,7 +786,7 @@ async def test_seed_reps_from_users_upserts_display_names():
     async with SessionLocal() as s:
         await s.execute(delete(SalesRep).where(SalesRep.tenant_id == tid))
         await s.commit()
-    users = [{"id": "u1", "email": "aimee@purposeledperformance.com", "name": "Aimee Stephens"},
+    users = [{"id": "u1", "email": "avery@example.com", "name": "Avery Stone"},
              {"id": "u2", "email": "blake@springb.com", "name": "Blake Jacobsen"},
              {"id": "u3", "email": "", "name": "no email"}]
     async with SessionLocal() as s:
@@ -794,7 +794,7 @@ async def test_seed_reps_from_users_upserts_display_names():
         await s.commit()
         assert n == 2                                                # the blank-email user is skipped
         reps = {r.email: r.display_name for r in (await s.execute(select(SalesRep))).scalars()}
-        assert reps["aimee@purposeledperformance.com"] == "Aimee Stephens"
+        assert reps["avery@example.com"] == "Avery Stone"
     async with SessionLocal() as s:                                 # idempotent re-run adds nothing
         assert await sd.seed_reps_from_users(s, tid, users) == 0
 
