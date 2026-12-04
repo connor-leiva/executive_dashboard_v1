@@ -36,6 +36,23 @@ export function useCleanupForward(rev) {
   return useEndpoint("/cleanup/forward", null, [rev]);
 }
 
+/* The Plan for one company: where it sits today, what it has to make, the three member plans over the period picked,
+   and every setting with where it starts (backend/app/services/cleanup_plan.py). */
+export function useCleanupPlan(company, rev) {
+  return useEndpoint(company ? `/cleanup/plan?${qs({ company })}` : null, null, [company, rev]);
+}
+
+/* The locked budget against what was actually earned and spent, month by month (the corrected books, then
+   QuickBooks), and every QuickBooks account with the line it lands on. */
+export function useCleanupPlanTrack(company, rev) {
+  return useEndpoint(company ? `/cleanup/plan/track?${qs({ company })}` : null, null, [company, rev]);
+}
+
+/* Lock one plan as the budget ({company, plan, label}), or take the budget away ({company, clear: true}). */
+export function lockPlan(body) {
+  return postJSON("/cleanup/plan/lock", body);
+}
+
 /* Every transaction in the year, with its words and where the books put it (one gzipped read). */
 export function useCleanupTransactions(rev) {
   return useEndpoint("/cleanup/transactions", null, [rev]);

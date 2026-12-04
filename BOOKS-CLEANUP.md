@@ -40,12 +40,13 @@ recommendation text). A different workspace's cleanup would be a different file.
 | API, mounted at `/api/v1/cleanup` | `backend/app/routers/books_cleanup.py` |
 | Ask about this (the one network call: `_claude_call`) | `backend/app/services/cleanup_ask.py` |
 | The Forum's months ahead, from its members' records (not the file) | `backend/app/services/cleanup_live.py` |
+| The Plan and Plan vs actual (members, costs, the owner's target, the locked budget against QuickBooks) | `backend/app/services/cleanup_plan.py` |
 | Tables | `cleanup_dataset`, `cleanup_state` — `backend/app/models.py`, migration `0093_books_cleanup` |
 | Audit category "Books" | `services/audit.py`; 0093 also rebuilds Postgres' `ck_audit_log_category` to allow it (without that, every save is a 500 in production and green everywhere else — `test_audit_categories.py` now checks the pairing) |
 | The tab exists only while a file is loaded | `backend/app/services/tabs.py` (`_has_cleanup`) |
 | Command-line loader | `backend/scripts/load_books_cleanup.py` |
 | Frontend | `frontend/src/cleanup/` (shell `Cleanup.jsx`, one file per page) |
-| Tests | `backend/tests/test_books_cleanup.py`, `test_books_cleanup_live.py`, `test_books_cleanup_forward_fixes.py`, `test_migration_0093_cleanup.py` |
+| Tests | `backend/tests/test_books_cleanup.py`, `test_books_cleanup_live.py`, `test_books_cleanup_forward_fixes.py`, `test_books_cleanup_plan.py`, `test_migration_0093_cleanup.py` |
 
 ## The pages
 
@@ -58,6 +59,8 @@ recommendation text). A different workspace's cleanup would be a different file.
 | Balance sheet | Each company on the last day, as booked and corrected, with the accounts to create or retype. |
 | Intercompany | What the companies owe each other, each brand's year, and each partner's earned-against-paid. Each pair opens to why the cleanup changes it, by reason, and every item behind that (below). |
 | To do / Findings | The checklist and open items (answered here), and the audit's findings and answered questions. |
+| Plan | The Forum: what it costs today, how many members it takes to get the owner to her number, and three member plans over months the owners pick, line by line (below). |
+| Plan vs actual | The plan locked as the budget against what was actually earned and spent, month by month and line by line, and every QuickBooks account with the line it lands on (below). |
 
 ## A transaction, the way the owners read it
 
@@ -210,6 +213,66 @@ with five sets of assumptions: identical. Who sees the members and the refused s
 -- and in every read the router has, as someone without the Forum tab: the list of reads is taken from the router, so
 a new one can't be added without being checked).
 
+## The Plan, and Plan vs actual (the Forum)
+
+Added 2026-12-04, for Spring's numbers: 90 members is the floor and 120–150 the goal (90 as soon as possible, 150 by
+year end), and the Forum has to make her $1,000,000 a year before taxes as her 60% share of its profit. The Plan
+answers "how many members does that take, and what can we spend getting there", grounded in what the Forum actually
+earns and spends, with every number that would otherwise be an assumption on the page as a setting the owners can
+change. It is the Forum's only (`plan_company`: the company the live block projects, not the file's own forward
+company); beCollective comes next.
+
+**History.** The corrected books for the file's months (`bk.corr`), then the Forum business's QuickBooks for the
+months after: the normal Books tab's monthly pull (`AccountPeriodBalance`, exact calendar months only -- the
+quarter and year-to-date windows the dashboard keeps beside them are never read as a month), placed on the file's
+lines by the cleanup's own account map, or by the owners' pick on Plan vs actual. An account nothing places is kept
+and said ("$70 not on a line"), never dropped; one the owners leave out (an owner's draw, a transfer) is set aside as
+below the line. A month still in progress is marked "so far". QuickBooks months are as booked, so dues can show when
+they were paid rather than spread over each member's year; the page says so.
+
+**Today.** The average of the months the owners pick (to start: the last three full months; a month with a one-time
+cost, like a retreat, can be left out): costs a month, revenue, profit, and each cost line's pace. Members today and
+the price come from the members' records (`cleanup_live`: how many are paying, and what they pay a year on average),
+so the price starts from what members actually pay. Refunds start at the books' rate over those months.
+
+**The plans.** Floor, Goal and Stretch, each a list of milestones (a member count by a month: to start, Floor 90,
+Goal 90 rising to 120, Stretch 90 rising to 150, over the period). Members move in a straight line from today's count
+to each milestone and hold after the last. Each month, a twelfth of the members come up for renewal and the renewal
+rate keeps the rest; new members are the growth plus those replaced. Dues are members × price ÷ 12, less refunds.
+Each cost line is **fixed** (the same each month, which is how the books spend today), **a member** (so much a month
+for each member: card fees, gifts, seats) or **a new member** (so much once, when each joins: commissions,
+onboarding), starting from today's pace. On top: **costs that start at a member count** (a second hire at 120
+members) and **one-time costs** on a month. Profit × the owner's share is her take, against her target: by month,
+quarter or year, over any period from 1 to 60 months the owners pick (to start: the calendar year after today, 2027).
+
+**What it has to make.** The fewest members, held for a year at today's price and costs, whose profit gets the owner
+to her target; what each member would have to pay for the Floor plan to get there; what today's count makes; and
+each member's part of a year's profit. The partner rate the file's decisions give the company is shown beside the
+owner's share as a cross-check, and flagged if the two add to more than 100%.
+
+**Lock a plan as the budget** (owners and admins, `POST /cleanup/plan/lock`): the plan's months and lines as they
+stand, with who locked it and when. Changing the plan afterwards doesn't move it; locking again replaces it, and the
+last five are kept (`locked_before`). Audited as `cleanup.plan_lock`.
+
+**Plan vs actual.** The locked budget against the actual months, to date through the last finished month (the month
+in progress shown on its own, "so far", never "under"): revenue, costs, profit and the owner's share; month by month;
+line by line, each flagged over or under when it's more than the owners' threshold away (to start: 10% and $100).
+For revenue, over is "ahead" and under "behind". With no budget locked, the plan's months' actuals alone. Under it,
+every QuickBooks account on the P&L with the line it lands on (the ones nothing places first), and a picker to place
+it or leave it out. That pick changes only where the plan counts it; QuickBooks isn't touched.
+
+Everything is saved like a decision, under `inputs.plan[company]` (owners and admins; `PUT /cleanup/inputs`):
+`period`, `target`, `owner_share`, `price`, `renew_pct`, `refunds_pct`, `over_pct`, `over_min`, `lookback`, `steps`,
+`once`, `lines[line]` ({bucket, amount}), `plans[plan]` (milestones), `accounts[QuickBooks id]` (a line, or "skip").
+Each setting says where it starts from and, once changed, who changed it and when (`stamps`); a reset (None) takes it
+back. None of it changes the books, the entries or QuickBooks. Reads: `GET /cleanup/plan`, `GET /cleanup/plan/track`
+(anyone with the tab; no member is named -- only the count and the average price -- which the access sweep checks).
+
+Pinned by `test_books_cleanup_plan.py`: every figure worked by hand on the invented file (the member path, a month's
+arithmetic, refunds, step and one-time costs, the floor, the roll-ups), the settings refused and reset, and through
+the router the QuickBooks months on the file's lines (the quarter window and the file's own months never read as
+QuickBooks), who may set and lock, and a locked budget that holds while the plan moves.
+
 ## What each posting is made of (Intercompany itemized, the entries in words)
 
 Every posting the engine makes records what it is made of (`Books.src`): the review's reason for it, whose pay or
@@ -263,6 +326,8 @@ may ask. The key is the server's (`ANTHROPIC_API_KEY`, the model `ASSISTANT_MODE
   beCollective tab (`FILE_ROSTER_TAB`) -- in both copies of the file's own projection the response carries
   (`forwards[0]` and `forward`). Anyone else opens a month to its totals and a sentence saying whose roster holds
   the names. Pinned, with a sweep of every read for both programs' names, by `test_books_cleanup_live_access.py`.
+* **The Plan** (its settings, an account's line, locking the budget) is a decision: **owners and admins**. Anyone
+  with the tab reads it.
 * **Loading a file**: owners and admins.
 * **Download saved changes** (`GET /cleanup/saved.json`, owners and admins): every saved change as one file
   (`axcion.books_cleanup_saved/1`: the loaded file's id and label, the version, the sparse `inputs`). With

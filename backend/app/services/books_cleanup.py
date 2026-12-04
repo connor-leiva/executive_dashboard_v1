@@ -102,6 +102,8 @@ def merged_inputs(data: dict, saved: dict | None) -> dict:
         # the company the file projects, under its name for one the app projects from its own records
         "forward": dict(base.get("forward") or {}),
         "budget": dict(base.get("budget") or {}),
+        # the Plan (services/cleanup_plan.py): each planned company's settings, under its name
+        "plan": _deep_merge({}, base.get("plan") or {}),
     }
     for k, v in (saved or {}).items():
         if k in ("salary", "holdco", "bc_basis"):
@@ -124,6 +126,9 @@ def merged_inputs(data: dict, saved: dict | None) -> dict:
                 out["posted"].setdefault(c, {}).update(refs)
         elif k in ("forward", "budget"):
             out[k].update(v or {})
+        elif k == "plan":
+            # setting by setting: one line's bucket or one plan's milestones changes exactly that
+            _deep_merge(out["plan"], v or {})
         elif k == "tx":
             for key, ch in (v or {}).items():   # a change replaces the one before it; null undoes it
                 if ch:
@@ -131,6 +136,16 @@ def merged_inputs(data: dict, saved: dict | None) -> dict:
                 else:
                     out["tx"].pop(key, None)
     return out
+
+
+def _deep_merge(into: dict, over: dict) -> dict:
+    """Lay `over` onto `into`, dictionary by dictionary; anything else (a number, a list, None) replaces."""
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(into.get(k), dict):
+            _deep_merge(into[k], v)
+        else:
+            into[k] = json.loads(json.dumps(v)) if isinstance(v, (dict, list)) else v
+    return into
 
 
 def validate_change(data: dict, path: list, value):
@@ -209,6 +224,12 @@ def validate_change(data: dict, path: list, value):
         return _tx_change(data, path[1], value, pct, text)
     if head in ("forward", "budget") and (f := _projected_for(data, path)) is not None:
         return _forward_change(data, f, head, path[-1], value, text)
+    if head == "plan":
+        from .cleanup_plan import PlanError, validate as plan_validate
+        try:
+            return plan_validate(data, path, value)
+        except PlanError as e:
+            raise InputError(str(e))
     raise InputError(f"Nothing to change at {'/'.join(path)}.")
 
 

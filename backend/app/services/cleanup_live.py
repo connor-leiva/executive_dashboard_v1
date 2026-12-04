@@ -222,6 +222,7 @@ def build(data: dict, members, payments, subs, lost, today: dt.date, business: s
               "from_billing_value": 0.0, "joined": 0, "joined_value": 0.0, "renewed": 0, "renewed_value": 0.0,
               "due": 0, "due_value": 0.0, "add_ons": 0}
     values, plans = [], []
+    joined = defaultdict(int)              # primary members by the month they enrolled (the Plan's joins a month)
 
     def charges(mysubs, lo, hi):
         """What a member's subscriptions will bill between `lo` and `hi`, from tomorrow on."""
@@ -277,6 +278,8 @@ def build(data: dict, members, payments, subs, lost, today: dt.date, business: s
         if mem.get("member_kind") in (None, "primary"):
             values.append(v)
             plans.append(plan)
+            if ed:
+                joined[_key(ed)] += 1
 
         terms = [first_term]
         if nxt:
@@ -415,6 +418,10 @@ def build(data: dict, members, payments, subs, lost, today: dt.date, business: s
         "assumptions": {"renew_pct": renew_pct, "new_members": 0,
                         "new_value": float(round(sum(values) / len(values))) if values else 0.0},
         "retention": {"lost12": lost12, "members": len(members)},
+        # for the Plan (services/cleanup_plan.py): how many members the average price is over, and the members still
+        # active by the month they joined -- counts only, no names
+        "pricing": {"members": len(values)},
+        "joins": dict(sorted(joined.items())),
         "cash": {"from_books": True},
         "launches": [], "selling": [], "plan_from": {}, "plan_defaults": {}, "notes": {},
         "labels": {"in": "Dues in", "still_to_collect": "dues still to come"},

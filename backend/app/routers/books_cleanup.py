@@ -50,7 +50,7 @@ from ..db import get_session
 from ..deps import assert_tab, current_user
 from ..models import CleanupDataset, CleanupState, User
 from ..services import books_cleanup as eng
-from ..services import cleanup_ask, cleanup_live
+from ..services import cleanup_ask, cleanup_live, cleanup_plan, roles
 from ..services.audit import audit
 from ..services.tabs import tenant_tab_descriptors
 
@@ -65,7 +65,9 @@ MAX_BYTES = 25 * 1024 * 1024
 # moving, splitting or taking out a single transaction moves money between companies too ("tx")
 DECISIONS = {"ads", "rates", "salary", "holdco", "bc_basis", "staff", "items", "charges", "tx",
              # the forward view's assumptions and the budget: the owners' plan, not the bookkeeper's
-             "forward", "budget"}
+             "forward", "budget",
+             # the Plan's settings: what it has to make, the members, the buckets, the period, the months it reads
+             "plan"}
 
 router = APIRouter(prefix="/cleanup", tags=["cleanup"])
 log = logging.getLogger(__name__)
@@ -83,6 +85,13 @@ class Change(BaseModel):
 
 class ChangeSet(BaseModel):
     changes: list[Change] = Field(min_length=1, max_length=250)
+
+
+class LockBody(BaseModel):
+    company: str = Field(min_length=1, max_length=200)
+    plan: str | None = Field(default=None, max_length=16)       # floor | goal | stretch; None with clear
+    label: str | None = Field(default=None, max_length=80)
+    clear: bool = False
 
 
 class AskBody(BaseModel):
@@ -181,6 +190,7 @@ async def overview(user: User = Depends(current_user), s: AsyncSession = Depends
     d = bk.d
     inside = d.get("inside_brand")
     summary = bk.summary()
+    live_cos = await cleanup_live.companies(s, user.tenant_id, d)
     answers = bk.inp.get("answers") or {}
     checklist = bk.inp.get("checklist") or {}
     return {
@@ -196,8 +206,9 @@ async def overview(user: User = Depends(current_user), s: AsyncSession = Depends
         "can_move_month": all((d["accounts"].get(k) or {}) for k in ("prepaid", "accrued_liab")),
         "forward_company": (d.get("forward") or {}).get("company"),
         # every company with Forecast and Cash flow: the file's own, then any the app projects from its records
-        "forward_companies": [f["company"] for f in bk.projected()]
-                             + await cleanup_live.companies(s, user.tenant_id, d),
+        "forward_companies": [f["company"] for f in bk.projected()] + live_cos,
+        # the companies with a Plan and Plan vs actual (services/cleanup_plan.py): the Forum, for now
+        "plan_companies": [c for c in live_cos if c == cleanup_plan.plan_company(d)],
         "headline": {
             "net_income": {c: bk.net_income(c) for c in bk.companies},
             "inside": ({inside: bk.statement(inside)["totals"]["net_income"]["corrected"]} if inside else {}),
@@ -263,6 +274,90 @@ async def forward(user: User = Depends(current_user), s: AsyncSession = Depends(
     own = forwards[0] if bk.d.get("forward") and forwards else None
     return {"forwards": forwards, "forward": own,
             "budgets": {c: bk.budget(c) for c in bk.companies}, "can_decide": _may_decide(user), "live_error": err}
+
+
+async def _plan_inputs(s: AsyncSession, user: User, bk: eng.Books, company: str | None):
+    """What a company's Plan is built from: its block from the members' records, its saved settings, and its QuickBooks
+    months after the file's year (the normal Books tab's monthly pull, read only). The block stays on the server:
+    the plan carries its counts and its average, never a member's name."""
+    co = cleanup_plan.plan_company(bk.d)
+    if co is None or (company and company != co):
+        raise HTTPException(404, "There's no plan for that company.")
+    live, err = await _live(s, user, bk)
+    block = next((b for b in live if b.get("company") == co), None)
+    if block is None:
+        raise HTTPException(503, err or "The plan needs the members' records, and there are none for this company yet.")
+    saved = (bk.inp.get("plan") or {}).get(co) or {}
+    biz = await roles.membership(s, user.tenant_id)
+    last = f"{bk.d['period']['start'][:4]}-{bk.MONTHS[-1]:02d}"
+    today = cleanup_live._today()
+    qb = await cleanup_plan.quickbooks_months(s, user.tenant_id, biz, bk.d, co, saved.get("accounts") or {}, last, today)
+    return co, block, saved, qb, today
+
+
+@router.get("/plan")
+async def plan(company: str | None = None, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    """The Plan for one company: where it sits today (the months picked), what it has to make (the floor), the three
+    member plans over the period picked, and every setting with where it starts. Reads only: the plan never changes the
+    books, QuickBooks or anybody's record."""
+    bk, _, _ = await _books(s, user)
+    co, block, saved, qb, today = await _plan_inputs(s, user, bk, company)
+    out = cleanup_plan.build(bk, block, saved, qb, today, bk.d.get("salary_owner"))
+    return {**out, "short": (bk.d.get("company_short") or {}).get(co, co), "can_decide": _may_decide(user),
+            "lines_all": {"revenue": cleanup_plan.plan_lines(bk.d)[0], "costs": cleanup_plan.plan_lines(bk.d)[1]}}
+
+
+@router.get("/plan/track")
+async def plan_track(company: str | None = None, user: User = Depends(current_user),
+                     s: AsyncSession = Depends(get_session)):
+    """The locked budget against what was actually earned and spent, month by month and line by line (the corrected
+    books, then QuickBooks), and every QuickBooks account with the line it lands on -- the ones nothing places first."""
+    bk, _, _ = await _books(s, user)
+    co, block, saved, qb, today = await _plan_inputs(s, user, bk, company)
+    out = cleanup_plan.track(bk, block, saved, qb, today, bk.d.get("salary_owner"))
+    lines = bk.d["lines"]
+    return {**out, "short": (bk.d.get("company_short") or {}).get(co, co), "can_decide": _may_decide(user),
+            "line_choices": [l for l in lines["revenue"] + lines["costs"] + (lines.get("below") or [])]}
+
+
+@router.post("/plan/lock")
+async def plan_lock(body: LockBody, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    """Lock one of the plans as the budget, as it stands now: Plan vs actual measures every month against it until
+    another is locked (the one before is kept, the last five). `clear` takes the budget away. Owners and admins."""
+    bk, _, _ = await _books(s, user)
+    if not _may_decide(user):
+        raise HTTPException(403, "Only an owner or admin locks the budget.")
+    co, block, saved, qb, today = await _plan_inputs(s, user, bk, body.company)
+    who = user.name or user.email
+    snap = None
+    if not body.clear:
+        try:
+            snap = cleanup_plan.lock(bk, block, saved, qb, today, body.plan or "", who, body.label or "")
+        except cleanup_plan.PlanError as e:
+            raise HTTPException(400, str(e))
+    st = (await s.execute(select(CleanupState).where(CleanupState.tenant_id == user.tenant_id)
+                          .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+    if st is None:
+        st = CleanupState(tenant_id=user.tenant_id, inputs={}, version=0)
+        s.add(st)
+    inputs = json.loads(json.dumps(st.inputs or {}))
+    mine = inputs.setdefault("plan", {}).setdefault(co, {})
+    was = mine.get("locked")
+    if was:
+        mine["locked_before"] = ([was] + list(mine.get("locked_before") or []))[:5]
+    mine["locked"] = snap
+    st.inputs = inputs
+    st.version = (st.version or 0) + 1
+    st.updated_by = user.id
+    said = (f"locked the {snap['label']} as {co}'s budget, {cleanup_plan.span_label(snap['keys'])}" if snap
+            else f"cleared {co}'s locked budget")
+    audit(s, user.tenant_id, user.id, "cleanup.plan_lock", "cleanup", f"plan/{co}"[:64],
+          {"company": co, "plan": body.plan, "clear": body.clear, "label": snap["label"] if snap else None,
+           "before": (was or {}).get("label")}, category="Books", summary=f"Books Cleanup: {said}"[:500],
+          actor_label=who)
+    await s.commit()
+    return {"version": st.version, "locked": {k: snap[k] for k in ("plan", "label", "at", "by", "start", "end")}
+            if snap else None}
 
 
 @router.get("/transactions")
@@ -544,6 +639,10 @@ async def put_inputs(body: ChangeSet, user: User = Depends(current_user), s: Asy
             node = node.get(p) if isinstance(node, dict) else None
         before.append(node.get(path[-1]) if isinstance(node, dict) else None)
         eng.set_path(saved, path, value)
+        if path[0] == "plan":
+            # who set a plan setting and when, beside it, so the page can say "set by Connor, Dec 4"; a reset clears it
+            eng.set_path(saved, ["plan", path[1], "stamps", "/".join(path[2:])],
+                         None if value is None else {"by": user.name or user.email, "at": stamp})
     st.inputs = saved
     st.version = (st.version or 0) + 1
     st.updated_by = user.id

@@ -116,6 +116,13 @@ export const LEDGER = {
   infoEdge: "#C9DCE9",
   accentEdge: "#CFE2D8",
   onDeepLoss: "#F2B8AE",     // "loss", on the dark net-income band
+
+  // Three lines on one chart (Books Cleanup's Plan: the floor, the goal, the stretch). The dataviz reference's first
+  // three categorical slots, which validate all-pairs on white (CVD worst 12.6, normal-vision worst 23.0). Two sit
+  // under 3:1 against the sheet, so every line carries its own label and the plans' table sits under the chart.
+  series1: "#257DE0",
+  series2: "#F47230",
+  series3: "#00B894",
 };
 
 /* Archivo everywhere a figure or a label appears; Outfit for prose. Both loaded in

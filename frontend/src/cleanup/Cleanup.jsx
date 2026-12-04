@@ -22,20 +22,25 @@ import CleanupCorrections from "./CleanupCorrections.jsx";
 import CleanupBalance from "./CleanupBalance.jsx";
 import CleanupInterco from "./CleanupInterco.jsx";
 import { CleanupFindings, CleanupTodo } from "./CleanupItems.jsx";
+import CleanupPlan from "./CleanupPlan.jsx";
+import CleanupTrack from "./CleanupTrack.jsx";
 
 const PAGES = [["statement", "Statement"], ["transactions", "Transactions"], ["forecast", "Forecast"],
-               ["budget", "Budget"], ["cash", "Cash flow"], ["decisions", "Decisions"], ["corrections", "Corrections"],
+               ["budget", "Budget"], ["cash", "Cash flow"], ["plan", "Plan"], ["track", "Plan vs actual"],
+               ["decisions", "Decisions"], ["corrections", "Corrections"],
                ["balance", "Balance sheet"], ["interco", "Intercompany"], ["todo", "To do"],
                ["findings", "Findings"]];
 
 // Forecast and Cash flow are a projected company's: without one (from the file, or from the members' records)
 // there are no such pages.
 const FORWARD_ONLY = new Set(["forecast", "cash"]);
+// The Plan and Plan vs actual are a membership company's, projected from its members' records (the Forum, for now).
+const PLAN_ONLY = new Set(["plan", "track"]);
 
-function SubNav({ page, setPage, counts, forward }) {
+function SubNav({ page, setPage, counts, forward, plan }) {
   return (
     <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${T.line}`, marginBottom: 18, flexWrap: "wrap" }}>
-      {PAGES.filter(([k]) => forward || !FORWARD_ONLY.has(k)).map(([k, l]) => (
+      {PAGES.filter(([k]) => (forward || !FORWARD_ONLY.has(k)) && (plan || !PLAN_ONLY.has(k))).map(([k, l]) => (
         <button key={k} onClick={() => setPage(k)} aria-current={page === k ? "page" : undefined} style={{
           fontFamily: font.head, fontSize: 13, fontWeight: 600, color: page === k ? T.ink : T.muted,
           background: "transparent", border: "none",
@@ -127,7 +132,8 @@ export default function Cleanup({ role }) {
           {isOwner && d.can_decide && <Upload onLoaded={onSaved} />}
         </div>
       )}
-      <SubNav page={page} setPage={setPage} counts={counts} forward={!!(d?.forward_companies?.length || d?.forward_company)} />
+      <SubNav page={page} setPage={setPage} counts={counts} forward={!!(d?.forward_companies?.length || d?.forward_company)}
+              plan={!!d?.plan_companies?.length} />
       <StatePanel loading={ov.loading} error={ov.error} retry={ov.retry}>
         {d && (
           // A transaction's card changes the books from deep inside a page: it needs the overview, whether
@@ -138,6 +144,8 @@ export default function Cleanup({ role }) {
             {page === "forecast" && <CleanupForecast ov={d} rev={rev} onSaved={onSaved} />}
             {page === "budget" && <CleanupBudget ov={d} rev={rev} onSaved={onSaved} />}
             {page === "cash" && <CleanupCash ov={d} rev={rev} onSaved={onSaved} />}
+            {page === "plan" && <CleanupPlan ov={d} rev={rev} onSaved={onSaved} goto={setPage} />}
+            {page === "track" && <CleanupTrack ov={d} rev={rev} onSaved={onSaved} goto={setPage} />}
             {page === "decisions" && <CleanupDecisions ov={d} rev={rev} onSaved={onSaved} />}
             {page === "corrections" && <CleanupCorrections ov={d} rev={rev} onSaved={onSaved} />}
             {page === "balance" && <CleanupBalance ov={d} rev={rev} />}

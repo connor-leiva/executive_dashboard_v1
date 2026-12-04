@@ -1,0 +1,395 @@
+"""Books Cleanup -- the Plan: what the Forum costs today, what it has to make, three member plans over a period the
+owners pick, and the locked budget against what was actually spent (services/cleanup_plan.py).
+
+On the invented three-company file (test_books_cleanup.py) the club is the membership company. Its corrected months
+are round: $900 of dues a month, and $300 ads, $550 staff, $30 software and $50 card fees (plus a $200 event in March).
+A hand-built block from its members' records stands in for the CRM: 10 members today paying $1,200 a year on average,
+90% renewing, two who joined in February and one in March. "Today" is Dec 4, 2026, so the plan starts in Jan 2027.
+
+Every figure below is worked by hand from those, and pinned:
+
+  * members follow each plan's milestones in a straight line from today's count, and hold after the last;
+  * new members are the growth plus those who don't renew (a twelfth of the members come up each month);
+  * dues are members times the price, less refunds; every cost line is fixed, a member a month or a new member;
+  * costs that start at a member count, and one-time costs on a month;
+  * the floor is the fewest members, held a year, whose profit gets the owner's share to the target;
+  * months and settings: the months "today" reads, the period, the quarters and years it rolls up to.
+
+And through the router: QuickBooks months after the file's year are matched to the same lines (the file's map, then
+the owners' own picks, the rest kept and said); a plan setting is an owner's or admin's, and says who set it; a locked
+budget doesn't move when the plan does, and Plan vs actual flags a line over it. Nothing here changes the books.
+"""
+import datetime as dt
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.db import SessionLocal
+from app.main import app
+from app.models import AccountPeriodBalance, Business, CoaMap, MetricRecord, Tenant, User
+from app.routers.books_cleanup import load_dataset
+from app.security import hash_pw, make_token
+from app.services import books_cleanup as eng
+from app.services import cleanup_live as live
+from app.services import cleanup_plan as cp
+from tests.test_books_cleanup import CLUB, _l, books, forwarded
+
+TODAY = dt.date(2026, 12, 4)
+QB = {"connected": False, "months": {}, "accounts": []}
+
+
+def block(**kw):
+    return {"company": CLUB, "revenue_line": "Membership dues", "contracts": {"members": 10},
+            "assumptions": {"new_value": 1200.0, "renew_pct": 90}, "retention": {"lost12": 1, "members": 10},
+            "pricing": {"members": 10}, "joins": {"2026-02": 2, "2026-03": 1}, "detail": {"left_out": []}, **kw}
+
+
+def plan(saved=None, data=None, today=TODAY, qb=QB, **kw):
+    return cp.Plan(books(data=data or forwarded()), block(**kw), saved or {}, qb, today)
+
+
+def line(p, name):
+    return next(x for x in p.lines if x["line"] == name)
+
+
+# ── today, from the months picked ──────────────────────────────────────────────────────────────
+
+def test_today_is_the_last_three_full_months_and_the_owners_can_pick_others():
+    p = plan()
+    assert p.lookback == ["2026-01", "2026-02", "2026-03"]
+    assert line(p, "Event costs")["avg"] == pytest.approx(66.67, abs=0.01)
+    t = p.today_view()
+    assert (t["members"], t["price"], t["dues_month"], t["costs_month"]) == (10, 1200.0, 900.0, 996.67)
+    # the books earned $900 a month from 10 members: $1,080 a year each, beside the records' $1,200
+    assert t["price_books"] == 1080.0
+    # leave March's event out: today's costs are the regular months
+    p2 = plan({"lookback": ["2026-01", "2026-02"]})
+    assert line(p2, "Event costs")["avg"] == 0 and p2.today_view()["costs_month"] == 930.0
+    assert p2.s["lookback"]["label"] == "Jan – Feb 2026" and p2.s["lookback"]["set"]
+    # joins a month over the months picked, from the records' enrollment dates
+    assert p.joins_a_month() == 1.0 and p2.joins_a_month() == 1.0
+
+
+def test_a_month_the_books_end_part_way_through_isnt_today_unless_picked():
+    data = forwarded()
+    data["period"]["end"] = "2026-03-15"
+    p = plan(data=data)
+    assert [h["partial"] for h in p.hist] == [False, False, True]
+    assert p.lookback == ["2026-01", "2026-02"]
+
+
+def test_the_period_starts_the_year_after_the_books_and_is_the_owners_to_set():
+    p = plan()
+    assert (p.keys[0], p.keys[-1], len(p.keys)) == ("2027-01", "2027-12", 12)
+    p = plan({"period": {"start": "2027-04", "end": "2028-09"}})
+    assert (p.keys[0], p.keys[-1], len(p.keys)) == ("2027-04", "2028-09", 18)
+
+
+# ── members, revenue and the buckets ────────────────────────────────────────────────────────────
+
+SAVED = {"lookback": ["2026-01", "2026-02"],
+         "lines": {"Payment processing": {"bucket": "member", "amount": None},          # $50 over 10 members: $5
+                   "Advertising and marketing": {"bucket": "new", "amount": 100}}}
+
+
+def test_members_follow_the_milestones_from_todays_count():
+    p = plan(SAVED)
+    # the floor: 90 from January, from 10 today
+    assert p.path("floor", ["2026-12", "2027-01", "2027-06", "2027-12"]) == {
+        "2026-12": 10, "2027-01": 90, "2027-06": 90, "2027-12": 90}
+    # the goal: 90 in January, 120 in December, a straight line between
+    goal = p.path("goal", p.keys)
+    assert goal["2027-01"] == 90 and goal["2027-12"] == 120 and goal["2027-04"] == round(90 + 30 * 3 / 11)
+    # a milestone in today's month or before is where the line starts
+    p = plan({"plans": {"floor": {"milestones": [{"key": "2026-10", "members": 40}, {"key": "2027-03", "members": 70}]}}})
+    assert p.path("floor", ["2026-11", "2026-12", "2027-03", "2027-09"]) == {
+        "2026-11": 40, "2026-12": 40, "2027-03": 70, "2027-09": 70}
+
+
+def test_each_month_by_hand():
+    p = plan(SAVED)
+    rows = {r["key"]: r for r in p.project("floor")["rows"]}
+    by = p.project("floor")["by_line"]
+    jan, feb = rows["2027-01"], rows["2027-02"]
+    # January: from 10 to 90, and 10 x 10% / 12 who don't renew
+    assert jan["new"] == pytest.approx(80 + 10 * 0.1 / 12)
+    assert jan["revenue"] == pytest.approx(90 * 100)                       # 90 members at $1,200 a year
+    assert by["Advertising and marketing"][0] == pytest.approx(100 * jan["new"])
+    assert by["Payment processing"][0] == pytest.approx(5 * 90)
+    assert jan["costs"] == pytest.approx(100 * jan["new"] + 550 + 30 + 450)
+    # February holds at 90: the only new members replace the 0.75 who left
+    assert feb["new"] == pytest.approx(0.75)
+    assert feb["costs"] == pytest.approx(75 + 550 + 30 + 450)
+    assert feb["profit"] == pytest.approx(9000 - 1105)
+    assert feb["take"] == pytest.approx(0.6 * (9000 - 1105))
+    assert feb["target"] == pytest.approx(1_000_000 / 12)
+
+
+def test_refunds_come_off_the_dues_at_the_books_rate():
+    data = forwarded()
+    data["ledger"] += [_l(CLUB, "Club", "revenue", "Refunds", m, -90.0, "Club refunds") for m in (1, 2, 3)]
+    p = plan(data=data)
+    assert p.refund_lines == ["Refunds"] and p.s["refunds_pct"]["value"] == 10.0
+    assert "Refunds" not in [x["line"] for x in p.lines]
+    assert p.project("floor")["rows"][1]["revenue"] == pytest.approx(90 * 100 * 0.9)
+    assert plan({"refunds_pct": 0}, data=data).project("floor")["rows"][1]["revenue"] == pytest.approx(9000)
+
+
+def test_costs_that_start_at_a_member_count_and_one_time_costs():
+    saved = {**SAVED, "steps": [{"label": "A second manager", "line": "Staff and contractors", "amount": 1000,
+                                 "at": 100, "on": True}],
+             "once": [{"label": "A retreat", "line": "Event costs", "key": "2027-06", "amount": 5000, "on": True},
+                      {"label": "Off", "line": "Event costs", "key": "2027-07", "amount": 9999, "on": False}]}
+    p = plan(saved)
+    proj = p.project("goal")
+    staff = dict(zip(proj["keys"], proj["by_line"]["Staff and contractors"]))
+    members = {r["key"]: r["members"] for r in proj["rows"]}
+    assert all(staff[k] == (1550 if members[k] >= 100 else 550) for k in proj["keys"])
+    assert members["2027-04"] < 100 <= members["2027-05"]
+    events = dict(zip(proj["keys"], proj["by_line"]["Event costs"]))
+    assert events["2027-06"] == 5000 and events["2027-07"] == 0
+
+
+# ── the floor ──────────────────────────────────────────────────────────────────────────────────
+
+def test_the_floor_is_the_fewest_members_whose_year_gets_the_owner_there():
+    p = plan({**SAVED, "target": 60_000})
+    # a member adds $1,200 less $60 of fees and $10 of replacing the 10% who leave; the year costs $6,960 before any
+    f = p.floor(90)
+    assert (f["per_member"], f["base"]) == (1130.0, 6960.0)
+    # 0.6 x (1,130n - 6,960) >= 60,000 first at 95 (94 makes $59,556)
+    assert f["members_needed"] == 95 and p.year_at(94)["take"] == 59556.0 and p.year_at(95)["take"] == 60234.0
+    assert f["at_floor"]["take"] == pytest.approx(0.6 * (1130 * 90 - 6960))
+    # the price 90 members would have to pay: 100,000 of profit + 6,960 + 90 x 70, over 90
+    assert f["price_needed"] == pytest.approx((100_000 + 6960 + 90 * 70) / 90, abs=0.01)
+    # at today's ten
+    assert f["at_today"]["take"] == pytest.approx(0.6 * (1130 * 10 - 6960))
+
+
+def test_a_floor_out_of_reach_says_so():
+    p = plan({**SAVED, "price": 0})
+    assert p.floor(90)["members_needed"] is None
+
+
+def test_quarters_and_years_add_up_to_the_months():
+    p = plan({**SAVED, "period": {"start": "2027-01", "end": "2028-06"}})
+    s = cp.summarize(p, "goal", "Goal")
+    months, quarters, years = (s["grains"][g] for g in ("month", "quarter", "year"))
+    assert [r["label"] for r in quarters["rows"]][:2] == ["Q1 2027", "Q2 2027"] and len(quarters["rows"]) == 6
+    assert [r["key"] for r in years["rows"]] == ["2027", "2028"] and [r["months"] for r in years["rows"]] == [12, 6]
+    for g in (quarters, years):
+        assert sum(r["profit"] for r in g["rows"]) == pytest.approx(sum(r["profit"] for r in months["rows"]), abs=0.05)
+        assert g["rows"][-1]["members"] == months["rows"][-1]["members"]
+        for x, v in g["lines"].items():
+            assert sum(v) == pytest.approx(sum(months["lines"][x]), abs=0.05)
+    assert s["totals"]["target"] == pytest.approx(1_500_000)
+
+
+# ── the settings ───────────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("path,value,said", [
+    (["plan", "Hub Co", "target"], 5, "no plan for that company"),
+    (["plan", CLUB, "period"], {"start": "2027-05", "end": "2027-01"}, "comes after"),
+    (["plan", CLUB, "period"], {"start": "2027-01", "end": "2032-02"}, "up to 60 months"),
+    (["plan", CLUB, "period"], {"start": "2027-1", "end": "2027-12"}, "written like"),
+    (["plan", CLUB, "owner_share"], 140, "percentage"),
+    (["plan", CLUB, "lines", "Membership dues"], {"bucket": "fixed"}, "set the price instead"),
+    (["plan", CLUB, "lines", "Sponsorships"], {"bucket": "new"}, "Only a cost"),
+    (["plan", CLUB, "lines", "Staff and contractors"], {"bucket": "weekly"}, "fixed, a member a month"),
+    (["plan", CLUB, "steps"], [{"line": "Sponsorships", "amount": 1, "at": 1}], "cost line"),
+    (["plan", CLUB, "locked"], {"plan": "floor"}, "Nothing to change"),
+    (["plan", CLUB, "stamps"], {}, "Nothing to change"),
+])
+def test_a_setting_the_plan_cant_hold_is_refused(path, value, said):
+    with pytest.raises(eng.InputError, match=said):
+        eng.validate_change(forwarded(), path, value)
+
+
+def test_settings_are_merged_one_at_a_time_and_reset_to_where_they_start():
+    data = forwarded()
+    ms = eng.validate_change(data, ["plan", CLUB, "plans", "goal"],
+                             {"milestones": [{"key": "2027-12", "members": 150}, {"key": "2027-02", "members": 95.4}]})
+    assert ms == {"milestones": [{"key": "2027-02", "members": 95}, {"key": "2027-12", "members": 150}]}
+    saved = {}
+    eng.set_path(saved, ["plan", CLUB, "lines", "Payment processing"], {"bucket": "member", "amount": None})
+    eng.set_path(saved, ["plan", CLUB, "lines", "Software and subscriptions"], {"bucket": "fixed", "amount": 45})
+    eng.set_path(saved, ["plan", CLUB, "plans", "goal"], ms)
+    merged = eng.merged_inputs(data, saved)["plan"][CLUB]
+    assert set(merged["lines"]) == {"Payment processing", "Software and subscriptions"}
+    p = plan(merged)
+    assert (line(p, "Software and subscriptions")["amount"], line(p, "Payment processing")["amount"]) == (45.0, 5.0)
+    assert p.milestones("goal")[0] == {"key": "2027-02", "members": 95}
+    # None puts a setting back where it starts
+    eng.set_path(saved, ["plan", CLUB, "lines", "Software and subscriptions"], None)
+    eng.set_path(saved, ["plan", CLUB, "plans", "goal"], None)
+    p = plan(eng.merged_inputs(data, saved)["plan"][CLUB])
+    assert line(p, "Software and subscriptions")["amount"] == 30.0 and not line(p, "Software and subscriptions")["set"]
+    assert p.milestones("goal") == [{"key": "2027-01", "members": 90}, {"key": "2027-12", "members": 120}]
+
+
+def test_the_renewal_rate_starts_from_forecasts():
+    data = forwarded()
+    data["inputs"]["forward"] = {CLUB: {"renew_pct": 75}}
+    p = plan(data=data)
+    assert p.s["renew_pct"]["value"] == 75 and p.s["renew_pct"]["source"] == "Forecast's renewal rate"
+
+
+# ── QuickBooks after the file's year, through the router ──────────────────────────────────────
+
+D = dt.date
+NOW = D(2026, 5, 20)            # the plan read in May: April from QuickBooks, May so far
+
+
+def _H(token):
+    return {"Authorization": f"Bearer {token}", "x-tenant-host": "planco.localhost"}
+
+
+def _client():
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
+
+
+async def _workspace(s):
+    t = Tenant(slug="planco", name="Planco", plan="portfolio")
+    s.add(t)
+    await s.flush()
+    biz = Business(tenant_id=t.id, key="club", name="Club Holdings", tag="Memberships", kind="membership")
+    s.add(biz)
+    await s.flush()
+    mem = lambda cid, total, renew: MetricRecord(
+        tenant_id=t.id, business_id=biz.id, source="ghl", kind="member", external_id=cid, name=f"Member {cid}",
+        email=f"{cid}@club.test", status="active",
+        meta={"membership": {"total_cost": total, "payment": "pif", "member_kind": "primary", "renewal_date": renew,
+                             "enrollment_date": "2025-07-01"}})
+    s.add_all([mem("a", 1200, "2026-07-01"), mem("b", 1800, "2026-09-01")])
+    # the chart: one account the file's map knows by its full name (behind an account number), one income account,
+    # one nothing places, and a bank account that isn't on the P&L
+    acct = lambda qid, name, fqn, kind: CoaMap(tenant_id=t.id, business_id=biz.id, qbo_account_id=qid,
+                                              qbo_account_name=name, qbo_account_fqn=fqn, qbo_account_type=kind)
+    s.add_all([acct("1", "Staff", f"61000 {CLUB} Staff and contractors", "Expense"),
+               acct("2", "Club dues", "Club dues", "Income"),
+               acct("3", "Mystery vendor", "Mystery vendor", "Expense"),
+               acct("4", "Checking", "Checking", "Bank")])
+    row = lambda qid, ps, pe, amount: AccountPeriodBalance(tenant_id=t.id, business_id=biz.id, period_start=ps,
+                                                           period_end=pe, qbo_account_id=qid, amount=amount)
+    s.add_all([row("1", D(2026, 4, 1), D(2026, 4, 30), 2000), row("2", D(2026, 4, 1), D(2026, 4, 30), -1500),
+               row("3", D(2026, 4, 1), D(2026, 4, 30), 70), row("4", D(2026, 4, 1), D(2026, 4, 30), 9999),
+               row("1", D(2026, 5, 1), D(2026, 5, 31), 400),
+               # the dashboard's quarter window holds the same months again: never read as a month
+               row("1", D(2026, 4, 1), D(2026, 6, 30), 2400),
+               # the file's own months are the corrected books, not QuickBooks
+               row("1", D(2026, 3, 1), D(2026, 3, 31), 123456)])
+    people = {"owner": "owner", "admin": "admin", "keeper": "member"}
+    users = {who: User(tenant_id=t.id, email=f"{who}@planco.test", name=who.title(), role=role,
+                       password_hash=hash_pw("x" * 12), status="active",
+                       tab_access=["cleanup"] if role == "member" else None) for who, role in people.items()}
+    s.add_all(users.values())
+    await s.flush()
+    await load_dataset(s, t.id, forwarded(), user_id=users["owner"].id)
+    await s.commit()
+    return {who: make_token(u.id, t.id, 0) for who, u in users.items()}
+
+
+@pytest.fixture(scope="module")
+async def ctx():
+    from app.seed import seed
+    await seed()
+    async with SessionLocal() as s:
+        return await _workspace(s)
+
+
+async def test_quickbooks_months_land_on_the_files_lines_and_the_rest_is_said(ctx, monkeypatch):
+    monkeypatch.setattr(live, "_today", lambda: NOW)
+    async with _client() as c:
+        ov = (await c.get("/api/v1/cleanup", headers=_H(ctx["keeper"]))).json()
+        assert ov["plan_companies"] == [CLUB]
+        r = await c.get("/api/v1/cleanup/plan", headers=_H(ctx["keeper"]))
+        assert r.status_code == 200, r.text
+        body = r.json()
+        hist = {h["key"]: h for h in body["history"]["months"]}
+        assert [h["source"] for h in body["history"]["months"]] == ["books"] * 3 + ["quickbooks"] * 2
+        # April: staff 2,000 (matched by its full name, the account number aside), dues 1,500, the mystery $70 said
+        assert (hist["2026-04"]["costs"], hist["2026-04"]["revenue"], hist["2026-04"]["unplaced"]) == (2000, 1500, 70)
+        assert hist["2026-03"]["costs"] == 1130.0                       # the corrected books, not the 123,456
+        assert hist["2026-05"]["partial"] and not hist["2026-04"]["partial"]
+        # today's months are the last three full ones: Feb, Mar from the books and April from QuickBooks
+        assert [h["key"] for h in body["history"]["months"] if h["in_lookback"]] == ["2026-02", "2026-03", "2026-04"]
+        assert body["quickbooks"]["unplaced"] == 1 and body["can_decide"] is False
+        # nothing about a member by name, only the count and the average
+        assert "Member a" not in r.text and body["today_view"]["members"] == 2 and body["today_view"]["price"] == 1500
+
+        t = (await c.get("/api/v1/cleanup/plan/track", headers=_H(ctx["keeper"]))).json()
+        acc = {a["id"]: a for a in t["accounts"]}
+        assert set(acc) == {"1", "2", "3"}                              # the bank isn't on the P&L
+        assert (acc["1"]["line"], acc["1"]["how"]) == ("Staff and contractors", "file")
+        assert (acc["2"]["line"], acc["2"]["total"]) == ("Membership dues", 1500.0)
+        assert acc["3"]["line"] is None and t["accounts"][0]["id"] == "3"     # what nothing places comes first
+
+
+async def test_a_plan_setting_is_an_owners_and_says_who_set_it(ctx, monkeypatch):
+    monkeypatch.setattr(live, "_today", lambda: NOW)
+    change = {"changes": [{"path": ["plan", CLUB, "target"], "value": 250000},
+                          {"path": ["plan", CLUB, "accounts", "3"], "value": "Software and subscriptions"}]}
+    async with _client() as c:
+        before = (await c.get("/api/v1/cleanup", headers=_H(ctx["owner"]))).json()
+        assert (await c.put("/api/v1/cleanup/inputs", headers=_H(ctx["keeper"]), json=change)).status_code == 403
+        r = await c.put("/api/v1/cleanup/inputs", headers=_H(ctx["admin"]), json=change)
+        assert r.status_code == 200, r.text
+        body = (await c.get("/api/v1/cleanup/plan", headers=_H(ctx["owner"]))).json()
+        tgt = body["settings"]["target"]
+        assert (tgt["value"], tgt["default"], tgt["set"], tgt["stamp"]["by"]) == (250000, 1_000_000, True, "Admin")
+        assert body["floor"]["target"] == 250000 and body["can_decide"] is True
+        # the mystery account is now software, by the owners' own pick
+        hist = {h["key"]: h for h in body["history"]["months"]}
+        assert (hist["2026-04"]["costs"], hist["2026-04"]["unplaced"]) == (2070, 0)
+        # the plan never moves the books
+        after = (await c.get("/api/v1/cleanup", headers=_H(ctx["owner"]))).json()
+        assert after["headline"]["net_income"] == before["headline"]["net_income"] and after["checks"] == before["checks"]
+        # reset: back to where it starts, and the stamp goes with it
+        await c.put("/api/v1/cleanup/inputs", headers=_H(ctx["owner"]),
+                    json={"changes": [{"path": ["plan", CLUB, "target"], "value": None}]})
+        tgt = (await c.get("/api/v1/cleanup/plan", headers=_H(ctx["owner"]))).json()["settings"]["target"]
+        assert (tgt["value"], tgt["set"], tgt["stamp"]) == (1_000_000, False, None)
+
+
+async def test_a_locked_budget_holds_and_plan_vs_actual_flags_a_line_over_it(ctx, monkeypatch):
+    monkeypatch.setattr(live, "_today", lambda: NOW)
+    H = _H(ctx["owner"])
+    async with _client() as c:
+        await c.put("/api/v1/cleanup/inputs", headers=H, json={"changes": [
+            {"path": ["plan", CLUB, "period"], "value": {"start": "2026-04", "end": "2026-09"}},
+            {"path": ["plan", CLUB, "lookback"], "value": ["2026-01", "2026-02"]}]})
+        assert (await c.post("/api/v1/cleanup/plan/lock", headers=_H(ctx["keeper"]),
+                             json={"company": CLUB, "plan": "floor"})).status_code == 403
+        assert (await c.post("/api/v1/cleanup/plan/lock", headers=H,
+                             json={"company": CLUB, "plan": "sideways"})).status_code == 400
+        r = await c.post("/api/v1/cleanup/plan/lock", headers=H, json={"company": CLUB, "plan": "floor",
+                                                                       "label": "The 2026 floor"})
+        assert r.status_code == 200, r.text
+        assert r.json()["locked"]["label"] == "The 2026 floor" and r.json()["locked"]["by"] == "Owner"
+
+        t = (await c.get("/api/v1/cleanup/plan/track", headers=H)).json()
+        # to date is through April, the last finished month; May is still going
+        assert t["locked"]["plan"] == "floor" and (t["through"], t["in_progress"], t["months_to_date"]) == (
+            "2026-04", "2026-05", 1)
+        staff = next(ln for ln in t["lines"] if ln["line"] == "Staff and contractors")
+        # the budget: $550 a month (Jan and Feb's pace); April's QuickBooks: $2,000 -- over; May so far $400 -- open,
+        # not "under": the month isn't over
+        assert staff["budget"][:2] == [550.0, 550.0] and staff["actual"][:3] == [2000.0, 400.0, None]
+        assert staff["months"][:2] == ["over", "open"] and staff["status"] == "over"
+        assert (staff["budget_to_date"], staff["actual_to_date"]) == (550.0, 2000.0)
+        apr = t["months"][0]
+        assert apr["source"] == "quickbooks" and apr["actual"]["costs"] == 2070.0 and apr["status"] == "over"
+        assert t["months"][2]["actual"] is None and t["months"][2]["budget"] is not None
+
+        # the plan moves; the locked budget doesn't
+        await c.put("/api/v1/cleanup/inputs", headers=H, json={"changes": [
+            {"path": ["plan", CLUB, "lines", "Staff and contractors"], "value": {"bucket": "fixed", "amount": 5000}}]})
+        t2 = (await c.get("/api/v1/cleanup/plan/track", headers=H)).json()
+        assert next(ln for ln in t2["lines"] if ln["line"] == "Staff and contractors")["budget"][0] == 550.0
+
+        # clearing it keeps the one before
+        r = await c.post("/api/v1/cleanup/plan/lock", headers=H, json={"company": CLUB, "clear": True})
+        assert r.status_code == 200 and r.json()["locked"] is None
+        assert (await c.get("/api/v1/cleanup/plan", headers=H)).json()["locked"] is None
+        saved = (await c.get("/api/v1/cleanup/saved.json", headers=H)).json()["inputs"]["plan"][CLUB]
+        assert saved["locked"] is None and saved["locked_before"][0]["label"] == "The 2026 floor"
