@@ -67,7 +67,10 @@ async def _seeded():
 
 async def _setup(s, *, platform=True, workspace=True, seat_on=True, dry=False, frozen=False):
     """A workspace with every gate in a stated position."""
-    biz = (await s.execute(select(Business).where(Business.key == "ulrg"))).scalar_one()
+    # Scoped to the seeded workspace: other test modules create their own "ulrg" businesses in
+    # other tenants, and an unscoped lookup finds several once those have run.
+    biz = (await s.execute(select(Business).join(Tenant, Tenant.id == Business.tenant_id).where(
+        Tenant.slug == "springb", Business.key == "ulrg"))).scalar_one()
     tenant = await s.get(Tenant, biz.tenant_id)
     cfg = dict(tenant.config or {})
     cfg.pop("syncs_frozen", None)
