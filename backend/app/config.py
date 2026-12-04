@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # A valid dev Fernet key (32 url-safe base64 bytes). Override in prod.
     FERNET_KEY: str = "ioZZk-alzy9XSx8YtiFHOJyUldLmcz4SkPKrWwIR4xE="
     ENV: str = "development"
+    # Interactive API docs (/docs, /redoc) and the schema behind them (/openapi.json). Unset = on
+    # for local development and OFF wherever the app is deployed (the same rule as
+    # startup_checks.is_deployed). Set true/false to force either way.
+    API_DOCS_ENABLED: bool | None = None
     # 5173 = vite dev, 4173 = vite preview. The preview serves the PRODUCTION build, which is
     # where UI work actually gets verified, so leaving it out meant every such check died on a
     # CORS preflight before showing anything.
@@ -280,7 +284,19 @@ class Settings(BaseSettings):
     # right default: no key, no bots, no spend, no consent exposure.
     RECALL_API_KEY: str = ""
     RECALL_REGION: str = "us-west-2"
-    RECALL_BOT_NAME: str = "Call Notetaker"   # attendees SEE this - it is the disclosure surface
+    # Attendees SEE the bot's name - it is the first disclosure surface, so it has to say that the
+    # call is being recorded. {team} is the workspace's name (or tenant.config.recall_team_name).
+    # A configured name that does not mention recording gets "Recording - " put in front of it
+    # (recall.bot_display_name), so an older value set on Railway cannot hide the disclosure.
+    RECALL_BOT_NAME: str = "Recording - {team} Notetaker"
+    # Posted to the meeting chat by the bot the moment it joins (Recall's chat.on_bot_join).
+    # {team} as above; {contact} is RECALL_OBJECTION_CONTACT, or "the host" when that is empty.
+    RECALL_JOIN_MESSAGE: str = (
+        "Notice: this call is being recorded and transcribed by {team}'s notetaker (Recall.ai) "
+        "so the team can review it. If you do not consent to being recorded, say so now or reply "
+        "in this chat, and the host will remove the notetaker. To have a recording or transcript "
+        "deleted afterwards, contact {contact}.")
+    RECALL_OBJECTION_CONTACT: str = ""         # e.g. an email address; empty = "the host"
     RECALL_LEAD_MINUTES: int = 5              # how early the bot joins
     RECALL_TICK_MINUTES: int = 5              # scheduler cadence; also sets the lookahead window
     RECALL_WEBHOOK_SECRET: str = ""           # shared secret on the status-change callback
@@ -335,10 +351,10 @@ class Settings(BaseSettings):
     # the moment a second tenant exists, whatever this flag says.
     SINGLE_TENANT_FALLBACK: bool = True
 
-    # Seed representative ULRG operational data (fake transactions/agents/leads).
-    # Keep true for local demos; set false in production so the real Sisu sync
-    # is the sole source of ULRG operational metrics.
-    SEED_SAMPLE_OPS: bool = True
+    # Seed representative ULRG operational data (fake transactions/agents/leads) in app.seed.
+    # OFF by default: set SEED_SAMPLE_OPS=true for a local demo. Never honoured on a deployment
+    # (see seed_sample_ops), so fake agents and leads cannot land next to a live Sisu sync.
+    SEED_SAMPLE_OPS: bool = False
 
     # Zoom Server-to-Server OAuth for session attendance. The app is "Axcion Attendance Sync".
     # Empty in dev; production sets these on the API service.
@@ -432,6 +448,17 @@ class Settings(BaseSettings):
         """Mirrors startup_checks.is_deployed(). Inlined because that module imports `settings`
         from here, and the rule is short enough that duplicating it beats a circular import."""
         return (not self.is_sqlite) or self.ENV.strip().lower() in {"production", "prod", "staging"}
+
+    @property
+    def seed_sample_ops(self) -> bool:
+        """SEED_SAMPLE_OPS, but never where the app is deployed."""
+        return bool(self.SEED_SAMPLE_OPS) and not self._deployed
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        if self.API_DOCS_ENABLED is not None:
+            return self.API_DOCS_ENABLED
+        return not self._deployed
 
     @property
     def is_sqlite(self) -> bool:

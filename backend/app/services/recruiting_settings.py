@@ -52,7 +52,7 @@ _E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 # the cached ghl_users list the sync writes -- is left exactly as it was found.
 SETTING_KEYS = ("pipeline_id", "recruiting_stage_groups", "gci_field_id", "brokerage_field_id",
                 "quiet_hours", "writeback_enabled", "dry_run", "auto_clear",
-                "rules", "templates")
+                "rules", "templates", "sms_consent_tag")
 
 DEFAULTS = {
     "rules": {},            # filled by recruiting_rules.clean_rules
@@ -66,6 +66,9 @@ DEFAULTS = {
     "writeback_enabled": False,
     "dry_run": True,
     "auto_clear": True,
+    # The GHL tag that records a contact's consent to texts. None = no consent is ever recorded,
+    # so every text is refused (recruiting_actions.check_compliance).
+    "sms_consent_tag": None,
 }
 QUIET_FLOOR, QUIET_CEILING = 8, 21
 
@@ -149,6 +152,9 @@ def clean_settings(raw: dict | None, *, strict: bool = False) -> dict:
                               "end": max(QUIET_FLOOR, min(end, QUIET_CEILING))}
         if out["quiet_hours"]["start"] >= out["quiet_hours"]["end"]:
             out["quiet_hours"] = dict(DEFAULTS["quiet_hours"])
+
+    if "sms_consent_tag" in raw:
+        out["sms_consent_tag"] = _text(raw.get("sms_consent_tag"), LABEL_MAX)
 
     for key in ("writeback_enabled", "dry_run", "auto_clear"):
         if key in raw:

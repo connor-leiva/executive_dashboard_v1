@@ -43,7 +43,7 @@ export const HERO = {
   /* The display specimen from the brand guide (§07). It is Axcion's own line. */
   headline: "Track production, not spreadsheets",
   sub: "Axcion connects the systems a real estate team already runs — Sisu, QuickBooks, Follow Up Boss, GoHighLevel — and reconciles them into one production view. Every number on screen traces back to a source record.",
-  note: "Read-only connections. Axcion never writes to your books or your CRM.",
+  note: "Read-only by default. Axcion never writes to your books.",
 };
 
 /* Every one of these has a working client making real HTTP calls in
@@ -71,7 +71,7 @@ export const STEPS = [
   {
     n: "01",
     t: "Connect",
-    d: "Authorise QuickBooks and paste credentials for the systems you already run. Connections are stored encrypted and are read-only — Axcion pulls, it never pushes.",
+    d: "Authorise QuickBooks and paste credentials for the systems you already run. Connections are stored encrypted and read-only by default — Axcion pulls, and only pushes changes you switch on.",
   },
   {
     n: "02",
@@ -133,7 +133,7 @@ export const TRACE = {
 
 /* Each claim below maps to something real in the backend. Nothing aspirational. */
 export const TRUST = [
-  { t: "Read-only by design", d: "Axcion pulls data and never writes it back. No integration has a write path to your books or your CRM, so connecting it cannot change your source of truth." },
+  { t: "Read-only by default", d: "Axcion pulls data and never writes to your books. The only writes are ones a workspace switches on and a person makes: ad changes in Meta Ads, and recruiting texts, emails and updates through GoHighLevel." },
   { t: "Credentials encrypted at rest", d: "Integration secrets and two-factor seeds are Fernet-encrypted in the database, and the application refuses to start if it is still holding a default key." },
   { t: "Two-factor step-up", d: "Sensitive areas ask for a second factor again on a short-lived grant, held only for the browser session. Closing the tab re-locks them." },
   { t: "Permissions down to the number", d: "Members are granted individual tabs, and every metric is mapped to the tab that owns it — so a drill-down cannot leak past what someone is allowed to see." },
@@ -173,7 +173,7 @@ export const PRICING = [
 ];
 
 export const FAQ = [
-  { q: "Can Axcion change anything in QuickBooks?", a: "No. Every integration is read-only. Axcion pulls data and reconciles it; writeback does not exist in the product today." },
+  { q: "Can Axcion change anything in QuickBooks?", a: "No. The QuickBooks connection is read-only: Axcion pulls data and reconciles it, and never writes to your books." },
   { q: "How long does connecting take?", a: "QuickBooks is an OAuth authorisation and takes about a minute per entity. The others are an API key or a username and token pasted into settings. Your first full sync usually completes the same day." },
   { q: "What if a number looks wrong?", a: "Click it. You get the records it came from, the calculation in plain English, and a link into the source system so you can check it against the original." },
   { q: "Where do I sign in?", id: "signin", a: "Each workspace has its own address — your-team.axcion.io — and that is where you and your team sign in. It is in your invitation email. If you cannot find it, enter your work email at app.axcion.io and we will email you a link to every workspace it belongs to." },
@@ -234,7 +234,7 @@ export const ABOUT = {
 
   /* Each of these is enforced somewhere in the codebase, not aspirational. */
   principles: [
-    { t: "Read-only, always", d: "Axcion pulls data and never writes it back. Your books and your CRM stay the source of truth, so connecting it can never be the thing that breaks them." },
+    { t: "Read-only by default", d: "Axcion pulls data and never writes to your books, so they stay the source of truth. The few writes it can make — ad changes and recruiting messages — are switched on by a workspace and made by a person." },
     { t: "A number you cannot trace is a rumour", d: "Every figure maps to the records behind it, the calculation in plain English, and a link into the system it came from. If we cannot show you where it came from, we would rather not show it." },
     { t: "Refuse rather than mislead", d: "When a mapped statement does not tie out to the trial balance, it does not render. A blocked statement is an afternoon of work. A wrong one that looked right is a quarter." },
     { t: "A person approves anything that ships", d: "Where the product drafts work — reading a document for filing obligations, preparing campaign material — it lands as a draft for review. Nothing commits itself." },

@@ -21,9 +21,11 @@ Four properties, in the order they matter:
      only a person can tell which happened.
 
 COMPLIANCE IS SERVER-SIDE AND HAS NO OVERRIDE (§5.5). Do-not-contact is read from the synced
-candidate and re-read when the row is stale; quiet hours are the LOCATION's 08:00-21:00 and are
-not configurable outside that. There is no flag, anywhere, that lets a workspace text somebody
-who opted out.
+candidate and re-read when the row is stale. A TEXT also needs recorded consent (candidate.sms_consent_at, synced from the
+workspace's consent tag in GHL) and is held to Mon-Sat 9am-8pm / Sunday noon-8pm in every time
+zone the RECIPIENT may be in (services/sms_compliance). Both are checked again immediately before
+any text is sent, retries included. Email keeps the location's 08:00-21:00. There is no flag,
+anywhere, that lets a workspace text somebody who opted out or never consented.
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ from ..models import (
     RecruitingSeat, RecruitingStageEvent, Tenant, User,
 )
 from ..security import dec
+from . import sms_compliance
 
 KINDS = ("send_sms", "send_email", "add_note", "upsert_task", "complete_task",
          "move_stage", "book", "log_call")
@@ -151,13 +154,21 @@ def check_compliance(kind: str, cand: RecruitingCandidate, integ: Integration,
     if channel is None:
         return {}
 
+    first = (cand.name or "This candidate").split(" ")[0]
     dnd = cand.dnd or {}
     if dnd.get(channel) or dnd.get("all"):
-        first = (cand.name or "This candidate").split(" ")[0]
         word = "texts" if channel == "sms" else "emails"
         raise WriteRefused(f"{first} has opted out of {word}.", code=422)
 
     start, end = quiet_hours(integ)
+    if channel == "sms":
+        # No recorded consent, no text. Refused rather than held: waiting will not create it.
+        if getattr(cand, "sms_consent_at", None) is None:
+            raise WriteRefused(f"{first} has no recorded consent to texts.", code=422)
+        zones = getattr(cand, "sms_zones", None) or sms_compliance.ALL_US_ZONES
+        when = sms_compliance.next_allowed(now, zones, start, end)
+        return {} if when is None else {"scheduled_at": when}
+
     local = now.astimezone(_tz_for(integ))
     if start <= local.hour < end:
         return {}
@@ -279,8 +290,28 @@ def _result(action: RecruitingAction | None, note: str | None = None) -> dict:
             "scheduled_at": (action.request or {}).get("scheduled_at")}
 
 
+def _utcnow() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
 async def _attempt(s: AsyncSession, action: RecruitingAction, cand, integ, seat) -> None:
     """One try. Sets the row to `sending` and commits FIRST, so a crash leaves evidence."""
+    if action.kind == "send_sms":
+        # BEFORE ANY TEXT GOES OUT, whichever path got here (first try or a retry): consent,
+        # opt-out and the recipient's hours are checked again against the candidate as it is now.
+        req = dict(action.request or {})
+        at = (dt.datetime.fromisoformat(req["scheduled_at"]) if req.get("scheduled_at")
+              else _utcnow())
+        try:
+            hold = check_compliance(action.kind, cand, integ, at)
+        except WriteRefused as refusal:
+            action.status, action.error = "refused", refusal.reason[:400]
+            await s.commit()
+            return
+        if hold:
+            # Outside the window by the time it would go: GHL holds it until the window opens.
+            req["scheduled_at"] = hold["scheduled_at"].isoformat()
+            action.request = req
     action.status = "sending"
     action.attempts = (action.attempts or 0) + 1
     await s.commit()

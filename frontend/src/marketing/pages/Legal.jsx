@@ -1,6 +1,6 @@
 import React from "react";
-import { CADET, CORE, NEUTRAL, TYPE } from "../../brand/axcion.jsx";
-import { DOCS, LEGAL_FACTS, LEGAL_IS_DRAFT } from "../legal.js";
+import { CORE, NEUTRAL, TYPE } from "../../brand/axcion.jsx";
+import { DOCS, LEGAL_FACTS } from "../legal.js";
 import { body, h1Type, label, Section, displayType } from "../ui.jsx";
 
 /* /privacy and /terms — Axcion's own documents.
@@ -8,21 +8,17 @@ import { body, h1Type, label, Section, displayType } from "../ui.jsx";
  * These replaced Spring Command Center's privacy.html and eula.html, which every host used to
  * serve with Spring's name and unfilled blanks. They are what Google's OAuth
  * verification and a customer's security review will read — so the text lives in legal.js, is
- * written only from what the code does, and every fact that only the company can supply renders
- * as a visible blank until it is filled in, with a draft notice above it. A policy that looks
- * finished and names the wrong company is worse than one that plainly is not finished.
+ * written only from what the code does. A fact only the company can supply is a named constant
+ * in legal.js; until it is set the page reads around it in plain words instead of inventing it
+ * (no company name, no governing law, no date). Naming the wrong company is worse than naming none.
  */
 
 function Fact({ name }) {
-  const value = LEGAL_FACTS[name]?.value;
-  if (value) return <>{value}</>;
-  return (
-    <mark style={{
-      background: CADET[100], color: CADET[800], borderRadius: 4, padding: "0 4px",
-      fontFamily: TYPE.text, fontWeight: 600,
-    }}>[{LEGAL_FACTS[name]?.ask || name}]</mark>
-  );
+  const f = LEGAL_FACTS[name] || {};
+  return <>{f.value || f.fallback || ""}</>;
 }
+
+const hasFact = (name) => Boolean(LEGAL_FACTS[name]?.value);
 
 /* A paragraph is a list of pieces: strings, or {fact: "name"} for a company fact. */
 function Text({ parts }) {
@@ -85,27 +81,16 @@ export default function Legal({ doc }) {
     <Section style={{ paddingBottom: "clamp(56px, 8vw, 96px)" }}>
       <p style={{ ...label, color: CORE.cadet }}>Legal</p>
       <h1 style={{ ...displayType, fontSize: "clamp(36px, 5.4vw, 56px)", marginTop: 18 }}>{d.title}</h1>
-      <p style={{ ...body, marginTop: 16 }}>
-        Effective <Fact name="effectiveDate" />
-      </p>
-
-      {LEGAL_IS_DRAFT ? (
-        /* Renders only while a company fact is missing, so an unfinished document cannot go live
-           looking finished. Fill LEGAL_FACTS in legal.js and it disappears. */
-        <p role="note" style={{
-          ...body, fontSize: 14, color: CADET[700], background: CADET[50],
-          border: `1px solid ${CADET[200]}`, borderRadius: 10, padding: "12px 16px",
-          marginTop: 28, maxWidth: "68ch",
-        }}>
-          <strong style={{ fontWeight: 600 }}>Draft.</strong>{" "}
-          This document is not yet in effect. The highlighted details are still to be confirmed.
+      {hasFact("effectiveDate") ? (
+        <p style={{ ...body, marginTop: 16 }}>
+          Effective <Fact name="effectiveDate" />
         </p>
       ) : null}
 
       <p style={{ ...para, marginTop: 32 }}><Text parts={d.intro} /></p>
 
       <div style={{ display: "grid", gap: 40, marginTop: 44 }}>
-        {d.sections.map((s) => (
+        {d.sections.filter((s) => !s.requires || hasFact(s.requires)).map((s) => (
           <section key={s.h} aria-labelledby={`legal-${s.id}`} style={{ display: "grid", gap: 14 }}>
             <h2 id={`legal-${s.id}`} style={{ ...h1Type, fontSize: "clamp(20px, 2.4vw, 24px)" }}>{s.h}</h2>
             {s.blocks.map((b, i) => <Block key={i} block={b} />)}

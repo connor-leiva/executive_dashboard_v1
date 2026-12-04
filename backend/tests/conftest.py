@@ -18,6 +18,9 @@ os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB.as_posix()}"
 # pydantic-settings would otherwise load). Tests that exercise Claude paths monkeypatch a fake
 # key + mock the network seam; everything else (e.g. post-upload background extraction) no-ops.
 os.environ["ANTHROPIC_API_KEY"] = ""
+# The suite's fixtures are built on app.seed WITH its sample ULRG operations (agents, deals,
+# leads). That is off by default now, so the suite asks for it explicitly.
+os.environ.setdefault("SEED_SAMPLE_OPS", "true")
 
 # Start each suite run from a clean file. seed() recreates the schema per module,
 # but a leftover file from a prior run could otherwise carry rows across runs.
