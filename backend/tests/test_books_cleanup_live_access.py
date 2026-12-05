@@ -206,6 +206,9 @@ async def _sweep(tokens, slug, names):
             "/cleanup/saved.json": ["/cleanup/saved.json"],
             "/cleanup/decisions": ["/cleanup/decisions"],
             "/cleanup/items": ["/cleanup/items"],
+            # the Plan and Plan vs actual: counts and an average price from the members' records, never a name
+            "/cleanup/plan": ["/cleanup/plan"],
+            "/cleanup/plan/track": ["/cleanup/plan/track"],
         }
         assert {r.path for r in router.routes if "GET" in r.methods} == set(urls), "a read with no place in this sweep"
         assert pairs and all(urls.values())
