@@ -14,13 +14,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..integrations.meta_ads import MetaError
-from ..integrations.meta_ads_write import FIX_TAGS, PATH_NOTES, graph_post, is_scope_miss, plan_request
+from ..integrations.meta_ads_write import (
+    FIX_TAGS,
+    PATH_NOTES,
+    graph_post,
+    is_scope_miss,
+    plan_request,
+)
 from ..models import Ad, AdAccount, AdCampaign, AdInsightDaily, AdWrite, User
 from ..security import dec
-from .audit import audit
 from . import ads_rules as rules
+from .ads import counted_leads
 from .ads_brand_funnels import seats_by_ad
 from .ads_recommend import DEFAULT_GUARD, clamp_increase, recommend
+from .audit import audit
 from .sync import is_confirmed_seat
 
 RECONNECT = "Reconnect Meta to enable changes"
@@ -290,7 +297,7 @@ async def recommendation_items(s: AsyncSession, account: AdAccount, start, end) 
         d["spend"] += float(row.spend or 0)
         d["impressions"] += row.impressions or 0
         d["link_clicks"] += row.inline_link_clicks or 0
-        d["leads"] += row.leads or 0
+        d["leads"] += counted_leads(row.actions, row.leads, account.lead_actions)
     items = []
     adset: dict = {}
     for ad_id, d in buckets.items():

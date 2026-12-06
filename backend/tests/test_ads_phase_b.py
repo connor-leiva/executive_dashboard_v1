@@ -6,7 +6,12 @@ import pytest
 
 from app.db import SessionLocal, engine
 from app.models import Base, Business, Integration, MetricRecord, Tenant
-from app.services.ads_brand_funnels import build_brand_funnels, seats_by_ad
+from app.services.ads_brand_funnels import (
+    apply_forum_override,
+    build_brand_funnels,
+    clean_forum_block,
+    seats_by_ad,
+)
 
 
 @pytest.fixture
@@ -80,6 +85,93 @@ async def test_forum_and_edge_ladders_name_the_people_and_leave_attendance_blank
     assert edge["attended"]["missing"] is True and edge["attended"]["n"] is None
     assert edge["purchase"]["n"] == 1
     assert edge["purchase"]["people"][0]["name"] == "Grace Hopper"
+
+
+async def test_invitation_opt_ins_booked_calls_and_paid_seats(env):
+    """Dallas /invitation opt-ins are seat requests. A calendar booking and a $997
+    charge are the next two rungs, and a saved stage list replaces the default
+    without touching an account that never set one."""
+    start, end = dt.date(2026, 11, 2), dt.date(2026, 11, 8)
+    async with SessionLocal() as s:
+        s.add_all([
+            _row(env, kind="forum_stage_event", external_id="d1", name="Dana Whitfield",
+                 email="dana@example.com", segment="dallas_vip", occurred_on=start,
+                 meta={"opp_id": "dallas-1", "to_stage": "Dallas VIP: Opt-In (cart open)",
+                       "page_url": "https://forummastermind.com/invitation?utm_content=120210",
+                       "utm_content": "120210"}),
+            _row(env, kind="forum_stage_event", external_id="old", name="Old Guest",
+                 segment="vip_guest", occurred_on=start,
+                 meta={"opp_id": "old-1", "opp_source": "forummastermind.com/guest-application"}),
+            _row(env, kind="forum_stage_event", external_id="sisu", name="Justin Guest",
+                 segment="vip_guest", occurred_on=start,
+                 meta={"opp_id": "sisu-1", "opp_source": "Sisu",
+                       "page_url": "https://forummastermind.com/invitation"}),
+            _row(env, kind="recruiting", external_id="snap-1", name="Snapshot Only",
+                 status="open",
+                 meta={"stage": "Dallas VIP: Opt-In (cart open)",
+                       "last_stage_change_at": "2026-11-04T15:00:00Z",
+                       "utm_content": "999"}),
+            _row(env, kind="recruiting", external_id="snap-old", name="Too Early",
+                 status="open",
+                 meta={"stage": "Dallas VIP: Opt-In (cart open)",
+                       "last_stage_change_at": "2026-10-01T15:00:00Z"}),
+            _row(env, kind="forum_appt_set", external_id="appt-1", name="Dana Whitfield",
+                 email="dana@example.com", status="confirmed", occurred_on=start,
+                 meta={"contact_id": "c-dana"}),
+            _row(env, kind="forum_stage_event", external_id="booked-stage", name="Dana Whitfield",
+                 email="dana@example.com", segment="dallas_vip", occurred_on=end,
+                 meta={"opp_id": "dallas-1", "to_stage": "Dallas VIP: Call Booked"}),
+            _row(env, kind="forum_appt_set", external_id="appt-cancel", name="No Show Cancelled",
+                 status="cancelled", occurred_on=start, meta={}),
+            _row(env, kind="payment", external_id="pay-997", name="Dana Whitfield",
+                 email="dana@example.com", status="succeeded", amount=997, occurred_on=end,
+                 meta={"charge_id": "ch_1", "amount_refunded": 0}),
+            _row(env, source="stripe_legacy", kind="payment", external_id="pay-dup",
+                 name="Dana Whitfield", email="dana@example.com", status="succeeded",
+                 amount=997, occurred_on=end, meta={"charge_id": "ch_1"}),
+            _row(env, kind="payment", external_id="pay-500", name="Small",
+                 email="small@example.com", status="succeeded", amount=500, occurred_on=end,
+                 meta={}),
+            _row(env, kind="payment", external_id="pay-refund", name="Refunded",
+                 email="back@example.com", status="succeeded", amount=997, occurred_on=end,
+                 meta={"amount_refunded": 997}),
+        ])
+        await s.commit()
+        out = await build_brand_funnels(
+            s, env["tid"], env["bid"], start, end,
+            {"spend": 997, "clicks": 40, "leads": 2},
+            {"spend": 0, "clicks": 0, "leads": 0})
+
+    forum = {r["key"]: r for r in out["forum"]["rungs"]}
+    names = {p["name"] for p in forum["qualified"]["people"]}
+    assert names == {"Dana Whitfield", "Old Guest", "Snapshot Only"}
+    assert "Justin Guest" not in names
+    assert any("ad 120210" in p["detail"] for p in forum["qualified"]["people"])
+    assert forum["qualified"]["cost_per"] == pytest.approx(997 / 3)
+    # The calendar booking and the "Call Booked" stage are the same person.
+    assert forum["booked"]["n"] == 1
+    assert forum["booked"]["missing"] is False
+    assert "ad 120210" in forum["booked"]["people"][0]["detail"]
+    assert forum["booked"]["cost_per"] == pytest.approx(997)
+    # The Stripe copy of the same charge is not a second seat. $500 and a full refund are not.
+    assert forum["paid"]["n"] == 1
+    assert forum["paid"]["people"][0]["name"] == "Dana Whitfield"
+    assert forum["paid"]["cost_per"] == pytest.approx(997)
+    assert "ad 120210" in forum["paid"]["people"][0]["detail"]
+
+    dana = next(p for p in forum["qualified"]["people"] if p["name"] == "Dana Whitfield")
+    assert "120210" in dana["detail"]
+
+
+def test_a_saved_forum_stage_list_replaces_only_the_keys_it_sets():
+    saved = apply_forum_override(None, {"forum": {"booked_stages": ["Discovery call"]}})
+    assert saved["forum"]["booked_stages"] == ["Discovery call"]
+    assert "Dallas VIP: Opt-In (cart open)" in saved["forum"]["seat_request_stages"]
+    assert "/invitation" in saved["forum"]["seat_request_paths"]
+    cleared = apply_forum_override(saved, {"forum": None})
+    assert "forum" not in (cleared or {})
+    block = clean_forum_block({"paid_amount": "997"})
+    assert block["paid_amount"] == 997
 
 
 def test_seats_follow_utm_content_and_stay_blank_without_it():

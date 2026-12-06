@@ -26,11 +26,7 @@ from ..config import settings
 from ..integrations import meta_ads as meta
 from ..models import Ad, AdAccount, AdCampaign, AdInsightDaily, Integration
 from ..security import dec
-from .ads import account_today, resolve_leads
-
-# Meta emits several lead-shaped types. This is the default until Phase 0's item 1 measures which
-# ones an account actually produces; it is overridable per account via ad_account.lead_actions.
-DEFAULT_LEAD_ACTIONS = ["lead", "offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped"]
+from .ads import account_today, effective_lead_actions, resolve_leads
 
 
 def _dec(v) -> Decimal:
@@ -370,7 +366,7 @@ async def sync_meta_ads(s: AsyncSession, tenant_id, integ: Integration) -> dict:
         first_run = acct.backfill_start is None
         span = settings.ADS_BACKFILL_DAYS if first_run else settings.ADS_REFRESH_DAYS
         since = today - dt.timedelta(days=max(1, span) - 1)
-        lead_actions = list(acct.lead_actions or DEFAULT_LEAD_ACTIONS)
+        lead_actions = effective_lead_actions(acct.lead_actions)
         step = "starting"
         try:
             # Dimensions FIRST - insight rows carry foreign keys to these - and COMMITTED before
@@ -533,7 +529,7 @@ async def backfill_meta_ads(s: AsyncSession, tenant_id, ad_account_id, since: dt
     if not token:
         return {"error": "no token"}
 
-    lead_actions = list(acct.lead_actions or DEFAULT_LEAD_ACTIONS)
+    lead_actions = effective_lead_actions(acct.lead_actions)
     months, cursor, total = [], since, 0
     while cursor <= until:
         nxt = (cursor.replace(day=1) + dt.timedelta(days=32)).replace(day=1)

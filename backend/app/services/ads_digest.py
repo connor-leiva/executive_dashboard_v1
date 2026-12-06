@@ -93,7 +93,8 @@ async def compose(s: AsyncSession, account: AdAccount, day: dt.date) -> dict:
         s, account.tenant_id, account.business_id, window_start, day,
         {"spend": sum(spend_by.get(n, 0) for n in ("Forum Dallas", "Forum Scottsdale", "Forum")),
          "clicks": 0, "leads": 0},
-        {"spend": spend_by.get("Edge Webinar", 0), "clicks": 0, "leads": 0})
+        {"spend": spend_by.get("Edge Webinar", 0), "clicks": 0, "leads": 0},
+        account.funnel_override)
     seats = []
     for key in ("forum", "edge"):
         ladder = funnels[key]

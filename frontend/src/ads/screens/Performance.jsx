@@ -23,6 +23,7 @@ const COLS = {
     { key: "ctr", label: "CTR", num: true },
     { key: "frequency", label: "Frequency", num: true },
     { key: "cpl", label: "Cost / lead", num: true },
+    { key: "seat_requests", label: "Requests", num: true },
     { key: "seats", label: "Seats", num: true },
   ],
 };
@@ -31,7 +32,7 @@ function cell(row, key) {
   if (key === "spend" || key === "cpc" || key === "cpl") return usd(row[key], key === "spend" ? 0 : 2);
   if (key === "ctr") return pct(row[key]);
   if (key === "frequency") return row.frequency == null ? "—" : Number(row.frequency).toFixed(2);
-  if (key === "seats") return row.seats == null ? "—" : num(row.seats);
+  if (key === "seats" || key === "seat_requests") return row[key] == null ? "—" : num(row[key]);
   return row[key] || "—";
 }
 
@@ -45,9 +46,7 @@ export default function Performance({ data, creatives, creativesState, brand, se
   const [dir, setDir] = useState(-1);
   const [open, setOpen] = useState(null);
   const forum = data.brand_funnels?.forum;
-  const rungs = Object.fromEntries((forum?.rungs || []).map((r) => [r.key, r]));
-  const spring = rungs.qualified;
-  const justin = rungs.seat;
+  const forumRungs = (forum?.rungs || []).filter((r) => r.zone === "axcion");
 
   const rows = useMemo(() => {
     const source = mode === "ads" ? (creatives?.ads || []) : (data.campaigns || []);
@@ -75,6 +74,9 @@ export default function Performance({ data, creatives, creativesState, brand, se
   }, [mode, creatives, data.campaigns, data.totals, brand, q, sort, dir]);
   const tableRows = rows.rows;
   const cards = rows.totals || data.totals || {};
+  const leadNote = cards.leads == null ? null : data.lead_counting?.custom
+    ? `${num(cards.leads)} leads, using this account's list`
+    : `${num(cards.leads)} leads, counted as Ads Manager Results`;
 
   function head(col) {
     setDir(sort === col.key && dir === -1 ? 1 : -1);
@@ -93,28 +95,22 @@ export default function Performance({ data, creatives, creativesState, brand, se
         <Stat label="Spend" value={usd(cards.spend)} />
         <Stat label="Link CTR" value={pct(cards.ctr)} />
         <Stat label="CPC" value={usd(cards.cpc, 2)} />
-        <Stat label="Meta cost / lead" value={usd(cards.cpl, 2)}
-              note={cards.leads == null ? null : `${num(cards.leads)} Meta lead actions`} />
+        <Stat label="Meta cost / lead" value={usd(cards.cpl, 2)} note={leadNote} />
       </div>
 
       {forum && (
         <section className="ax-section" aria-labelledby="ax-forum-vip">
           <h3 id="ax-forum-vip" className="ax-card__title">Forum VIP</h3>
           <div className="ax-stats">
-            <Stat label="Leads in, from Spring" value={spring?.missing ? "Not recorded" : num(spring?.n)}
-                  hint="See who these leads are"
-                  onClick={spring && !spring.missing ? () => onDrill?.(forum, "qualified", spring.label) : undefined} />
-            <Stat label="Guest seats, from Justin" value={justin?.missing ? "Not recorded" : num(justin?.n)}
-                  hint="See who holds these seats"
-                  onClick={justin && !justin.missing ? () => onDrill?.(forum, "seat", justin.label) : undefined} />
-            <Stat label="Cost / Spring lead" value={usd(spring?.cost_per)} />
-            <Stat label="Cost / seat" value={usd(justin?.cost_per)} />
+            {forumRungs.map((rung) => (
+              <Stat key={rung.key} label={rung.label}
+                    value={rung.missing ? "Not recorded" : num(rung.n)}
+                    note={rung.missing || rung.cost_per == null ? null : `Cost each ${usd(rung.cost_per)}`}
+                    hint={rung.missing ? null : "See who"}
+                    onClick={!rung.missing ? () => onDrill?.(forum, rung.key, rung.label) : undefined} />
+            ))}
           </div>
-          {spring && justin && !spring.missing && !justin.missing && Number(justin.n) > Number(spring.n) && (
-            <p className="ax-meta">
-              Guest seats can outnumber Spring&apos;s leads. A seat is a confirmed guest; a lead is someone Spring brought in during this window.
-            </p>
-          )}
+          {forum.note && <p className="ax-meta">{forum.note}</p>}
         </section>
       )}
 
@@ -272,6 +268,7 @@ function RowActions({ row, level, data }) {
       <dl className="ax-dl">
         <div><dt>Spend</dt><dd>{usd(row.spend)}</dd></div>
         <div><dt>Leads</dt><dd>{num(row.leads)}</dd></div>
+        <div><dt>Seat requests</dt><dd>{row.seat_requests == null ? "—" : num(row.seat_requests)}</dd></div>
         <div><dt>Seats</dt><dd>{row.seats == null ? "—" : num(row.seats)}</dd></div>
         <div><dt>CTR</dt><dd>{pct(row.ctr)}</dd></div>
         <div><dt>Daily budget</dt><dd>{usd(row.daily_budget)}</dd></div>

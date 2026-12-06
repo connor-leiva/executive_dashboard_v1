@@ -18,6 +18,7 @@ ad account is reachable only through its own tenant.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -91,14 +92,86 @@ def conversion(stage_n: Number, stage_prior: Number) -> float | None:
     return rate(stage_n, stage_prior, 100)
 
 
+# Ads Manager's Results column for a lead-optimized ad set is the `lead` action.
+# `offsite_conversion.fb_pixel_lead` (website) and `onsite_conversion.lead_grouped`
+# (instant form) are the same conversion reported again, and `lead` already includes
+# them. Summing the three counted one opt-in as two and cut cost per lead in half.
+# A saved ad_account.lead_actions list replaces this; null keeps the default.
+DEFAULT_LEAD_ACTIONS = ["lead"]
+
+_ACTION_TYPE = re.compile(r"^[a-z0-9_.]{1,80}$")
+
+
+def effective_lead_actions(configured) -> list[str]:
+    """The list this account counts. A non-empty saved list wins, so an account that
+    already chose its own types is not moved onto the new default."""
+    if isinstance(configured, (list, tuple)):
+        out = []
+        for item in configured:
+            text = str(item or "").strip()
+            if text and text not in out:
+                out.append(text)
+        if out:
+            return out
+    return list(DEFAULT_LEAD_ACTIONS)
+
+
+def clean_lead_actions(raw):
+    """None clears the override back to the default. A list is stored lowercased.
+
+    An empty list is the same as clearing. Counting nothing would zero every cost per
+    lead, and 'no list' already means the default.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        raise ValueError("Lead actions must be a list of Meta action types")
+    out = []
+    for item in raw:
+        text = str(item or "").strip().lower()
+        if not text:
+            continue
+        if _ACTION_TYPE.fullmatch(text) is None:
+            raise ValueError(f"'{item}' is not a Meta action type")
+        if text not in out:
+            out.append(text)
+        if len(out) > 12:
+            raise ValueError("Keep the lead list to 12 action types")
+    return out or None
+
+
+def lead_counting_view(configured) -> dict:
+    custom = isinstance(configured, (list, tuple)) and any(str(x or "").strip() for x in configured)
+    return {
+        "actions": effective_lead_actions(configured),
+        "custom": bool(custom),
+        "default": list(DEFAULT_LEAD_ACTIONS),
+    }
+
+
+def counted_leads(actions, stored, configured) -> int:
+    """The lead count a row should show.
+
+    Stored `actions` are re-read with the account's current list, so changing the list
+    (or the default) fixes history without a re-sync. A row synced before actions were
+    kept falls back to the integer written at sync time.
+    """
+    if actions:
+        return resolve_leads(actions, effective_lead_actions(configured))
+    try:
+        return int(stored or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def resolve_leads(actions: list | dict | None, wanted: list[str] | None) -> int:
     """Resolve a lead count from a stored `actions` array at READ time.
 
-    `action_type == "lead"` is only one of several lead-shaped types Meta emits, alongside
-    offsite_conversion.fb_pixel_lead and onsite_conversion.lead_grouped. Which ones count is a
-    per-account decision, so the whole array is stored and the number is resolved from it. That
-    means changing the configured list re-answers history without a re-sync, and the UI can show
-    which types are being counted next to the number.
+    `action_type == "lead"` is the Results figure for a lead-optimized ad set. Meta also
+    emits offsite_conversion.fb_pixel_lead and onsite_conversion.lead_grouped for that
+    same conversion. Which types count is a per-account decision, so the whole array is
+    stored and the number is resolved from it. Changing the configured list re-answers
+    history without a re-sync.
     """
     if not actions or not wanted:
         return 0

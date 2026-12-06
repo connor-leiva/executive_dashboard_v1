@@ -4,11 +4,42 @@ import { API_BASE, patchJSON, postJSON } from "../../api";
 import GroupingRules from "../GroupingRules.jsx";
 import { Banner, Btn, Card, MoneyInput, PageTitle } from "../ui.jsx";
 
+const DEFAULT_FUNNEL = {
+  seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
+  seat_request_paths: ["/vip", "/guest-application", "/invitation"],
+  booked_stages: ["call booked"],
+  paid_stages: [],
+  paid_amount: 997,
+};
+
+function linesToText(list) {
+  return (list || []).join("\n");
+}
+
+function textToLines(text) {
+  return String(text || "").split("\n").map((s) => s.trim()).filter(Boolean);
+}
+
 export default function SettingsScreen({ data, account, onSaved }) {
   const writes = data.writes || {};
+  const counting = data.lead_counting || {};
+  const funnel = data.forum_funnel || {};
+  const funnelDefaults = funnel.defaults || DEFAULT_FUNNEL;
+  const funnelConfig = funnel.config || funnelDefaults;
   const [autopilot, setAutopilot] = useState(writes.autopilot || {});
   const [killed, setKilled] = useState(!!writes.killed);
+  const [leadText, setLeadText] = useState(linesToText(counting.actions || counting.default || ["lead"]));
+  const [leadCustom, setLeadCustom] = useState(!!counting.custom);
+  const [stages, setStages] = useState({
+    seat_request_stages: linesToText(funnelConfig.seat_request_stages),
+    seat_request_paths: linesToText(funnelConfig.seat_request_paths),
+    booked_stages: linesToText(funnelConfig.booked_stages),
+    paid_stages: linesToText(funnelConfig.paid_stages),
+    paid_amount: funnelConfig.paid_amount ?? 997,
+  });
+  const [funnelCustom, setFunnelCustom] = useState(!!funnel.custom);
   const [msg, setMsg] = useState(null);
+  const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
 
   async function checkAccess() {
@@ -42,6 +73,70 @@ export default function SettingsScreen({ data, account, onSaved }) {
       onSaved?.();
     } catch (e) {
       setMsg(e.message || "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveLeads(actions) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (!API_BASE) {
+        setNotice({ scope: "leads", text: "This preview has no API, so the lead list is not saved." });
+        return;
+      }
+      await patchJSON(`/ads/accounts/${data.account.id}`, { lead_actions: actions });
+      setLeadCustom(actions != null);
+      if (actions == null) setLeadText(linesToText(counting.default || ["lead"]));
+      setNotice({
+        scope: "leads",
+        text: actions == null ? "Meta leads are back to the default." : "Lead counting saved.",
+      });
+      onSaved?.();
+    } catch (e) {
+      setNotice({ scope: "leads", text: e.message || "Could not save lead counting." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function funnelBody() {
+    return {
+      seat_request_stages: textToLines(stages.seat_request_stages),
+      seat_request_paths: textToLines(stages.seat_request_paths),
+      booked_stages: textToLines(stages.booked_stages),
+      paid_stages: textToLines(stages.paid_stages),
+      paid_amount: stages.paid_amount === "" ? null : Number(stages.paid_amount),
+    };
+  }
+
+  async function saveFunnel(block) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (!API_BASE) {
+        setNotice({ scope: "funnel", text: "This preview has no API, so the funnel settings are not saved." });
+        return;
+      }
+      await patchJSON(`/ads/accounts/${data.account.id}`, { funnel_override: { forum: block } });
+      setFunnelCustom(block != null);
+      if (block == null) {
+        setStages({
+          seat_request_stages: linesToText(funnelDefaults.seat_request_stages),
+          seat_request_paths: linesToText(funnelDefaults.seat_request_paths),
+          booked_stages: linesToText(funnelDefaults.booked_stages),
+          paid_stages: linesToText(funnelDefaults.paid_stages),
+          paid_amount: funnelDefaults.paid_amount ?? 997,
+        });
+      }
+      setNotice({
+        scope: "funnel",
+        text: block == null ? "Forum funnel is back to the defaults." : "Forum funnel saved.",
+      });
+      onSaved?.();
+    } catch (e) {
+      setNotice({ scope: "funnel", text: e.message || "Could not save the Forum funnel." });
     } finally {
       setBusy(false);
     }
@@ -167,9 +262,54 @@ export default function SettingsScreen({ data, account, onSaved }) {
         </Banner>
       )}
 
+      <Card title="How Meta leads are counted"
+            meta={leadCustom ? "Custom list" : "Default"}
+            foot={<>
+              <Btn disabled={busy} onClick={() => saveLeads(null)}>Use the default</Btn>
+              <Btn primary disabled={busy} onClick={() => saveLeads(textToLines(leadText))}>Save lead counting</Btn>
+            </>}>
+        <p className="ax-text">
+          Ads Manager&apos;s Results number for a lead campaign is the single <code>lead</code> action.
+          Website leads and instant-form leads are that same conversion reported again, so they are
+          not added on top. A list already saved on this account is left as it is.
+        </p>
+        <label className="ax-label" htmlFor="lead-actions">Action types, one per line</label>
+        <textarea id="lead-actions" className="ax-input" value={leadText}
+                  onChange={(e) => setLeadText(e.target.value)} />
+        {notice?.scope === "leads" && <p className="ax-text" role="status">{notice.text}</p>}
+      </Card>
+
+      <Card title="Forum funnel"
+            meta={funnelCustom ? "Custom" : "Defaults"}
+            foot={<>
+              <Btn disabled={busy} onClick={() => saveFunnel(null)}>Use the defaults</Btn>
+              <Btn primary disabled={busy} onClick={() => saveFunnel(funnelBody())}>Save funnel</Btn>
+            </>}>
+        <div className="ax-stack">
+          <p className="ax-text">
+            Stage names are matched wherever they appear in the GoHighLevel stage, ignoring
+            capitals. Calendar bookings count as a booked call even when the stage box is empty.
+            A paid seat is a succeeded payment of the amount below. Name a stage as well when the purchase shows up as a stage move instead of a charge.
+          </p>
+          <Field label="Seat request stages" id="seat-stages" value={stages.seat_request_stages}
+                 onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+          <Field label="Pages that count as a seat request" id="seat-paths" value={stages.seat_request_paths}
+                 onChange={(v) => setStages((s) => ({ ...s, seat_request_paths: v }))} />
+          <Field label="Booked call stages" id="booked-stages" value={stages.booked_stages}
+                 onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
+          <Field label="Paid seat stages" id="paid-stages" value={stages.paid_stages}
+                 onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+          <label className="ax-label" htmlFor="paid-amount">Paid seat amount</label>
+          <input id="paid-amount" className="ax-input" inputMode="decimal" style={{ maxWidth: 160 }}
+                 value={stages.paid_amount}
+                 onChange={(e) => setStages((s) => ({ ...s, paid_amount: e.target.value }))} />
+          {notice?.scope === "funnel" && <p className="ax-text" role="status">{notice.text}</p>}
+        </div>
+      </Card>
+
       <Card title="About the numbers">
         <p className="ax-text">
-          Meta cost per lead counts Meta lead actions. Spring leads are qualified Forum guests from GoHighLevel. Justin&apos;s guest seats are confirmed seats, which can outnumber Spring&apos;s leads. Revenue is booked only when a payment is matched to an ad.
+          Meta cost per lead uses the lead list above, which matches Ads Manager Results unless this account has its own list. Seat requests are Forum opt-ins from GoHighLevel, including the invitation page. Booked calls and paid seats sit under that. Confirmed guest seats can still outnumber seat requests. Revenue is booked only when a payment is matched to an ad.
           {syncedText ? ` Last synced ${syncedText}.` : " Not synced yet."}
         </p>
       </Card>
@@ -178,6 +318,15 @@ export default function SettingsScreen({ data, account, onSaved }) {
         <GroupingRules account={account} onSaved={onSaved} />
       </Card>
     </div>
+  );
+}
+
+function Field({ label, id, value, onChange }) {
+  return (
+    <label className="ax-stack" style={{ gap: 6 }} htmlFor={id}>
+      <span className="ax-label">{label}</span>
+      <textarea id={id} className="ax-input" value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
   );
 }
 

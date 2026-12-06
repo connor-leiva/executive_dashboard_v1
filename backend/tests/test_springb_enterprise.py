@@ -101,6 +101,8 @@ def test_vip_channel_uses_source_then_tag_then_url():
     assert R.vip_channel({"opp_source": "Member Referral"}) is None
     assert R.vip_channel({"tags": ["forum vip guest sisu nov 2026"]}) == "sisu"
     assert R.vip_channel({"page_url": "https://forummastermind.com/vip?x=1"}) == "spring"
+    assert R.vip_channel({"page_url": "https://forummastermind.com/invitation"}) == "spring"
+    assert R.vip_channel({"opp_source": "forummastermind.com/invitation"}) == "spring"
     assert R.vip_channel({"page_url": "https://forummastermind.com/sisu"}) == "sisu"
     # source wins over a contradictory URL
     assert R.vip_channel({"opp_source": "VIP Page", "page_url": "https://x.com/sisu"}) == "spring"

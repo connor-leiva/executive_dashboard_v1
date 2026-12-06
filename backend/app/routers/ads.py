@@ -168,7 +168,9 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
         d["impressions"] += r.impressions or 0
         d["clicks"] += r.clicks or 0
         d["link_clicks"] += r.inline_link_clicks or 0
-        d["leads"] += r.leads or 0
+        # Re-resolved from the stored actions, so a lead-list change fixes history
+        # and a doubled `lead` + pixel pair stops reading as two Results.
+        d["leads"] += A.counted_leads(r.actions, r.leads, acct.lead_actions)
 
     campaigns = []
     for key, d in per.items():
@@ -188,7 +190,8 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
     budgets = acct.weekly_budgets or {}
     window_days = (e_day - s_day).days + 1
     spend, impressions = _sum("spend"), _sum("impressions")
-    link_clicks, leads = _sum("inline_link_clicks"), _sum("leads")
+    link_clicks = _sum("inline_link_clicks")
+    leads = sum(d["leads"] for d in per.values())
 
     totals = {
         "spend": spend, "impressions": int(impressions),
@@ -254,6 +257,8 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
         # named, per Part 4.8.
         "coverage": await _coverage(s, tenant_id, s_day, e_day, int(leads)),
         "brand_funnels": await _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns),
+        "lead_counting": A.lead_counting_view(acct.lead_actions),
+        "forum_funnel": _forum_funnel_view(acct.funnel_override),
         "freshness": {"last_synced_at": acct.last_synced_at.isoformat() if acct.last_synced_at else None,
                       "last_error": acct.last_error},
     }
@@ -420,11 +425,17 @@ async def _fatigue_alerts(s: AsyncSession, tenant_id, acct) -> list[dict]:
                      f"with rising frequency and falling CTR: {shown}{extra}"}]
 
 
+def _forum_funnel_view(override):
+    from ..services.ads_brand_funnels import forum_funnel_view
+    return forum_funnel_view(override)
+
+
 async def _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns: list[dict]) -> dict:
     from ..services.ads_brand_funnels import ad_bucket, build_brand_funnels
     return await build_brand_funnels(
         s, tenant_id, acct.business_id, s_day, e_day,
-        ad_bucket(campaigns, forum=True), ad_bucket(campaigns, forum=False))
+        ad_bucket(campaigns, forum=True), ad_bucket(campaigns, forum=False),
+        acct.funnel_override)
 
 
 def _seat_findings(funnels: dict) -> list[dict]:
@@ -525,7 +536,7 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
         d["spend"] += float(r.spend or 0)
         d["impressions"] += r.impressions or 0
         d["link_clicks"] += r.inline_link_clicks or 0
-        d["leads"] += r.leads or 0
+        d["leads"] += A.counted_leads(r.actions, r.leads, acct.lead_actions)
         if r.frequency is not None:
             d["_freqs"].append(float(r.frequency))
 
@@ -540,16 +551,22 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             MetricRecord.segment == "vip_guest_seat",
             MetricRecord.occurred_on >= s_day, MetricRecord.occurred_on <= e_day))).scalars()
             if is_confirmed_seat((r.meta or {}).get("to_stage"), (r.meta or {}).get("stage_id"))]
-    seat_counts = seats_by_ad(seat_rows, {a.external_id for a in ad_rows.values() if a.external_id})
+    ad_ids = {a.external_id for a in ad_rows.values() if a.external_id}
+    seat_counts = seats_by_ad(seat_rows, ad_ids)
+    from ..services.ads_brand_funnels import seat_request_hits
+    request_rows = await seat_request_hits(
+        s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
+    request_counts = seats_by_ad(request_rows, ad_ids)
     out = []
     for d in agg.values():
         freqs = d.pop("_freqs", [])
         freq = sum(freqs) / len(freqs) if freqs else None
         flag = next((v for k, v in scan.items() if str(k) == d["id"]), None)
         ad = next((a for a in ad_rows.values() if str(a.id) == d["id"]), None)
-        seats = None if seat_counts is None else seat_counts.get(getattr(ad, "external_id", None), 0)
-        people = []
         ext = getattr(ad, "external_id", None)
+        seats = None if seat_counts is None else seat_counts.get(ext, 0)
+        seat_requests = None if request_counts is None else request_counts.get(ext, 0)
+        people = []
         for seat in seat_rows:
             if str((seat.meta or {}).get("utm_content") or "") != ext:
                 continue
@@ -562,6 +579,7 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
                     "ctr_prior": (flag or {}).get("ctr_prior"),
                     "fatigue": bool((flag or {}).get("fatigue")),
                     "seats": seats,
+                    "seat_requests": seat_requests,
                     "cost_per_seat": A.cost_per(d["spend"], seats) if seats else None,
                     "ctr": A.ctr(d["link_clicks"], d["impressions"]),
                     "cpl": A.cpl(d["spend"], d["leads"])})
@@ -858,6 +876,17 @@ async def patch_account(account_id: str, body: dict,
         body["autopilot"] = clean
     if "writes_killed" in body:
         body["writes_killed"] = bool(body["writes_killed"])
+    if "lead_actions" in body:
+        try:
+            body["lead_actions"] = A.clean_lead_actions(body["lead_actions"])
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    if "funnel_override" in body:
+        from ..services.ads_brand_funnels import apply_forum_override
+        try:
+            body["funnel_override"] = apply_forum_override(acct.funnel_override, body["funnel_override"])
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
     for field in ("group_rules", "lead_actions", "thresholds", "funnel_override", "utm_template",
                   "weekly_budgets", "autopilot", "writes_killed", "status", "timezone_name", "name"):
         if field in body:

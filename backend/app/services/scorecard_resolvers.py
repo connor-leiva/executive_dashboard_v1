@@ -1103,7 +1103,10 @@ async def forum_vip_guests_added(s, tenant_id, business_id, week_start: dt.date,
 # opportunity.source values from the Nov 10 HighLevel pass. Exact, case-insensitive.
 # Anything else (including a blank) is unclassified until a tag or attribution URL says otherwise.
 _SISU_SOURCES = frozenset({"sisu", "sisu private mastermind"})
-_SPRING_SOURCES = frozenset({"vip page", "forummastermind.com/vip", "forummastermind.com/guest-application"})
+_SPRING_SOURCES = frozenset({
+    "vip page", "forummastermind.com/vip", "forummastermind.com/guest-application",
+    "forummastermind.com/invitation",
+})
 _SISU_TAG = "forum vip guest sisu nov 2026"
 
 
@@ -1111,13 +1114,15 @@ def vip_channel(meta: dict | None) -> str | None:
     """'sisu' (Justin's registrations) | 'spring' (Spring's page leads) | None.
 
     Source wins. A blank source falls through to the Sisu tag, then the attribution URL
-    (/sisu vs /vip or /guest-application). Unclassified rows stay out of both counts.
+    (/sisu vs /vip, /guest-application, or /invitation). Unclassified rows stay out of both counts.
     """
     meta = meta or {}
     src = str(meta.get("opp_source") or "").strip().lower()
     if src in _SISU_SOURCES:
         return "sisu"
-    if src in _SPRING_SOURCES or "forummastermind.com/vip" in src or "forummastermind.com/guest-application" in src:
+    if (src in _SPRING_SOURCES or "forummastermind.com/vip" in src
+            or "forummastermind.com/guest-application" in src
+            or "forummastermind.com/invitation" in src):
         return "spring"
     tags = {str(t).strip().lower() for t in (meta.get("tags") or []) if t}
     if _SISU_TAG in tags or any("sisu" in t and "vip" in t for t in tags):
@@ -1125,7 +1130,7 @@ def vip_channel(meta: dict | None) -> str | None:
     url = str(meta.get("page_url") or "").strip().lower()
     if "/sisu" in url:
         return "sisu"
-    if "/vip" in url or "/guest-application" in url:
+    if "/vip" in url or "/guest-application" in url or "/invitation" in url:
         return "spring"
     return None
 

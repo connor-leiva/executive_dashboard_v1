@@ -77,6 +77,24 @@ export const sampleAdsOverview = {
   connected: true,
   account: { id: "sample", name: "Spring B · Meta", external_id: "act_587749862890426",
              currency: "USD", timezone_name: "America/Denver" },
+  lead_counting: { actions: ["lead"], custom: false, default: ["lead"] },
+  forum_funnel: {
+    custom: false,
+    config: {
+      seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
+      seat_request_paths: ["/vip", "/guest-application", "/invitation"],
+      booked_stages: ["call booked"],
+      paid_stages: [],
+      paid_amount: 997,
+    },
+    defaults: {
+      seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
+      seat_request_paths: ["/vip", "/guest-application", "/invitation"],
+      booked_stages: ["call booked"],
+      paid_stages: [],
+      paid_amount: 997,
+    },
+  },
   range: { start: "2026-11-01", end: "2026-11-11", label: "Month to date", days: 11 },
   scope: { kind: "account", id: null, name: "Spring B · Meta" },
   campaigns_available: [
@@ -205,15 +223,21 @@ export const sampleAdsOverview = {
     forum: {
       title: "Forum VIP",
       spend: 25660,
-      note: "Qualified guests are Spring's VIP page and guest application. A seat is Confirmed or Dallas VIP guest confirmed. Cost per seat and cost per member use Forum spend only.",
+      note: "A seat request is an opt-in from the VIP page, the guest application, or the invitation page. A booked call is a Forum calendar appointment. A paid seat is a succeeded $997 payment. Costs use Forum spend only.",
       rungs: [
         { key: "click", label: "Link clicks", zone: "meta", n: 18940, prev: null, conversion: null, cost_per: 1.35, dated: 18940, undated: 0, people: [] },
         { key: "lead", label: "Leads · Meta", zone: "meta", diagnostic: true, n: 252, prev: 18940, conversion: 1.33, cost_per: 101.8, dated: 252, undated: 0, people: [] },
-        { key: "qualified", label: "Qualified guest lead", zone: "axcion", n: 2, prev: 252, conversion: 0.8, cost_per: 12830, dated: 2, undated: 0, people: [
-          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-12", detail: "VIP Page" },
-          { name: "Grace Hopper", email: "grace@example.com", reached: "2026-08-18", detail: "guest-application" },
+        { key: "qualified", label: "Seat request", zone: "axcion", n: 2, prev: 252, conversion: 0.8, cost_per: 12830, dated: 2, undated: 0, people: [
+          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-12", detail: "VIP Page · ad 120210" },
+          { name: "Grace Hopper", email: "grace@example.com", reached: "2026-08-18", detail: "forummastermind.com/invitation" },
         ] },
-        { key: "seat", label: "VIP guest seat", zone: "axcion", n: 3, prev: 2, conversion: 150, cost_per: 8553, dated: 3, undated: 0, people: [
+        { key: "booked", label: "Booked call", zone: "axcion", n: 1, prev: 2, conversion: 50, cost_per: 25660, dated: 1, undated: 0, people: [
+          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-14", detail: "Calendar · ad 120210" },
+        ] },
+        { key: "paid", label: "Paid seat", zone: "axcion", n: 1, prev: 1, conversion: 100, cost_per: 25660, dated: 1, undated: 0, people: [
+          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-19", detail: "$997 · ad 120210" },
+        ] },
+        { key: "seat", label: "VIP guest seat", zone: "axcion", n: 3, prev: 1, conversion: 300, cost_per: 8553, dated: 3, undated: 0, people: [
           { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-20", detail: "VIP Guest: Confirmed" },
         ] },
         { key: "member", label: "Forum member", zone: "axcion", n: 1, prev: 1, conversion: 100, cost_per: 25660, dated: 1, undated: 0, people: [
@@ -327,7 +351,7 @@ export const sampleAdsCreatives = {
       group: "Forum Dallas", campaign: "Forum Dallas - VIP Guest",
       thumbnail_url: PIC.dallas, spend: 6420, impressions: 448_000, link_clicks: 5_210, leads: 88,
       ctr: rate(5210, 448000, 100), ctr_prior: rate(6400, 448000, 100),
-      frequency: 2.4, fatigue: true, seats: 1, cost_per_seat: 6420,
+      frequency: 2.4, fatigue: true, seats: 1, seat_requests: 2, cost_per_seat: 6420,
       cpl: rate(6420, 88), url_tags: "utm_source=meta&utm_content={{ad.id}}" },
     { id: "a2", external_id: "a2", name: "KB-Shift-30s-motion", headline: "Ninety days from now",
       group: "beCollective / The Shift", campaign: "KB - The Shift - August2026",
