@@ -363,6 +363,16 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
           <button className="ev-gear" onClick={() => setSettings(true)}>Settings</button>
         </div>
 
+        {data.roster_stale && (
+          <div className="ev-card">
+            <div className="ev-card-h">Recalculating</div>
+            <div className="ev-warn">
+              These settings no longer match the last attendance count, so the previous
+              event&apos;s numbers are hidden until GoHighLevel is read.
+            </div>
+          </div>
+        )}
+
         {/* the hero: are we filling the room */}
         <div className="ev-hero">
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>

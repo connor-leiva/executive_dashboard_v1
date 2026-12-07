@@ -58,6 +58,8 @@ async def _event(**over):
         ev = ForumEvent(tenant_id=tid, business_id=biz.id, **fields)
         s.add(ev)
         await s.flush()
+        # The fixture rows match these tags. A missing stamp would hide them as stale.
+        FE.stamp_roster(ev)
         eid = ev.id
 
         n = [0]
@@ -101,20 +103,25 @@ def test_a_won_opportunity_is_converted_even_though_its_text_also_says_nurture()
     assert FE.classify_stage("Sent Contract: Dual - PIF", None) == "deciding"
     assert FE.classify_stage("Something nobody mapped", None) == "uncategorized"
     # The Dallas stages. Opt-in already contains "opt-in", so the cart stage counts today.
-    # Call booked matches nothing until that row is given a line.
+    # "call booked" is the default, so Dallas VIP: Call Booked counts without a typed line.
     assert FE.classify_stage("Dallas VIP: Opt-In (cart open)", None) == "optin"
     assert FE.classify_stage("VIP Guest: Opt-In", None) == "optin"
-    assert FE.classify_stage("Dallas VIP: Call Booked", None) == "uncategorized"
+    assert FE.classify_stage("Dallas VIP: Call Booked", None) == "booked"
+    assert FE.classify_stage("VIP Guest: Confirmed", None) == "registered"
     assert FE.classify_stage("Dallas VIP guest hit list", None) == "uncategorized"
     pointed = {"booked": ["Dallas VIP: Call Booked"], "optin": ["Dallas VIP: Opt-In (cart open)"]}
     assert FE.classify_stage("Dallas VIP: Call Booked", pointed) == "booked"
     assert FE.classify_stage("Dallas VIP: Opt-In (cart open)", pointed) == "optin"
     # A narrower Opt-in line does not also swallow the older VIP Guest stage.
     assert FE.classify_stage("VIP Guest: Opt-In", pointed) == "uncategorized"
-    # A saved map that never heard of Call booked keeps the older rows.
+    # A saved map that never heard of Call booked still gets the default line.
     older = {k: list(v) for k, v in FE.DEFAULT_STAGE_MAP.items() if k != "booked"}
     assert FE.classify_stage("VIP Guest: Confirmed", older) == "registered"
-    assert FE.classify_stage("Dallas VIP: Call Booked", older) == "uncategorized"
+    assert FE.classify_stage("Dallas VIP: Call Booked", older) == "booked"
+    # An owner who cleared the row keeps it empty.
+    cleared = {k: list(v) for k, v in FE.DEFAULT_STAGE_MAP.items()}
+    cleared["booked"] = []
+    assert FE.classify_stage("Dallas VIP: Call Booked", cleared) == "uncategorized"
 
 
 def test_guests_match_as_substrings_and_members_match_exactly():
@@ -518,6 +525,61 @@ async def test_the_weekly_row_is_one_per_iso_week_and_is_updated_in_place(monkey
     assert [w.guests for w in weeks] == [2, 3], "updated in place, then a new week"
 
 
+async def test_changing_the_tags_hides_the_old_event_until_ghl_is_reread(monkeypatch):
+    """Dallas was saved onto the Q4 event. Empty member tags must not still say 51 members,
+    and the old guest rows must not keep the ticket revenue."""
+    tid, eid = await _event(vip_price=997, guest_goal=50)
+    async with SessionLocal() as s:
+        ev = (await s.execute(select(ForumEvent).where(ForumEvent.id == eid))).scalar_one()
+        s.add(ForumEventWeekly(tenant_id=tid, event_id=eid, week_start=dt.date(2026, 9, 28),
+                               guests=31, members_registered=51, converted=0, guests_cum=31))
+        other = ForumEvent(tenant_id=tid, business_id=ev.business_id, name="Q3", slug="q3-2026",
+                           guest_tags=["q3 guest"], member_tags=["q3 member"])
+        s.add(other)
+        await s.flush()
+        FE.stamp_roster(other)
+        s.add(ForumEventGuest(tenant_id=tid, event_id=other.id, contact_id="q3",
+                              kind="guest", name="Q3 Guest"))
+        ev.guest_tags = ["forum dallas feb 2027 guest"]
+        ev.member_tags = []
+        ev.declined_tags = []
+        await s.commit()
+        oid = other.id
+        d = await FE.compute_event(s, tid, ev, today=ASOF)
+    assert d["roster_stale"] is True
+    assert d["registration"]["guests"] == 0
+    assert d["registration"]["members_registered"] == 0
+    assert d["registration"]["room"] == 0
+    assert d["revenue"]["ticket_booked"] is None
+    assert any("Recalculating" in w for w in d["warnings"])
+
+    await _sync(monkeypatch, eid, tid, [
+        _contact("p1", "forum dallas feb 2027 guest paid", name="Paid One"),
+        _contact("p2", "forum dallas feb 2027 guest paid", name="Paid Two"),
+        _contact("old", "the forum q4 2026 guest rsvp", name="Old Q4"),
+        _contact("mem", "the forum q4 2026 rsvp", name="Old Member"),
+    ])
+    async with SessionLocal() as s:
+        ev = (await s.execute(select(ForumEvent).where(ForumEvent.id == eid))).scalar_one()
+        d = await FE.compute_event(s, tid, ev, today=ASOF)
+        names = {r.name for r in (await s.execute(select(ForumEventGuest).where(
+            ForumEventGuest.event_id == eid))).scalars()}
+        other_names = {r.name for r in (await s.execute(select(ForumEventGuest).where(
+            ForumEventGuest.event_id == oid))).scalars()}
+        weeks = (await s.execute(select(ForumEventWeekly).where(
+            ForumEventWeekly.event_id == eid))).scalars().all()
+    assert d["roster_stale"] is False
+    assert names == {"Paid One", "Paid Two"}
+    assert other_names == {"Q3 Guest"}, "another event keeps its own people"
+    assert d["registration"]["guests"] == 2
+    assert d["registration"]["members_registered"] == 0
+    assert d["registration"]["room"] == 2
+    assert d["registration"]["paid"] == 2
+    assert d["revenue"]["ticket_booked"] == 1994
+    assert all(w.members_registered == 0 for w in weeks)
+    assert all(w.guests == 2 for w in weeks)
+
+
 # ── the API (Phase 4) ─────────────────────────────────────────────────────────────────────
 async def _token(email=None, password=None):
     """The login response key is `token`, not `access_token`, and the seeded owner's
@@ -799,6 +861,7 @@ async def test_declined_members_are_counted_not_promised(monkeypatch):
         await s.execute(delete(ForumEventGuest).where(ForumEventGuest.event_id == eid))
         ev = (await s.execute(select(ForumEvent).where(ForumEvent.id == eid))).scalar_one()
         ev.declined_tags = ["q4 not registered - member"]
+        FE.stamp_roster(ev)
         for i in range(3):
             s.add(ForumEventGuest(tenant_id=tid, event_id=eid, contact_id=f"d{i}", kind="declined"))
         for i in range(2):
@@ -862,6 +925,7 @@ async def test_members_who_have_not_answered_are_counted_and_nameable():
             MetricRecord.tenant_id == tid, MetricRecord.kind == "member"))
         ev = (await s.execute(select(ForumEvent).where(ForumEvent.id == eid))).scalar_one()
         ev.declined_tags = ["q4 not registered - member"]
+        FE.stamp_roster(ev)
         # 10 on the roster: 3 registered, 2 declined, 5 silent.
         for i in range(10):
             s.add(MetricRecord(tenant_id=tid, business_id=biz.id, source="ghl", kind="member",
