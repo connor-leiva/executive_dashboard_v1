@@ -390,10 +390,15 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
             # Shares of the membership. None rather than 0 on an empty roster - a dash reads as
             # "we do not know how many members there are", a zero reads as "none of them".
             "members_total": roster or None,
-            "members_unanswered": None if stale or not roster else len(unanswered),
-            "members_unanswered_pct": (None if stale or not roster
+            # No member tag means this event is not asking members. "No answer" would
+            # otherwise be the entire membership, which is last quarter's chase list
+            # with the names rubbed off.
+            "members_unanswered": (None if stale or not roster or not event.member_tags
+                                   else len(unanswered)),
+            "members_unanswered_pct": (None if stale or not roster or not event.member_tags
                                        else round(len(unanswered) / roster, 4)),
-            "members_registered_pct": round(len(members) / roster, 4) if roster else None,
+            "members_registered_pct": (round(len(members) / roster, 4)
+                                       if roster and event.member_tags else None),
             "members_declined_pct": (round(len(declined) / roster, 4)
                                      if roster and event.declined_tags else None),
             # The only figure allowed to add the two populations. A contact carrying both tags

@@ -575,6 +575,8 @@ async def test_changing_the_tags_hides_the_old_event_until_ghl_is_reread(monkeyp
     assert d["registration"]["members_registered"] == 0
     assert d["registration"]["room"] == 2
     assert d["registration"]["paid"] == 2
+    assert d["registration"]["members_unanswered"] is None
+    assert d["registration"]["members_registered_pct"] is None
     assert d["revenue"]["ticket_booked"] == 1994
     assert all(w.members_registered == 0 for w in weeks)
     assert all(w.guests == 2 for w in weeks)
