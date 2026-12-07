@@ -5,6 +5,7 @@ call. Upserts target Postgres (prod); the worker does not run against SQLite.
 import datetime as dt
 import json
 import re
+import unicodedata
 import urllib.parse
 import uuid
 from decimal import Decimal
@@ -591,44 +592,76 @@ def _forum_stage_group(stage: str | None) -> str:
 
 
 _UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id")
+# utm_source values that mean the click came from a Meta ad. Lowercased before the lookup.
+_META_UTM_SOURCES = frozenset({
+    "meta", "facebook", "fb", "instagram", "ig", "facebook_ads", "fb_ads", "meta_ads",
+    "facebook.com", "instagram.com", "m.facebook.com", "l.facebook.com", "an", "msg", "th",
+})
+_DASHES = ("‐", "‑", "‒", "–", "—", "―", "−")
 
 
 def _decode_utm(value) -> str:
-    """URL-decode a UTM value, twice at most, so %E2%80%93 becomes an en dash."""
+    """URL-decode a UTM value, twice at most, so %E2%80%93 becomes an en dash.
+
+    An en dash that was decoded with the wrong character set arrives as 'â€“'. That is
+    put back too, because it is the same dash and the same ad name."""
     s = str(value or "").strip()
     for _ in range(2):
         nxt = urllib.parse.unquote(s)
         if nxt == s:
             break
         s = nxt.strip()
+    if "â€" in s or "Ã" in s:
+        try:
+            s = s.encode("cp1252").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
     return s
 
 
 def _norm_utm_label(value) -> str:
-    """Case, whitespace and dash folding so a frozen ad name still matches the synced one.
+    """Case, whitespace, plus-sign and dash folding, so the name on the link still matches
+    the name Meta reports.
 
     Meta writes an en dash, a hyphen, or the en dash as %E2%80%93. All three are the same name.
+    A '+' in a query string is a space, and some tools store it undecoded.
     """
-    s = _decode_utm(value)
-    for ch in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
+    s = unicodedata.normalize("NFKC", _decode_utm(value))
+    for ch in _DASHES:
         s = s.replace(ch, "-")
+    s = s.replace("+", " ").replace(" ", " ").strip().strip('"').strip("'")
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
-def utms_from_url(url) -> dict:
-    """utm_* query parameters on an attribution URL, decoded but not lowercased."""
-    raw = _decode_utm(url)
-    if not raw or "?" not in raw and "utm_" not in raw:
+def _query_params(raw: str) -> dict:
+    if "?" in raw:
+        query = raw.split("?", 1)[1].split("#", 1)[0]
+    elif "utm_" in raw and "=" in raw:
+        query = raw
+    else:
         return {}
-    query = urllib.parse.urlparse(raw).query
-    if not query and "?" in raw:
-        query = raw.split("?", 1)[1]
-    params = urllib.parse.parse_qs(query, keep_blank_values=False)
+    return urllib.parse.parse_qs(query, keep_blank_values=False)
+
+
+def utms_from_url(url) -> dict:
+    """utm_* query parameters on an attribution URL, decoded but not lowercased.
+
+    A URL that was itself stored percent-encoded is decoded once and read again."""
+    raw = str(url or "").strip()
+    if not raw:
+        return {}
+    params: dict = {}
+    for attempt in (raw, _decode_utm(raw)):
+        params = _query_params(attempt)
+        if any(k in params for k in _UTM_KEYS) or "fbclid" in params:
+            break
     out = {}
     for key in _UTM_KEYS:
         vals = params.get(key)
         if vals and str(vals[0]).strip():
             out[key] = _decode_utm(vals[0])
+    if params.get("fbclid"):
+        out["fbclid"] = "1"
     return out
 
 
@@ -647,100 +680,242 @@ def utms_from_block(block) -> dict:
         ("utmCampaign", "utm_campaign"), ("utm_campaign", "utm_campaign"),
         ("utmContent", "utm_content"), ("utm_content", "utm_content"),
         ("utmTerm", "utm_term"), ("utm_term", "utm_term"),
-        ("utmId", "utm_id"), ("utm_id", "utm_id"), ("campaignId", "utm_id"),
+        ("utmId", "utm_id"), ("utm_id", "utm_id"), ("utmCampaignId", "utm_id"),
     ):
         if block.get(src):
             out[dst] = _decode_utm(block.get(src))
+    if block.get("fbclid") or block.get("fbc"):
+        out["fbclid"] = "1"
     return {k: v for k, v in out.items() if v}
 
 
-def _overlay_utms(out: dict, incoming: dict) -> None:
-    for key, val in (incoming or {}).items():
-        if val:
-            out[key] = val
+def _names_an_ad(utms: dict) -> bool:
+    return any(utms.get(k) for k in ("utm_campaign", "utm_content", "utm_term", "utm_id"))
 
 
-def contact_utms(obj: dict | None, custom: dict | None = None) -> dict:
-    """The click's UTMs. Latest attribution wins over custom fields over the first touch.
+def looks_like_meta(utms: dict | None) -> bool:
+    """The click came from a Meta ad: a Meta utm_source, Meta's own utm_id, or an fbclid."""
+    utms = utms or {}
+    src = str(utms.get("utm_source") or "").strip().lower()
+    if src in _META_UTM_SOURCES or "facebook" in src or "instagram" in src:
+        return True
+    return bool(utms.get("fbclid")) or (bool(utms.get("utm_id")) and str(utms.get("utm_id")).isdigit())
 
-    A contact's first attribution is often an old CSV import with no UTMs. The ad is on
-    the latest attribution, and the same five values are copied into the
-    '[Paid Events] Contact UTM' custom fields. An empty first touch must not erase either.
-    """
-    obj = obj or {}
+
+def _attribution_blocks(obj: dict) -> tuple[list, list, list]:
+    """(latest, middle, first) attribution objects off a contact or an opportunity."""
     contact = obj.get("contact") if isinstance(obj.get("contact"), dict) else {}
-    meta = obj.get("meta") if isinstance(obj.get("meta"), dict) else {}
-    first, latest = [], []
+    first, middle, latest = [], [], []
     for src in (contact, obj):
-        for key in ("attributionSource", "firstAttribution"):
-            if isinstance(src.get(key), dict):
-                first.append(src[key])
-        attrs = src.get("attributions")
-        if isinstance(attrs, dict):
-            attrs = [attrs]
-        if isinstance(attrs, list) and attrs:
-            if isinstance(attrs[0], dict):
-                first.append(attrs[0])
-            if len(attrs) > 1 and isinstance(attrs[-1], dict):
-                latest.append(attrs[-1])
         for key in ("lastAttributionSource", "lastAttribution"):
             if isinstance(src.get(key), dict):
                 latest.append(src[key])
-    out: dict = {}
-    for block in first:
-        _overlay_utms(out, utms_from_block(block))
-    for key in _UTM_KEYS:
-        if meta.get(key):
-            out[key] = _decode_utm(meta.get(key))
-        if custom and custom.get(key):
-            out[key] = _decode_utm(custom.get(key))
-    for key, val in utms_from_url(meta.get("page_url")).items():
-        out.setdefault(key, val)
-    for block in latest:
-        _overlay_utms(out, utms_from_block(block))
-    return {k: v for k, v in out.items() if v}
+        attrs = src.get("attributions")
+        if isinstance(attrs, dict):
+            attrs = [attrs]
+        if isinstance(attrs, list):
+            attrs = [a for a in attrs if isinstance(a, dict)]
+            flagged_last = [a for a in attrs if a.get("isLast")]
+            flagged_first = [a for a in attrs if a.get("isFirst")]
+            rest = [a for a in attrs if not a.get("isLast") and not a.get("isFirst")]
+            if flagged_last or flagged_first:
+                latest.extend(flagged_last)
+                middle.extend(reversed(rest))
+                first.extend(flagged_first)
+            elif attrs:
+                if len(attrs) > 1:
+                    latest.append(attrs[-1])
+                    middle.extend(reversed(attrs[1:-1]))
+                first.append(attrs[0])
+        for key in ("attributionSource", "firstAttribution"):
+            if isinstance(src.get(key), dict):
+                first.append(src[key])
+    return latest, middle, first
+
+
+def contact_utms(obj: dict | None, custom: dict | None = None) -> dict:
+    """The click's UTMs, taken WHOLE from one place, never stitched from several.
+
+    Where they can come from, in order of trust:
+      1. the '[Paid Events] Contact UTM' custom fields, written when the person opted in;
+      2. UTMs already stored on our row by an earlier sync;
+      3. the contact's latest attribution;
+      4. the attribution page URL stored on our row;
+      5. any older attribution, newest first; the first attribution last, because it is
+         often an old CSV import with no UTMs at all.
+    The first of those that came from a Meta ad wins. If none did, the first that has any
+    UTM wins. Mixing keys across sources could pair one ad's campaign with another ad's
+    name and invent a match, so the only key ever borrowed is Meta's campaign id (utm_id),
+    and only from a source that names the same campaign.
+    """
+    obj = obj or {}
+    meta = obj.get("meta") if isinstance(obj.get("meta"), dict) else {}
+    latest, middle, first = _attribution_blocks(obj)
+    candidates: list[dict] = []
+    if custom:
+        candidates.append({k: _decode_utm(custom.get(k)) for k in _UTM_KEYS if custom.get(k)})
+    candidates.append({k: _decode_utm(meta.get(k)) for k in _UTM_KEYS if meta.get(k)})
+    candidates.extend(utms_from_block(b) for b in latest)
+    candidates.append(utms_from_url(meta.get("page_url")))
+    candidates.extend(utms_from_block(b) for b in middle)
+    candidates.extend(utms_from_block(b) for b in first)
+    candidates = [c for c in candidates if c and _names_an_ad(c)]
+    if not candidates:
+        return {}
+    chosen = next((c for c in candidates if looks_like_meta(c)), candidates[0])
+    out = {k: v for k, v in chosen.items() if v and k in _UTM_KEYS}
+    if not out.get("utm_id") and out.get("utm_campaign"):
+        camp = _norm_utm_label(out["utm_campaign"])
+        for other in candidates:
+            if other.get("utm_id") and _norm_utm_label(other.get("utm_campaign")) == camp:
+                out["utm_id"] = other["utm_id"]
+                break
+    return out
+
+
+def _quoted(value) -> str:
+    return f"“{_decode_utm(value)}”"
+
+
+def explain_match(utms: dict | None, catalog: list[dict] | None) -> dict:
+    """Which campaign, ad set and ad this click belongs to, and why not when it does not.
+
+    Returns {"campaign", "adset", "ad"} external ids (each None when unknown), the method
+    that tied it, and a plain-English reason when the ad itself could not be named.
+
+    Order, and both live link shapes are accepted:
+      1. An ad id on the link (utm_content={{ad.id}}, or utm_term={{ad.id}}) names the ad.
+      2. The campaign is Meta's utm_id (the campaign id), else utm_campaign by name.
+      3. Inside that campaign, utm_content names the ad set and utm_term names the ad.
+         When two ads share the name, the ad set narrows it. When the link has no ad
+         name, an ad set with exactly one ad names that ad.
+    Names are compared after decoding, with en dashes, hyphens, '+' and case folded. Meta
+    reports an ad's CURRENT name. A link published under an older name will not match,
+    and the reason says so.
+    """
+    out = {"campaign": None, "adset": None, "ad": None, "method": None, "reason": None}
+    utms = utms or {}
+    if not catalog:
+        out["reason"] = "No Meta ads are synced yet, so nobody can be tied to one."
+        return out
+    if not _names_an_ad(utms):
+        if utms.get("utm_source"):
+            out["reason"] = (f"The contact came from {_quoted(utms.get('utm_source'))} "
+                             "with no campaign or ad on the link.")
+        else:
+            out["reason"] = "The GoHighLevel contact has no ad details (no UTMs on the link or the contact)."
+        return out
+    by_id = {str(a.get("external_id") or ""): a for a in catalog if a.get("external_id")}
+
+    def _full(ad, method):
+        out.update(ad=str(ad["external_id"]),
+                   adset=str(ad.get("adset_external_id") or "") or None,
+                   campaign=str(ad.get("campaign_external_id") or "") or None,
+                   method=method, reason=None)
+        return out
+
+    for key in ("utm_content", "utm_term"):
+        raw = _decode_utm(utms.get(key) or "")
+        if raw and raw in by_id:
+            return _full(by_id[raw], "ad id on the link")
+
+    campaign_id = _decode_utm(utms.get("utm_id") or "")
+    campaign_name = _norm_utm_label(utms.get("utm_campaign"))
+    pool: list[dict] = []
+    if campaign_id:
+        pool = [a for a in catalog if str(a.get("campaign_external_id") or "") == campaign_id]
+    if not pool and campaign_name:
+        pool = [a for a in catalog if _norm_utm_label(a.get("campaign_name")) == campaign_name]
+    term = _norm_utm_label(utms.get("utm_term"))
+    content = _norm_utm_label(utms.get("utm_content"))
+    if not pool:
+        if not (campaign_id or campaign_name) and term:
+            named = [a for a in catalog if _norm_utm_label(a.get("name")) == term]
+            if len({a["external_id"] for a in named}) == 1:
+                return _full(named[0], "ad name on the link")
+        if not looks_like_meta(utms):
+            src = utms.get("utm_source")
+            out["reason"] = (f"Not from a Meta ad: the link says utm_source {_quoted(src)}."
+                             if src else "The link does not say it came from Meta, and its "
+                             "campaign is not in the synced Meta account.")
+        elif campaign_name or campaign_id:
+            label = _quoted(utms.get("utm_campaign")) if campaign_name else f"id {campaign_id}"
+            out["reason"] = f"The campaign on the link ({label}) is not in the synced Meta account."
+        else:
+            out["reason"] = "The link names no campaign, so the ad cannot be found."
+        return out
+
+    camps = {str(a.get("campaign_external_id") or "") for a in pool}
+    if len(camps) == 1:
+        out["campaign"] = next(iter(camps)) or None
+        out["method"] = "campaign id on the link" if campaign_id and str(
+            pool[0].get("campaign_external_id")) == campaign_id else "campaign name on the link"
+    in_set = [a for a in pool if content and _norm_utm_label(a.get("adset_name")) == content]
+    set_ids = {str(a.get("adset_external_id") or _norm_utm_label(a.get("adset_name"))) for a in in_set}
+    if len(set_ids) == 1 and in_set[0].get("adset_external_id"):
+        out["adset"] = str(in_set[0]["adset_external_id"])
+        out["method"] = "ad set name on the link"
+    if term:
+        named = [a for a in pool if _norm_utm_label(a.get("name")) == term]
+        if named:
+            narrowed = [a for a in named if a in in_set] or named
+            if len({a["external_id"] for a in narrowed}) == 1:
+                return _full(narrowed[0], "ad name on the link")
+            out["reason"] = (f"{len(narrowed)} ads in this campaign are named {_quoted(utms.get('utm_term'))}, "
+                             "and the ad set on the link does not tell them apart.")
+            narrowed_sets = {str(a.get("adset_external_id") or "") for a in narrowed}
+            if out["adset"] is None and len(narrowed_sets) == 1 and next(iter(narrowed_sets)):
+                out["adset"] = next(iter(narrowed_sets))
+            return out
+        if in_set and len({a["external_id"] for a in in_set}) == 1:
+            return _full(in_set[0], "the only ad in the ad set on the link")
+        out["reason"] = (f"No ad in this campaign is named {_quoted(utms.get('utm_term'))}. "
+                         "The ad may have been renamed after it was published.")
+        return out
+    if in_set and len({a["external_id"] for a in in_set}) == 1:
+        return _full(in_set[0], "the only ad in the ad set on the link")
+    if in_set:
+        out["reason"] = ("The link names the ad set but not the ad, and that ad set has "
+                         f"{len({a['external_id'] for a in in_set})} ads.")
+    elif content:
+        out["reason"] = (f"The link has no ad name, and no ad set in this campaign is named "
+                         f"{_quoted(utms.get('utm_content'))}.")
+    else:
+        out["reason"] = "The link names the campaign but not the ad set or the ad."
+    return out
 
 
 def match_ad(utms: dict | None, catalog: list[dict] | None) -> str | None:
-    """The ad id this click belongs to, or None when it is not unique.
+    """The ad id this click belongs to, or None when it cannot be named. See explain_match."""
+    return explain_match(utms, catalog)["ad"]
 
-    Order, and both live shapes are accepted:
-      1. utm_content is an ad id (the link was tagged utm_content={{ad.id}}).
-      2. utm_term is the ad name, inside the campaign named by utm_campaign or utm_id.
-      3. utm_content is the ad set name, and that set has exactly one ad in the campaign.
-    Meta freezes the name on the link at first publish. This compares it to the name
-    last synced. A later rename of the ad is not remembered, so the match misses until
-    the synced name and the name on the link agree again.
-    """
-    if not utms or not catalog:
-        return None
-    by_id = {str(a.get("external_id") or ""): a for a in catalog if a.get("external_id")}
-    raw_content = _decode_utm(utms.get("utm_content") or "")
-    if raw_content and raw_content in by_id:
-        return raw_content
-    campaign_name = _norm_utm_label(utms.get("utm_campaign"))
-    campaign_id = _decode_utm(utms.get("utm_id") or "")
 
-    def in_campaign(ad) -> bool:
-        if campaign_id and str(ad.get("campaign_external_id") or "") == campaign_id:
-            return True
-        if campaign_name and _norm_utm_label(ad.get("campaign_name")) == campaign_name:
-            return True
-        return False
+# Contact tags worth keeping on a Forum funnel row. Everything else is noise for this, and a
+# long-time contact can carry dozens of tags, which would push the paid tag off a short list.
+_FORUM_TAG_WORDS = ("forum", "vip", "guest", "paid", "dallas", "event", "comp")
 
-    scoped = bool(campaign_id or campaign_name)
-    pool = [a for a in catalog if in_campaign(a)] if scoped else list(catalog)
-    term = _norm_utm_label(utms.get("utm_term"))
-    if term:
-        named = [a for a in pool if _norm_utm_label(a.get("name")) == term]
-        if len(named) == 1:
-            return str(named[0]["external_id"])
-    content = _norm_utm_label(raw_content)
-    if content and content not in by_id:
-        in_set = [a for a in pool if _norm_utm_label(a.get("adset_name")) == content]
-        if len(in_set) == 1:
-            return str(in_set[0]["external_id"])
-    return None
+
+def forum_tags_of(tags) -> list[str]:
+    out = []
+    for t in tags or []:
+        low = str(t or "").strip().lower()
+        if low and any(w in low for w in _FORUM_TAG_WORDS) and low not in out:
+            out.append(low[:120])
+        if len(out) >= 40:
+            break
+    return out
+
+
+def best_click(contact_click: dict | None, opp_signals: dict | None) -> dict:
+    """The UTMs to store on a Forum opportunity row: the contact's click when it names a
+    Meta ad, else whatever the opportunity itself carried, else the contact's click."""
+    contact_click = {k: v for k, v in (contact_click or {}).items() if k in _UTM_KEYS and v}
+    opp = {k: v for k, v in (opp_signals or {}).items() if k in _UTM_KEYS and v}
+    if contact_click and looks_like_meta(contact_click):
+        return contact_click
+    if opp and looks_like_meta(opp):
+        return opp
+    return contact_click or opp
 
 
 def forum_opp_signals(o: dict) -> dict:
@@ -898,6 +1073,11 @@ async def _record_forum_stage_changes(s: AsyncSession, tenant_id, biz, opps: lis
         on = _local_date(meta.get("last_stage_change_at"), tz) or today
         sig = forum_opp_signals(o)
         base_meta = {"opp_id": o["external_id"], "from_stage": before, "to_stage": stage, **sig}
+        # Who it is and which pipeline, so a booked call or a payment can be tied back to
+        # this person without the opportunity snapshot, which forgets closed deals.
+        for key in ("contact_id", "email", "pipeline", "forum_tags"):
+            if meta.get(key):
+                base_meta[key] = meta[key]
         # Group entry (Opt-In and Confirmed share vip_guest, so that step is not a second group event).
         if not known or _forum_stage_group(before) != group:
             events.append(dict(
@@ -974,7 +1154,9 @@ async def sync_forum_calendar(s: AsyncSession, tenant_id, biz, token: str, locat
         status = (ev.get("appointmentStatus") or "").strip().lower()[:32] or None
         booked = ev.get("dateAdded") or ev.get("createdAt")
         meta = {"calendar_id": cal, "contact_id": str(ev.get("contactId") or "") or None,
-                "start": ev.get("startTime"), "booked": booked}
+                "start": ev.get("startTime"), "booked": booked,
+                # Who the call is with, so the Ads funnel can count one team member's bookings.
+                "assigned_user_id": str(ev.get("assignedUserId") or "") or None}
         name = (ev.get("title") or "")[:200] or None
         for kind, on in (("forum_appt", _local_date(ev.get("startTime"), tz)),
                          ("forum_appt_set", _local_date(booked, tz))):
@@ -992,6 +1174,93 @@ async def sync_forum_calendar(s: AsyncSession, tenant_id, biz, token: str, locat
     await s.commit()                                     # keep what the good calendars returned...
     if failures:
         raise RuntimeError("; ".join(failures))          # ...then make the bad ones visible
+    return len(events)
+
+
+async def _booking_names(s: AsyncSession, tenant_id, biz) -> list[str]:
+    """Booking calendar names from the Forum funnel settings of the ad accounts on this business.
+    None when no ad account reports on it: nobody would read the bookings."""
+    from ..models import AdAccount
+    from .forum_people import forum_funnel_config
+    accts = (await s.execute(select(AdAccount).where(
+        AdAccount.tenant_id == tenant_id, AdAccount.business_id == biz))).scalars().all()
+    out: list[str] = []
+    for a in accts:
+        for name in forum_funnel_config(a.funnel_override).get("booking_calendars") or []:
+            low = " ".join(str(name or "").lower().split())
+            if low and low not in out:
+                out.append(low)
+    return out
+
+
+async def sync_forum_bookings(s: AsyncSession, tenant_id, biz, token: str, location_id: str,
+                              names: list[str], tz, *, now: dt.datetime | None = None) -> int:
+    """Appointments on the calendars, or with the team members, whose name matches `names`.
+
+    GET only: the location's calendars and users, then each match's events for the last
+    _FORUM_CAL_BACKFILL_DAYS and the next _FORUM_CAL_LOOKAHEAD_DAYS. Upserted by event id as
+    kind `forum_booking`, dated by when the call was BOOKED. A team member is read by userId,
+    so their bookings on any calendar are found."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    wanted = [n for n in names if n]
+    cal_r = await ghl.ghl_request("GET", "/calendars/", token=token, location_id=location_id,
+                                  params={"locationId": location_id})
+    calendars = (cal_r.json() or {}).get("calendars") or [] if cal_r.status_code == 200 else []
+    try:
+        users = await ghl.get_users(token, location_id)
+    except Exception:  # noqa: BLE001 - users scope is optional; calendars still work
+        users = []
+    user_name = {str(u.get("id")): (u.get("name") or " ".join(
+        p for p in (u.get("firstName"), u.get("lastName")) if p) or "") for u in users if u.get("id")}
+    cal_name = {str(c.get("id")): str(c.get("name") or "") for c in calendars if c.get("id")}
+    targets: list[tuple[str, str, str]] = []           # (param, id, label)
+    for cid, nm in cal_name.items():
+        if any(w in nm.lower() for w in wanted):
+            targets.append(("calendarId", cid, nm))
+    for uid, nm in user_name.items():
+        if any(w in nm.lower() for w in wanted):
+            targets.append(("userId", uid, nm))
+    if not targets:
+        return 0
+    lo, hi = now - dt.timedelta(days=_FORUM_CAL_BACKFILL_DAYS), now + dt.timedelta(days=_FORUM_CAL_LOOKAHEAD_DAYS)
+    events: dict[str, tuple[str, dict]] = {}
+    for param, oid, label in targets:
+        cur = lo
+        while cur < hi:
+            nxt = min(cur + dt.timedelta(days=_FORUM_CAL_CHUNK_DAYS), hi)
+            r = await ghl.ghl_request("GET", "/calendars/events", token=token, location_id=location_id,
+                                      params={"locationId": location_id, param: oid,
+                                              "startTime": int(cur.timestamp() * 1000),
+                                              "endTime": int(nxt.timestamp() * 1000)})
+            if r.status_code != 200:
+                print(f"[ghl] booked-call {param} {label!r}: HTTP {r.status_code}", flush=True)
+                break
+            for ev in (r.json() or {}).get("events") or []:
+                if ev.get("id"):
+                    events[str(ev["id"])[:64]] = (label, ev)
+            cur = nxt
+    existing = {r.external_id: r for r in (await s.execute(select(MetricRecord).where(
+        MetricRecord.tenant_id == tenant_id, MetricRecord.business_id == biz,
+        MetricRecord.source == "ghl", MetricRecord.kind == "forum_booking",
+        MetricRecord.external_id.in_(list(events) or [""])))).scalars().all()}
+    for eid, (label, ev) in events.items():
+        status = (ev.get("appointmentStatus") or "").strip().lower()[:32] or None
+        booked = ev.get("dateAdded") or ev.get("createdAt")
+        uid = str(ev.get("assignedUserId") or "") or None
+        cal = str(ev.get("calendarId") or "") or None
+        meta = {"calendar_id": cal, "calendar_name": cal_name.get(cal or "") or None,
+                "assigned_user_id": uid, "assigned_user": user_name.get(uid or "") or None,
+                "matched": label, "contact_id": str(ev.get("contactId") or "") or None,
+                "start": ev.get("startTime"), "booked": booked}
+        on = _local_date(booked, tz) or _local_date(ev.get("startTime"), tz)
+        name = (ev.get("title") or "")[:200] or None
+        row = existing.get(eid)
+        if row is None:
+            s.add(MetricRecord(tenant_id=tenant_id, business_id=biz, source="ghl", kind="forum_booking",
+                               external_id=eid, name=name, status=status, occurred_on=on, meta=meta))
+        else:
+            row.status, row.occurred_on, row.name, row.meta = status, on, name, dict(meta)
+    await s.commit()
     return len(events)
 
 
@@ -1055,12 +1324,25 @@ async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
                            (cfg.get("inactive_statuses") or _INACTIVE_MEMBER_STATUS))
     members, regs = [], []
     utm_by_contact = {}
+    # The contact's own facts, for the Forum funnel rows built from opportunities below: the
+    # click that brought them (Paid Events fields, else latest attribution), email and the
+    # Forum tags. An opportunity search result does not carry the contact's attribution.
+    click_by_contact: dict = {}
+    person_by_contact: dict = {}
     n_admin = n_inactive = 0
     for c in contacts:
         tset = set(ghl.contact_tags(c))
         cid = str(c.get("id"))
         if utm_ids:
             utm_by_contact[cid] = _utm_meta(ghl.contact_custom_values(c), utm_ids)
+        try:
+            click = contact_utms(c, custom=utm_by_contact.get(cid))
+        except Exception:  # noqa: BLE001 - one odd contact must not stop the roster
+            click = {}
+        if click:
+            click_by_contact[cid] = click
+        person_by_contact[cid] = {"email": (c.get("email") or None),
+                                  "forum_tags": forum_tags_of(ghl.contact_tags(c))}
         base = dict(tenant_id=tenant_id, business_id=biz, source="ghl",
                     external_id=cid, name=ghl.contact_name(c)[:200],
                     email=(c.get("email") or None),
@@ -1094,6 +1376,7 @@ async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
     try:
         pipelines = await ghl.get_pipelines(token, location_id)
         stage_name = {st.get("id"): st.get("name") for p in pipelines for st in (p.get("stages") or [])}
+        pipe_label = {p.get("id"): (p.get("name") or "") for p in pipelines}
         ren_ids = {p.get("id") for p in pipelines if renewals_match in (p.get("name") or "").lower()}
         sales_ids = {p.get("id") for p in pipelines if sales_match in (p.get("name") or "").lower()}
         # Stage order within the sales pipeline → funnel position (top = 0).
@@ -1126,13 +1409,24 @@ async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
                 # Open recruiting opps in the sales funnel → the pipeline card.
                 # Source, tags and attribution URL ride along so a VIP-guest count can split
                 # Spring's pages from Justin's Sisu registrations without another GHL read.
+                person = person_by_contact.get(cid) or {}
+                sig = forum_opp_signals(o)
+                click = best_click(click_by_contact.get(cid), sig)
                 recruiting.append({**base, "kind": "recruiting", "status": "open",
+                                   "email": person.get("email") or (o.get("contact") or {}).get("email") or None,
                                    "amount": float(o.get("monetaryValue") or 0) or None,
                                    "meta": {"stage": stage, "stage_id": o.get("pipelineStageId"),
                                             "stage_position": stage_pos.get(o.get("pipelineStageId"), 99),
                                             "last_stage_change_at": o.get("lastStageChangeAt"),
-                                            **(utm_by_contact.get(cid) or {}),
-                                            **forum_opp_signals(o)}})
+                                            "created_at": o.get("createdAt"),
+                                            "pipeline": (pipe_label.get(o.get("pipelineId")) or "")[:120] or None,
+                                            "contact_id": cid or None,
+                                            "email": person.get("email"),
+                                            "forum_tags": person.get("forum_tags") or [],
+                                            **{k: v for k, v in sig.items() if k not in _UTM_KEYS},
+                                            # One click, whole: never one source's campaign
+                                            # beside another source's ad name.
+                                            **{k: click.get(k) for k in _UTM_KEYS}}})
         # Stage-change events for the Spring B scorecard, read against the PRIOR 'recruiting'
         # snapshot — so this must run before that snapshot is replaced just below. Isolated: a
         # failure here must never cost the Forum its own snapshot.
@@ -1181,6 +1475,21 @@ async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
             await s.rollback()
             await s.refresh(integ)                  # see the stage-tracking note above
             print(f"[ghl] forum calendar skipped: {e}", flush=True)
+
+    # 2c) The Ads funnel's booked-call calendars (Ads → Settings → Forum funnel, "Booking
+    #     calendars"), found by calendar or team-member NAME. Stored as their own kind so the
+    #     scorecard's Appointments Set / Met lines, which count forum_appt_set, do not move.
+    #     Read-only, optional and isolated like the calendar step above.
+    try:
+        names = await _booking_names(s, tenant_id, biz)
+        if names:
+            n_book = await sync_forum_bookings(s, tenant_id, biz, token, location_id, names, _biz_tz())
+            n_records += n_book
+            print(f"[ghl] {n_book} booked-call appointment(s) for {names}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        await s.rollback()
+        await s.refresh(integ)
+        print(f"[ghl] booked-call calendars skipped: {e}", flush=True)
 
     # 3) Payments (Stripe via GHL) → cash / failures / MRR. Best effort; needs the
     #    payments scope. Transactions first (they feed installment counts), then the

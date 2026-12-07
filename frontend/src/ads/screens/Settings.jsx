@@ -4,13 +4,27 @@ import { API_BASE, patchJSON, postJSON } from "../../api";
 import GroupingRules from "../GroupingRules.jsx";
 import { Banner, Btn, Card, MoneyInput, PageTitle } from "../ui.jsx";
 
+// The Forum's own defaults (The Forum Dallas, Feb 2027). The API sends the same list as
+// forum_funnel.defaults; this copy is only for the offline preview.
 const DEFAULT_FUNNEL = {
+  pipelines: ["01.1 - Forum Main Sales Funnel"],
   seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
-  seat_request_paths: ["/vip", "/guest-application", "/invitation"],
-  booked_stages: ["call booked"],
+  seat_request_paths: ["/invitation", "/vip", "/guest-application"],
+  booked_stages: ["Dallas VIP: Call Booked"],
+  booking_calendars: ["Matt Griner"],
   paid_stages: [],
+  paid_tags: ["forum dallas feb 2027 guest paid"],
   paid_amount: 997,
 };
+const LIST_KEYS = ["pipelines", "seat_request_stages", "seat_request_paths", "booked_stages",
+  "booking_calendars", "paid_stages", "paid_tags"];
+
+function stagesFrom(cfg) {
+  const out = {};
+  LIST_KEYS.forEach((k) => { out[k] = linesToText(cfg?.[k]); });
+  out.paid_amount = cfg?.paid_amount ?? 997;
+  return out;
+}
 
 function linesToText(list) {
   return (list || []).join("\n");
@@ -30,13 +44,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
   const [killed, setKilled] = useState(!!writes.killed);
   const [leadText, setLeadText] = useState(linesToText(counting.actions || counting.default || ["lead"]));
   const [leadCustom, setLeadCustom] = useState(!!counting.custom);
-  const [stages, setStages] = useState({
-    seat_request_stages: linesToText(funnelConfig.seat_request_stages),
-    seat_request_paths: linesToText(funnelConfig.seat_request_paths),
-    booked_stages: linesToText(funnelConfig.booked_stages),
-    paid_stages: linesToText(funnelConfig.paid_stages),
-    paid_amount: funnelConfig.paid_amount ?? 997,
-  });
+  const [stages, setStages] = useState(() => stagesFrom(funnelConfig));
   const [funnelCustom, setFunnelCustom] = useState(!!funnel.custom);
   const [msg, setMsg] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -102,13 +110,10 @@ export default function SettingsScreen({ data, account, onSaved }) {
   }
 
   function funnelBody() {
-    return {
-      seat_request_stages: textToLines(stages.seat_request_stages),
-      seat_request_paths: textToLines(stages.seat_request_paths),
-      booked_stages: textToLines(stages.booked_stages),
-      paid_stages: textToLines(stages.paid_stages),
-      paid_amount: stages.paid_amount === "" ? null : Number(stages.paid_amount),
-    };
+    const body = {};
+    LIST_KEYS.forEach((k) => { body[k] = textToLines(stages[k]); });
+    body.paid_amount = stages.paid_amount === "" ? null : Number(stages.paid_amount);
+    return body;
   }
 
   async function saveFunnel(block) {
@@ -122,13 +127,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
       await patchJSON(`/ads/accounts/${data.account.id}`, { funnel_override: { forum: block } });
       setFunnelCustom(block != null);
       if (block == null) {
-        setStages({
-          seat_request_stages: linesToText(funnelDefaults.seat_request_stages),
-          seat_request_paths: linesToText(funnelDefaults.seat_request_paths),
-          booked_stages: linesToText(funnelDefaults.booked_stages),
-          paid_stages: linesToText(funnelDefaults.paid_stages),
-          paid_amount: funnelDefaults.paid_amount ?? 997,
-        });
+        setStages(stagesFrom(funnelDefaults));
       }
       setNotice({
         scope: "funnel",
@@ -287,19 +286,29 @@ export default function SettingsScreen({ data, account, onSaved }) {
             </>}>
         <div className="ax-stack">
           <p className="ax-text">
-            Stage names are matched wherever they appear in the GoHighLevel stage, ignoring
-            capitals. Calendar bookings count as a booked call even when the stage box is empty.
-            A paid seat is a succeeded payment of the amount below. Name a stage as well when the purchase shows up as a stage move instead of a charge.
+            One entry per line. Stage, pipeline and calendar names match wherever they appear in
+            GoHighLevel, ignoring capitals. Each person is counted once per step, on the day the
+            step happened. Saving re-counts every window; nothing in GoHighLevel changes.
           </p>
+          <Field label="Pipeline" id="pipelines" value={stages.pipelines}
+                 hint="The stages below count only inside this pipeline."
+                 onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
           <Field label="Seat request stages" id="seat-stages" value={stages.seat_request_stages}
+                 hint="An opt-in from forummastermind.com/invitation lands here."
                  onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
           <Field label="Pages that count as a seat request" id="seat-paths" value={stages.seat_request_paths}
                  onChange={(v) => setStages((s) => ({ ...s, seat_request_paths: v }))} />
           <Field label="Booked call stages" id="booked-stages" value={stages.booked_stages}
                  onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
+          <Field label="Booking calendars or team members" id="booking-calendars" value={stages.booking_calendars}
+                 hint="Appointments on a calendar, or with a team member, of this name count as a booked call too. Empty counts every Forum appointment."
+                 onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
           <Field label="Paid seat stages" id="paid-stages" value={stages.paid_stages}
                  onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
-          <label className="ax-label" htmlFor="paid-amount">Paid seat amount</label>
+          <Field label="Paid seat tags" id="paid-tags" value={stages.paid_tags}
+                 hint="A contact with one of these tags is a paid seat, even before the payment syncs."
+                 onChange={(v) => setStages((s) => ({ ...s, paid_tags: v }))} />
+          <label className="ax-label" htmlFor="paid-amount">Paid seat amount (a one-off payment of this amount is a paid seat)</label>
           <input id="paid-amount" className="ax-input" inputMode="decimal" style={{ maxWidth: 160 }}
                  value={stages.paid_amount}
                  onChange={(e) => setStages((s) => ({ ...s, paid_amount: e.target.value }))} />
@@ -309,7 +318,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
 
       <Card title="About the numbers">
         <p className="ax-text">
-          Meta cost per lead uses the lead list above, which matches Ads Manager Results unless this account has its own list. Seat requests are Forum opt-ins from GoHighLevel, including the invitation page. Booked calls and paid seats sit under that. Confirmed guest seats can still outnumber seat requests. Revenue is booked only when a payment is matched to an ad.
+          Meta cost per lead uses the lead list above, which matches Ads Manager Results unless this account has its own list. Seat requests are Forum opt-ins from GoHighLevel, including the invitation page. Booked calls and paid seats sit under that, one row per person. A person is tied to an ad by the ad name on their link (utm_term), else the ad set (utm_content) and campaign; anyone who cannot be tied is listed with the reason.
           {syncedText ? ` Last synced ${syncedText}.` : " Not synced yet."}
         </p>
       </Card>
@@ -321,11 +330,12 @@ export default function SettingsScreen({ data, account, onSaved }) {
   );
 }
 
-function Field({ label, id, value, onChange }) {
+function Field({ label, id, value, onChange, hint }) {
   return (
     <label className="ax-stack" style={{ gap: 6 }} htmlFor={id}>
       <span className="ax-label">{label}</span>
       <textarea id={id} className="ax-input" value={value} onChange={(e) => onChange(e.target.value)} />
+      {hint && <span className="ax-meta">{hint}</span>}
     </label>
   );
 }

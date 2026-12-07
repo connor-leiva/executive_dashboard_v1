@@ -185,7 +185,11 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
                           "cpc": A.cpc(d["spend"], d["link_clicks"]),
                           "cpl": A.cpl(d["spend"], d["leads"])})
     campaigns.sort(key=lambda c: c["spend"], reverse=True)
-    await _attach_campaign_who(s, tenant_id, acct, s_day, e_day, campaigns, camps)
+    # The Forum people for this window, read once: the campaign drawers and the Forum ladder
+    # both use this list, so they cannot disagree.
+    from ..services.forum_people import forum_people
+    people = await forum_people(s, tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
+    await _attach_campaign_who(s, tenant_id, acct, s_day, e_day, campaigns, camps, people=people)
 
     groups, unmatched = R.group_campaigns(campaigns, rules)
     budgets = acct.weekly_budgets or {}
@@ -257,7 +261,7 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
         # shortfall blames the funnel for a measurement boundary. So both are shown with the gap
         # named, per Part 4.8.
         "coverage": await _coverage(s, tenant_id, s_day, e_day, int(leads)),
-        "brand_funnels": await _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns),
+        "brand_funnels": await _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns, people),
         "lead_counting": A.lead_counting_view(acct.lead_actions),
         "forum_funnel": _forum_funnel_view(acct.funnel_override),
         "freshness": {"last_synced_at": acct.last_synced_at.isoformat() if acct.last_synced_at else None,
@@ -426,7 +430,7 @@ async def _fatigue_alerts(s: AsyncSession, tenant_id, acct) -> list[dict]:
                      f"with rising frequency and falling CTR: {shown}{extra}"}]
 
 
-async def _attach_campaign_who(s, tenant_id, acct, start, end, campaigns, camps) -> None:
+async def _attach_campaign_who(s, tenant_id, acct, start, end, campaigns, camps, *, people=None) -> None:
     """Hang the named people on each campaign, from the ads that belong to it.
 
     A campaign has no utm of its own. The people are the ones whose ad id is an ad
@@ -436,7 +440,8 @@ async def _attach_campaign_who(s, tenant_id, acct, start, end, campaigns, camps)
     from ..integrations.meta_ads import has_ad_level_tagging
     from ..models import Ad
     from ..services.ads_brand_funnels import forum_audience, who_for_ids
-    audience = await forum_audience(s, tenant_id, acct.business_id, start, end, acct.funnel_override)
+    audience = await forum_audience(s, tenant_id, acct.business_id, start, end, acct.funnel_override,
+                                    people=people)
     ads = list((await s.execute(select(Ad).where(
         Ad.tenant_id == tenant_id, Ad.ad_account_id == acct.id))).scalars())
     by_campaign: dict = {}
@@ -460,12 +465,12 @@ def _forum_funnel_view(override):
     return forum_funnel_view(override)
 
 
-async def _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns: list[dict]) -> dict:
+async def _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns: list[dict], people=None) -> dict:
     from ..services.ads_brand_funnels import ad_bucket, build_brand_funnels
     return await build_brand_funnels(
         s, tenant_id, acct.business_id, s_day, e_day,
         ad_bucket(campaigns, forum=True), ad_bucket(campaigns, forum=False),
-        acct.funnel_override)
+        acct.funnel_override, people=people)
 
 
 def _seat_findings(funnels: dict) -> list[dict]:
@@ -582,16 +587,19 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             MetricRecord.occurred_on >= s_day, MetricRecord.occurred_on <= e_day))).scalars()
             if is_confirmed_seat((r.meta or {}).get("to_stage"), (r.meta or {}).get("stage_id"))]
     ad_ids = {a.external_id for a in ad_rows.values() if a.external_id}
-    from ..services.ads_brand_funnels import (
-        _catalog_from, forum_audience, seat_request_hits, who_for_ids)
+    from ..services.ads_brand_funnels import _catalog_from, forum_audience, who_for_ids
     from ..integrations.meta_ads import has_ad_level_tagging
     catalog = _catalog_from(ad_rows.values(), camp_rows.values())
     seat_counts = seats_by_ad(seat_rows, ad_ids, catalog)
-    request_rows = await seat_request_hits(
-        s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
-    request_counts = seats_by_ad(request_rows, ad_ids, catalog)
     audience = await forum_audience(
         s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
+    # Seat requests per ad: the same people the ladder and the funnel table count.
+    request_counts = None
+    if audience["requests"] or acct.business_id:
+        request_counts = {ext: 0 for ext in ad_ids}
+        for card in audience["requests"]:
+            if card.get("ad_id") in request_counts:
+                request_counts[card["ad_id"]] += 1
     out = []
     for d in agg.values():
         freqs = d.pop("_freqs", [])
@@ -638,6 +646,28 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             f"Ad-level revenue needs utm_content={{{{ad.id}}}} on the ad URLs and a matching "
             f"utm_content field mapped in the CRM. {tagged} of {len(ad_rows)} ads carry it today."),
     }
+
+
+@router.get("/ads/funnel-table")
+async def funnel_table(account: str | None = Query(None), period: str = Query("30d"),
+                       start: dt.date | None = None, end: dt.date | None = None,
+                       level: str = Query("campaign"), brand: str | None = None,
+                       campaign: str | None = None,
+                       user: User = Depends(require_tab("ads")),
+                       s: AsyncSession = Depends(get_session)):
+    """Spend, Meta leads, seat requests, booked calls and paid seats per brand, campaign, ad set
+    or ad, with the people behind every count. Read-only."""
+    acct = await _account(s, user.tenant_id, account) if account else await _first_account(s, user.tenant_id)
+    if acct is None:
+        return {"connected": False, "rows": [], "people": {}}
+    camp = await _campaign(s, user.tenant_id, acct, campaign) if campaign else None
+    s_day, e_day, label = A.ads_period(period, start, end, acct.timezone_name)
+    from ..services.ads_funnel_table import funnel_table as build_table
+    out = await build_table(s, acct, s_day, e_day, level=level, brand=brand or None,
+                            campaign_id=camp.id if camp is not None else None)
+    out["range"]["label"] = label
+    out["connected"] = True
+    return out
 
 
 @router.post("/ads/accounts")

@@ -483,3 +483,53 @@ export function sampleAdsDrill(stage, label) {
     columns: cols, rows, note: null,
   };
 }
+
+/* Offline Forum funnel table, so the Performance table can be looked at in preview. One person is
+   tied to an ad, one only to a campaign, one to nothing, so all three drawer shapes show. */
+export function sampleAdsFunnelTable(level = "campaign") {
+  const people = {
+    p1: { id: "p1", name: "Dana Whitfield", email: "dana@example.com", url: "https://example.test/contact/1",
+          stage: "Dallas VIP: Call Booked", steps: { requests: "2026-12-01", booked: "2026-12-03" },
+          via: { requests: "Dallas VIP: Opt-In (cart open)", booked: "Dallas VIP: Call Booked" },
+          campaign: "Forum Dallas – Guest Seat – Feb 2027", adset: "Dallas – Agents 30-55",
+          ad: "Matt – Testimonial v2", tie: "ad name on the link", why: null,
+          utm: { source: "meta", campaign: "Forum Dallas – Guest Seat – Feb 2027",
+                 content: "Dallas – Agents 30-55", term: "Matt – Testimonial v2" } },
+    p2: { id: "p2", name: "Marcus Alvey", email: "marcus@example.com", url: "https://example.test/contact/2",
+          stage: "Dallas VIP: Opt-In (cart open)", steps: { requests: "2026-12-02", paid: "2026-12-04" },
+          via: { requests: "Dallas VIP: Opt-In (cart open)", paid: "$997 payment" },
+          campaign: "Forum Dallas – Guest Seat – Feb 2027", adset: null, ad: null,
+          tie: "campaign name on the link",
+          why: "No ad in this campaign is named “Matt – Hook v1”. The ad may have been renamed after the link was published.",
+          utm: { source: "meta", campaign: "Forum Dallas – Guest Seat – Feb 2027", term: "Matt – Hook v1" } },
+    p3: { id: "p3", name: "Priya Shah", email: "priya@example.com", url: null,
+          stage: "Dallas VIP: Opt-In (cart open)", steps: { requests: "2026-12-02" },
+          via: { requests: "Dallas VIP: Opt-In (cart open)" }, campaign: null, adset: null, ad: null,
+          tie: null, why: "The GoHighLevel contact has no ad details (no UTMs on the link or the contact).", utm: {} },
+  };
+  const camp = { brand: "Forum VIP", campaign: "Forum Dallas – Guest Seat – Feb 2027", forum: true };
+  const row = (key, name, extra) => ({ key, name, ...camp, ...extra });
+  const tied = level === "ad"
+    ? [row("ad:1", "Matt – Testimonial v2", { adset: "Dallas – Agents 30-55", spend: 412.5, leads: 6, cpl: 68.75,
+        requests: ["p1"], booked: ["p1"], paid: [], counts: { requests: 1, booked: 1, paid: 0 },
+        cost_per: { requests: 412.5, booked: 412.5, paid: null },
+        lead_note: "Meta reported 6 leads; 1 seat request is tied to this row in GoHighLevel." }),
+       row("partial:1", "Ad set and ad not identified", { partial: true, spend: 0, leads: 0, cpl: null,
+        note: people.p2.why, requests: ["p2"], booked: [], paid: ["p2"],
+        counts: { requests: 1, booked: 0, paid: 1 }, cost_per: { requests: null, booked: null, paid: null } })]
+    : [row("campaign:1", level === "brand" ? "Forum VIP" : camp.campaign, { spend: 980, leads: 11, cpl: 89.09,
+        requests: ["p1", "p2"], booked: ["p1"], paid: ["p2"], counts: { requests: 2, booked: 1, paid: 1 },
+        cost_per: { requests: 490, booked: 980, paid: 980 },
+        lead_note: "Meta reported 11 leads; 2 seat requests are tied to this row in GoHighLevel." })];
+  const rows = [...tied, { key: "untied:0", name: "Not tied to an ad", untied: true, forum: true,
+    note: people.p3.why, spend: null, leads: null, cpl: null, requests: ["p3"], booked: [], paid: [],
+    counts: { requests: 1, booked: 0, paid: 0 }, cost_per: { requests: null, booked: null, paid: null },
+    lead_note: `These people opted in, but their GoHighLevel contact cannot be tied to a Meta ad. ${people.p3.why}` }];
+  return {
+    connected: true, level, rows, people, connected_crm: true,
+    range: { start: "2026-12-01", end: "2026-12-07", label: "Dec 1 – 7" },
+    totals: { spend: 980, leads: 11, cpl: 89.09, counts: { requests: 3, booked: 1, paid: 1 },
+              tied: { requests: 2, booked: 1, paid: 1 }, cost_per: { requests: 326.67, booked: 980, paid: 980 } },
+    note: "Sample data. Spend and leads are Meta's; seat requests, booked calls and paid seats are people in GoHighLevel.",
+  };
+}

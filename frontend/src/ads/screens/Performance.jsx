@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { API_BASE, postJSON } from "../../api";
 import { C, num, pct, usd } from "../adsTokens.js";
 import CreativeWall from "../CreativeWall.jsx";
+import FunnelTable from "../FunnelTable.jsx";
 import {
   Btn, Card, Drawer, Empty, ErrorNote, Glyph, MoneyInput, PageTitle, Segmented, Stat, Thumb, rowKeys,
   sentenceStatus,
@@ -36,7 +37,8 @@ function cell(row, key) {
   return row[key] || "—";
 }
 
-export default function Performance({ data, creatives, creativesState, brand, setBrand, onDrill }) {
+export default function Performance({ data, creatives, creativesState, brand, setBrand, onDrill,
+                                      funnelTable, level, setLevel, funnelState }) {
   const [mode, setMode] = useState("campaigns");
   // Ads open as the gallery: the pictures are the point of looking at ads rather than campaigns.
   const [view, setView] = useState("gallery");
@@ -114,6 +116,9 @@ export default function Performance({ data, creatives, creativesState, brand, se
           {forum.note && <p className="ax-meta">{forum.note}</p>}
         </section>
       )}
+
+      <FunnelTable table={funnelTable} level={level || "campaign"} setLevel={setLevel || (() => {})}
+                   state={funnelState} />
 
       <div className="ax-row" style={{ gap: 12 }}>
         <Segmented label="Show" value={mode} onChange={setMode}

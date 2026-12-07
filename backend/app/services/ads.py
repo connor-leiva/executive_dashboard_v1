@@ -98,6 +98,10 @@ def conversion(stage_n: Number, stage_prior: Number) -> float | None:
 # them. Summing the three counted one opt-in as two and cut cost per lead in half.
 # A saved ad_account.lead_actions list replaces this; null keeps the default.
 DEFAULT_LEAD_ACTIONS = ["lead"]
+# When a row has no `lead` action at all (an older API version, or an account that only
+# reports the channel rows), the two channel rows are different people, not the same lead
+# twice, so the default falls back to their sum. Never both `lead` and a channel row.
+_LEAD_CHANNEL_ACTIONS = ("offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped")
 
 _ACTION_TYPE = re.compile(r"^[a-z0-9_.]{1,80}$")
 
@@ -141,12 +145,41 @@ def clean_lead_actions(raw):
 
 
 def lead_counting_view(configured) -> dict:
-    custom = isinstance(configured, (list, tuple)) and any(str(x or "").strip() for x in configured)
+    custom = _is_custom(configured)
+    saved = effective_lead_actions(configured)
+    counted = _without_repeats(saved) if custom else list(DEFAULT_LEAD_ACTIONS)
     return {
-        "actions": effective_lead_actions(configured),
+        "actions": counted,
+        "saved": saved if custom else None,
+        "ignored": [a for a in saved if a not in counted] if custom else [],
         "custom": bool(custom),
         "default": list(DEFAULT_LEAD_ACTIONS),
+        "fallback": list(_LEAD_CHANNEL_ACTIONS),
     }
+
+
+def _is_custom(configured) -> bool:
+    return isinstance(configured, (list, tuple)) and any(str(x or "").strip() for x in configured)
+
+
+def _without_repeats(wanted: list[str]) -> list[str]:
+    """A saved list that has `lead` AND a channel row counts one opt-in twice, because
+    `lead` already includes the channel rows. Keep `lead` and drop the repeat."""
+    low = [str(w).lower() for w in wanted]
+    if "lead" in low:
+        return [w for w in wanted if str(w).lower() not in _LEAD_CHANNEL_ACTIONS]
+    return wanted
+
+
+def default_leads(actions) -> int:
+    """Ads Manager's Results for a lead campaign: `lead` when Meta sent it, else the
+    website and instant-form rows added together (each is a different lead)."""
+    rows = actions if isinstance(actions, list) else (actions or {}).get("data") or []
+    present = {str((a or {}).get("action_type") or "").lower()
+               for a in rows if isinstance(a, dict)}
+    if "lead" in present:
+        return resolve_leads(actions, ["lead"])
+    return resolve_leads(actions, list(_LEAD_CHANNEL_ACTIONS))
 
 
 def counted_leads(actions, stored, configured) -> int:
@@ -157,7 +190,9 @@ def counted_leads(actions, stored, configured) -> int:
     kept falls back to the integer written at sync time.
     """
     if actions:
-        return resolve_leads(actions, effective_lead_actions(configured))
+        if not _is_custom(configured):
+            return default_leads(actions)
+        return resolve_leads(actions, _without_repeats(effective_lead_actions(configured)))
     try:
         return int(stored or 0)
     except (TypeError, ValueError):

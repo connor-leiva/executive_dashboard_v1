@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 
 import { getJSON } from "../api";
-import { sampleAdsOverview, sampleAdsCreatives, sampleAdsWrites } from "./sampleAds.js";
+import { sampleAdsOverview, sampleAdsCreatives, sampleAdsFunnelTable, sampleAdsWrites } from "./sampleAds.js";
 
 const API = import.meta.env.VITE_API_BASE;
 
@@ -66,4 +66,11 @@ export function useAdsWrites(account) {
 export function useAdsCreatives({ account, period, campaign, brand, sort, limit }) {
   const path = `/ads/creatives?${qs({ account, period, campaign, brand, sort, limit })}`;
   return useEndpoint(path, sampleAdsCreatives, [account, period, campaign, brand, sort, limit]);
+}
+
+/* The Forum funnel by brand, campaign, ad set or ad. `enabled` keeps it from loading until the
+   Performance screen is open. */
+export function useAdsFunnelTable({ account, period, campaign, brand, level, enabled }) {
+  const path = enabled ? `/ads/funnel-table?${qs({ account, period, campaign, brand, level })}` : null;
+  return useEndpoint(path, sampleAdsFunnelTable(level), [account, period, campaign, brand, level, enabled]);
 }
