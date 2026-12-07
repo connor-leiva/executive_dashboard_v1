@@ -15,7 +15,7 @@ from ..models import Integration, MetricRecord
 from .ads import conversion, cost_per
 from .ads_rules import is_forum_group
 from .scorecard_resolvers import vip_channel
-from .sync import is_confirmed_seat
+from .sync import contact_utms, is_confirmed_seat, match_ad
 
 _ATTENDED = frozenset({"attended", "showed", "held"})
 
@@ -26,7 +26,7 @@ def _person(row: MetricRecord, detail: str | None) -> dict:
         card["stage"] = str(detail or "").split(" · ad ")[0]
     card["detail"] = detail or card["stage"] or ""
     if not card.get("utm_content"):
-        card["detail"] = f"{card['detail']}. Not tied to an ad — the contact has no ad id.".strip()
+        card["detail"] = f"{card['detail']}. Not tied to an ad.".strip()
     return card
 
 
@@ -339,28 +339,32 @@ def _dedup_hits(rows) -> list:
     return out
 
 
+_UTM_COPY = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "page_url")
+
+
 def _borrow_utm(rows, donors) -> None:
-    """Copy utm_content onto a rung from the same person, when the row itself has none.
+    """Copy the click's UTMs onto a rung from the same person, filling blanks only.
 
     A calendar booking and a $997 charge often carry no UTM. The opt-in that came
-    from the ad does. Matching on contact, opportunity, email or name is how the
-    booking and the payment stay attached to that ad.
+    from the ad does, and it may name the ad (utm_term) rather than carry an ad id.
     """
     index = {}
     for row in donors:
-        utm = str((row.meta or {}).get("utm_content") or "").strip()
-        if not utm:
+        bag = {k: (row.meta or {}).get(k) for k in _UTM_COPY if (row.meta or {}).get(k)}
+        if not bag:
             continue
         for key in _identity_keys(row):
-            index.setdefault(key, utm)
+            index.setdefault(key, bag)
     for row in rows:
-        if str((row.meta or {}).get("utm_content") or "").strip():
-            continue
+        meta = row.meta
         for key in _identity_keys(row):
-            utm = index.get(key)
-            if utm:
-                row.meta["utm_content"] = utm
-                break
+            bag = index.get(key)
+            if not bag:
+                continue
+            for k, v in bag.items():
+                if v and not meta.get(k):
+                    meta[k] = v
+            break
 
 
 def _in_window(row, start, end, *, allow_undated: bool) -> bool:
@@ -530,12 +534,12 @@ def _people(rows, fallback: str) -> list[dict]:
 
 def _with_untied(step: dict, people: list) -> dict:
     """Name the people a brand list cannot hang on an ad."""
-    untied = [p for p in people if not p.get("utm_content")]
+    untied = [p for p in people if not p.get("ad_id")]
     if not untied:
         return step
     n, total = len(untied), len(people)
     step["note"] = (f"{n} of {total} {'is' if n == 1 else 'are'} not tied to an ad, "
-                    "because the contact has no ad id.")
+                    "because the contact does not name one.")
     return step
 
 
@@ -566,6 +570,8 @@ async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
     events_exist = bool(forum_events)
     location_id = await _ghl_location_id(s, tenant_id, business_id) if business_id else None
     _stamp_links([*qualified_rows, *booked_rows, *paid_rows, *seat_rows], recruiting, location_id)
+    apply_ad_match([*qualified_rows, *booked_rows, *paid_rows, *seat_rows],
+                   await _load_catalog(s, tenant_id))
     q_people = _people(qualified_rows, "Seat request")
     b_people = _people(booked_rows, "Booked call")
     p_people = _people(paid_rows, "Paid seat")
@@ -713,7 +719,14 @@ def as_person(row, stage_fallback: str = "") -> dict:
     meta = row.meta or {}
     stage = str(meta.get("to_stage") or meta.get("stage") or stage_fallback or "").strip()
     utm = str(meta.get("utm_content") or "").strip()
+    ad_id = str(meta.get("matched_ad_id") or "").strip()
+    if not ad_id and utm.isdigit():
+        ad_id = utm
     url = str(getattr(row, "source_url", None) or meta.get("source_url") or "").strip() or None
+    if ad_id:
+        tied = f"Ad {meta.get('matched_ad_name') or ad_id}"
+    else:
+        tied = "Not tied to an ad"
     return {
         "name": row.name or "Unnamed",
         "email": getattr(row, "email", None),
@@ -722,7 +735,8 @@ def as_person(row, stage_fallback: str = "") -> dict:
         "detail": stage or stage_fallback,
         "url": url,
         "utm_content": utm or None,
-        "tied": f"Ad {utm}" if utm else "No ad id on the contact",
+        "ad_id": ad_id or None,
+        "tied": tied,
     }
 
 
@@ -765,11 +779,12 @@ def explain_lead_gap(meta_leads: int, matched: list, *, ad_tagged: bool) -> str:
     if n == 0 and m == 0:
         return "Meta reported no leads in this window."
     if m == 0 and not ad_tagged:
-        return (f"Meta reported {n} {leads}; 0 matched to people in GoHighLevel "
-                "because the ad link has no ad id.")
+        return (f"Meta reported {n} {leads}; 0 matched to people in GoHighLevel. "
+                "The link names the ad instead of carrying an ad id, and no contact "
+                "in this window has this ad's name.")
     if m == 0:
         return (f"Meta reported {n} {leads}; 0 matched to people in GoHighLevel. "
-                "The ad link has an ad id, but no contact in this window carries it.")
+                "No contact in this window carries this ad's id or its name.")
     person = "a person" if m == 1 else "people"
     return f"Meta reported {n} {leads}; {m} matched to {person} in GoHighLevel."
 
@@ -789,10 +804,11 @@ def explain_rung(label: str, matched: list, *, ad_tagged: bool, total: int, any_
     if not total:
         return f"No {label} in this window."
     if not ad_tagged:
-        return f"No {label} is tied to this ad because the ad link has no ad id."
+        return (f"No {label} is tied to this ad. The link names the ad instead of carrying "
+                "an ad id, and no contact in this window has this ad's name.")
     if not any_tagged:
         return (f"{total} {_rung_word(label, total)} in this window, and none of them "
-                "have an ad id on the contact.")
+                "name an ad.")
     return f"No {label} in this window is tied to this ad."
 
 
@@ -800,29 +816,34 @@ def who_for_ids(audience: dict, ad_ids, *, meta_leads: int, ad_tagged: bool,
                 scope: str = "ad") -> dict:
     """People behind one ad, or behind every ad in a campaign.
 
-    An ad only lists people whose utm_content is that ad. A campaign also lists
-    the people who cannot be tied, so the owner sees them instead of an empty
-    list. The Meta lead count stays Meta's number; the note says how many of
-    those became a named person.
+    An ad lists people matched to it, by ad id or by the ad name on the link.
+    A campaign also lists the people who cannot be tied, so the owner sees them
+    instead of an empty list. The Meta lead count stays Meta's number.
     """
     ids = {str(i) for i in (ad_ids or []) if i}
 
+    def _hit(person) -> bool:
+        if (person.get("ad_id") or "") in ids:
+            return True
+        return str(person.get("utm_content") or "") in ids
+
     def matched(key):
-        return [p for p in audience.get(key) or [] if (p.get("utm_content") or "") in ids]
+        return [p for p in audience.get(key) or [] if _hit(p)]
 
     def any_tagged(key):
-        return any((p.get("utm_content") or "").strip() for p in audience.get(key) or [])
+        return any(p.get("ad_id") or str(p.get("utm_content") or "") in ids
+                   for p in audience.get(key) or [])
 
     leads = matched("requests")
-    untied = [p for p in audience.get("requests") or [] if not (p.get("utm_content") or "").strip()]
+    untied = [p for p in audience.get("requests") or [] if not _hit(p) and not p.get("ad_id")]
     shown = list(leads)
     if scope != "ad":
         shown.extend(untied)
     note = explain_lead_gap(meta_leads, leads, ad_tagged=ad_tagged)
     if scope != "ad" and untied:
         n = len(untied)
-        note += (f" {n} {'person has' if n == 1 else 'people have'} no ad id on the contact, "
-                 "so they cannot be tied to an ad.")
+        note += (f" {n} {'person is' if n == 1 else 'people are'} not tied to an ad, "
+                 "because the contact does not name one.")
     seats = matched("seats")
     booked = matched("booked")
     paid = matched("paid")
@@ -887,6 +908,7 @@ async def forum_audience(s: AsyncSession, tenant_id, business_id, start, end, ov
     _borrow_utm(paid, [*requests, *booked, *recruiting, *events])
     location = await _ghl_location_id(s, tenant_id, business_id)
     _stamp_links([*requests, *booked, *paid, *seats], recruiting, location)
+    apply_ad_match([*requests, *booked, *paid, *seats], await _load_catalog(s, tenant_id))
     return {
         "requests": [as_person(r, "Seat request") for r in requests],
         "booked": [as_person(r, "Booked call") for r in booked],
@@ -895,14 +917,68 @@ async def forum_audience(s: AsyncSession, tenant_id, business_id, start, end, ov
     }
 
 
-def seats_by_ad(seat_rows: list, ad_external_ids: set[str]) -> dict | None:
-    """Seats whose utm_content is an ad id. None when no seat carries utm_content at all."""
-    tagged = [r for r in seat_rows if str((r.meta or {}).get("utm_content") or "").strip()]
-    if not tagged:
+def _catalog_from(ads, campaigns) -> list[dict]:
+    by_id = {c.id: c for c in campaigns}
+    out = []
+    for ad in ads:
+        camp = by_id.get(ad.campaign_id)
+        out.append({
+            "external_id": str(ad.external_id or ""),
+            "name": ad.name,
+            "adset_name": ad.adset_name,
+            "campaign_external_id": str(camp.external_id) if camp and camp.external_id else "",
+            "campaign_name": camp.name if camp else "",
+        })
+    return out
+
+
+def apply_ad_match(rows, catalog: list[dict] | None) -> None:
+    """Set matched_ad_id on copies from the link's ad id or its ad name. Does not write the CRM."""
+    if not catalog:
+        return
+    for row in rows:
+        meta = row.meta
+        utms = contact_utms({"meta": meta or {}})
+        for key, val in utms.items():
+            if val and not meta.get(key):
+                meta[key] = val
+        found = match_ad(utms, catalog)
+        if not found:
+            continue
+        meta["matched_ad_id"] = found
+        ad = next((a for a in catalog if str(a.get("external_id")) == found), None)
+        if ad and ad.get("name"):
+            meta["matched_ad_name"] = ad["name"]
+
+
+async def _load_catalog(s: AsyncSession, tenant_id) -> list[dict]:
+    from ..models import Ad, AdCampaign
+    ads = list((await s.execute(select(Ad).where(Ad.tenant_id == tenant_id))).scalars())
+    camps = list((await s.execute(select(AdCampaign).where(
+        AdCampaign.tenant_id == tenant_id))).scalars())
+    return _catalog_from(ads, camps)
+
+
+def seats_by_ad(seat_rows: list, ad_external_ids: set[str], catalog: list[dict] | None = None) -> dict | None:
+    """Seats tied to an ad. None when no seat carries an ad id, an ad name, or an ad set.
+
+    With a catalog, a contact is matched by ad id or by the ad name on the link.
+    Without one, only utm_content equal to an ad id counts, which is what the
+    older tests describe.
+    """
+    def _signal(meta) -> bool:
+        utms = contact_utms({"meta": meta or {}})
+        return any(utms.get(k) for k in ("utm_content", "utm_term", "utm_campaign", "utm_id"))
+
+    if not any(_signal(getattr(r, "meta", None) or {}) for r in seat_rows):
         return None
     counts = {ext: 0 for ext in ad_external_ids}
-    for row in tagged:
-        content = str((row.meta or {}).get("utm_content") or "").strip()
-        if content in counts:
-            counts[content] += 1
+    for row in seat_rows:
+        meta = row.meta or {}
+        found = match_ad(contact_utms({"meta": meta}), catalog) if catalog else None
+        if not found:
+            content = str(meta.get("utm_content") or "").strip()
+            found = content if content in counts else None
+        if found and found in counts:
+            counts[found] += 1
     return counts

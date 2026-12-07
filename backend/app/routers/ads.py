@@ -582,12 +582,14 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             MetricRecord.occurred_on >= s_day, MetricRecord.occurred_on <= e_day))).scalars()
             if is_confirmed_seat((r.meta or {}).get("to_stage"), (r.meta or {}).get("stage_id"))]
     ad_ids = {a.external_id for a in ad_rows.values() if a.external_id}
-    seat_counts = seats_by_ad(seat_rows, ad_ids)
-    from ..services.ads_brand_funnels import forum_audience, seat_request_hits, who_for_ids
+    from ..services.ads_brand_funnels import (
+        _catalog_from, forum_audience, seat_request_hits, who_for_ids)
     from ..integrations.meta_ads import has_ad_level_tagging
+    catalog = _catalog_from(ad_rows.values(), camp_rows.values())
+    seat_counts = seats_by_ad(seat_rows, ad_ids, catalog)
     request_rows = await seat_request_hits(
         s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
-    request_counts = seats_by_ad(request_rows, ad_ids)
+    request_counts = seats_by_ad(request_rows, ad_ids, catalog)
     audience = await forum_audience(
         s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
     out = []

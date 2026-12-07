@@ -103,7 +103,7 @@ export default function CreativeWall({
       <div className="ax-spread">
         {seatsAvailable
           ? <Segmented label="Order the gallery by" value={sort} onChange={onSort} options={GALLERY_SORTS} />
-          : <span className="ax-meta">Ranked by spend. Seats per ad need utm_content on the ads.</span>}
+          : <span className="ax-meta">Ranked by spend. A seat is tied to an ad by the ad name on the link, or by the ad id when the link has one. A renamed ad keeps the name from the day it was published.</span>}
         <span className="ax-facts ax-meta">
           {seatsAvailable && <span>{SORT_NOTE[sort]}</span>}
           {count && <span>{count}</span>}

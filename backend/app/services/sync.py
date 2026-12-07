@@ -5,6 +5,7 @@ call. Upserts target Postgres (prod); the worker does not run against SQLite.
 import datetime as dt
 import json
 import re
+import urllib.parse
 import uuid
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -589,6 +590,159 @@ def _forum_stage_group(stage: str | None) -> str:
     return (slug or "other")[:32]
 
 
+_UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id")
+
+
+def _decode_utm(value) -> str:
+    """URL-decode a UTM value, twice at most, so %E2%80%93 becomes an en dash."""
+    s = str(value or "").strip()
+    for _ in range(2):
+        nxt = urllib.parse.unquote(s)
+        if nxt == s:
+            break
+        s = nxt.strip()
+    return s
+
+
+def _norm_utm_label(value) -> str:
+    """Case, whitespace and dash folding so a frozen ad name still matches the synced one.
+
+    Meta writes an en dash, a hyphen, or the en dash as %E2%80%93. All three are the same name.
+    """
+    s = _decode_utm(value)
+    for ch in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
+        s = s.replace(ch, "-")
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def utms_from_url(url) -> dict:
+    """utm_* query parameters on an attribution URL, decoded but not lowercased."""
+    raw = _decode_utm(url)
+    if not raw or "?" not in raw and "utm_" not in raw:
+        return {}
+    query = urllib.parse.urlparse(raw).query
+    if not query and "?" in raw:
+        query = raw.split("?", 1)[1]
+    params = urllib.parse.parse_qs(query, keep_blank_values=False)
+    out = {}
+    for key in _UTM_KEYS:
+        vals = params.get(key)
+        if vals and str(vals[0]).strip():
+            out[key] = _decode_utm(vals[0])
+    return out
+
+
+def utms_from_block(block) -> dict:
+    """One GHL attribution object: its URL, then its own utm fields, which win."""
+    if not isinstance(block, dict):
+        return {}
+    out = utms_from_url(block.get("pageUrl") or block.get("url") or block.get("page_url"))
+    if block.get("medium") and not out.get("utm_medium"):
+        out["utm_medium"] = _decode_utm(block.get("medium"))
+    if block.get("campaign") and not out.get("utm_campaign"):
+        out["utm_campaign"] = _decode_utm(block.get("campaign"))
+    for src, dst in (
+        ("utmSource", "utm_source"), ("utm_source", "utm_source"),
+        ("utmMedium", "utm_medium"), ("utm_medium", "utm_medium"),
+        ("utmCampaign", "utm_campaign"), ("utm_campaign", "utm_campaign"),
+        ("utmContent", "utm_content"), ("utm_content", "utm_content"),
+        ("utmTerm", "utm_term"), ("utm_term", "utm_term"),
+        ("utmId", "utm_id"), ("utm_id", "utm_id"), ("campaignId", "utm_id"),
+    ):
+        if block.get(src):
+            out[dst] = _decode_utm(block.get(src))
+    return {k: v for k, v in out.items() if v}
+
+
+def _overlay_utms(out: dict, incoming: dict) -> None:
+    for key, val in (incoming or {}).items():
+        if val:
+            out[key] = val
+
+
+def contact_utms(obj: dict | None, custom: dict | None = None) -> dict:
+    """The click's UTMs. Latest attribution wins over custom fields over the first touch.
+
+    A contact's first attribution is often an old CSV import with no UTMs. The ad is on
+    the latest attribution, and the same five values are copied into the
+    '[Paid Events] Contact UTM' custom fields. An empty first touch must not erase either.
+    """
+    obj = obj or {}
+    contact = obj.get("contact") if isinstance(obj.get("contact"), dict) else {}
+    meta = obj.get("meta") if isinstance(obj.get("meta"), dict) else {}
+    first, latest = [], []
+    for src in (contact, obj):
+        for key in ("attributionSource", "firstAttribution"):
+            if isinstance(src.get(key), dict):
+                first.append(src[key])
+        attrs = src.get("attributions")
+        if isinstance(attrs, dict):
+            attrs = [attrs]
+        if isinstance(attrs, list) and attrs:
+            if isinstance(attrs[0], dict):
+                first.append(attrs[0])
+            if len(attrs) > 1 and isinstance(attrs[-1], dict):
+                latest.append(attrs[-1])
+        for key in ("lastAttributionSource", "lastAttribution"):
+            if isinstance(src.get(key), dict):
+                latest.append(src[key])
+    out: dict = {}
+    for block in first:
+        _overlay_utms(out, utms_from_block(block))
+    for key in _UTM_KEYS:
+        if meta.get(key):
+            out[key] = _decode_utm(meta.get(key))
+        if custom and custom.get(key):
+            out[key] = _decode_utm(custom.get(key))
+    for key, val in utms_from_url(meta.get("page_url")).items():
+        out.setdefault(key, val)
+    for block in latest:
+        _overlay_utms(out, utms_from_block(block))
+    return {k: v for k, v in out.items() if v}
+
+
+def match_ad(utms: dict | None, catalog: list[dict] | None) -> str | None:
+    """The ad id this click belongs to, or None when it is not unique.
+
+    Order, and both live shapes are accepted:
+      1. utm_content is an ad id (the link was tagged utm_content={{ad.id}}).
+      2. utm_term is the ad name, inside the campaign named by utm_campaign or utm_id.
+      3. utm_content is the ad set name, and that set has exactly one ad in the campaign.
+    Meta freezes the name on the link at first publish. This compares it to the name
+    last synced. A later rename of the ad is not remembered, so the match misses until
+    the synced name and the name on the link agree again.
+    """
+    if not utms or not catalog:
+        return None
+    by_id = {str(a.get("external_id") or ""): a for a in catalog if a.get("external_id")}
+    raw_content = _decode_utm(utms.get("utm_content") or "")
+    if raw_content and raw_content in by_id:
+        return raw_content
+    campaign_name = _norm_utm_label(utms.get("utm_campaign"))
+    campaign_id = _decode_utm(utms.get("utm_id") or "")
+
+    def in_campaign(ad) -> bool:
+        if campaign_id and str(ad.get("campaign_external_id") or "") == campaign_id:
+            return True
+        if campaign_name and _norm_utm_label(ad.get("campaign_name")) == campaign_name:
+            return True
+        return False
+
+    scoped = bool(campaign_id or campaign_name)
+    pool = [a for a in catalog if in_campaign(a)] if scoped else list(catalog)
+    term = _norm_utm_label(utms.get("utm_term"))
+    if term:
+        named = [a for a in pool if _norm_utm_label(a.get("name")) == term]
+        if len(named) == 1:
+            return str(named[0]["external_id"])
+    content = _norm_utm_label(raw_content)
+    if content and content not in by_id:
+        in_set = [a for a in pool if _norm_utm_label(a.get("adset_name")) == content]
+        if len(in_set) == 1:
+            return str(in_set[0]["external_id"])
+    return None
+
+
 def forum_opp_signals(o: dict) -> dict:
     """The fields that separate Spring's VIP-page leads from Justin's Sisu registrations.
 
@@ -625,9 +779,11 @@ def forum_opp_signals(o: dict) -> dict:
                     break
     out = {"opp_source": source or None, "tags": seen[:24],
            "page_url": (str(url)[:400] if url else None)}
-    for key in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"):
-        if meta.get(key):
-            out[key] = meta.get(key)
+    # Latest attribution and the Paid Events custom fields, whichever actually has the ad.
+    # Prefer the URL's own parameters when the stored page is longer than the 400 we keep.
+    for key, val in contact_utms(o).items():
+        if val:
+            out[key] = str(val)[:300]
     return out
 
 

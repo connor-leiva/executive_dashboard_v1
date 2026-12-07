@@ -194,9 +194,10 @@ def test_an_ad_names_who_matched_and_says_when_the_link_has_no_id():
     bare = who_for_ids(audience, ["ad-bare"], meta_leads=4, ad_tagged=False)
     assert bare["leads"]["people"] == []
     assert bare["leads"]["note"] == (
-        "Meta reported 4 leads; 0 matched to people in GoHighLevel "
-        "because the ad link has no ad id.")
-    assert "no ad id" in bare["booked"]["note"]
+        "Meta reported 4 leads; 0 matched to people in GoHighLevel. "
+        "The link names the ad instead of carrying an ad id, and no contact "
+        "in this window has this ad's name.")
+    assert "this ad's name" in bare["booked"]["note"]
     tied = who_for_ids(audience, ["120210"], meta_leads=4, ad_tagged=True)
     assert [p["name"] for p in tied["leads"]["people"]] == ["Dana"]
     assert tied["leads"]["people"][0]["url"].endswith("/c1")
@@ -204,8 +205,92 @@ def test_an_ad_names_who_matched_and_says_when_the_link_has_no_id():
     assert "1 matched to a person" in tied["leads"]["note"]
     campaign = who_for_ids(audience, ["120210"], meta_leads=4, ad_tagged=True, scope="campaign")
     assert [p["name"] for p in campaign["leads"]["people"]] == ["Dana", "No Tag"]
-    assert "no ad id on the contact" in campaign["leads"]["note"]
+    assert "not tied to an ad" in campaign["leads"]["note"]
     assert explain_lead_gap(0, [], ad_tagged=True) == "Meta reported no leads in this window."
+
+
+_DALLAS = "Forum Dallas – Guest Seat – Feb 2027"
+_COLD_SET = "Cold – New People"
+_COLD_AD = "Cold | Video - Ad1 Invitation - Original"
+_WARM_AD = "Warm | Video - Ad4 Invitation - Original"
+_CAMP = "120251495905870082"
+
+
+def _catalog():
+    return [
+        {"external_id": "ad-cold", "name": _COLD_AD, "adset_name": _COLD_SET,
+         "campaign_external_id": _CAMP, "campaign_name": _DALLAS},
+        {"external_id": "ad-warm", "name": _WARM_AD, "adset_name": "Warm – Returning",
+         "campaign_external_id": _CAMP, "campaign_name": _DALLAS},
+        {"external_id": "ad-only", "name": "Some Other Name", "adset_name": "Solo Set",
+         "campaign_external_id": _CAMP, "campaign_name": _DALLAS},
+    ]
+
+
+def test_live_forum_links_match_the_ad_by_name_and_still_accept_an_ad_id():
+    """The live Forum Dallas ads put the ad name in utm_term and the ad set in utm_content.
+    utm_id is the campaign id. An ad id in utm_content still wins when the link has one."""
+    from urllib.parse import quote
+    from app.services.sync import contact_utms, match_ad
+    catalog = _catalog()
+    example = {
+        "utm_source": "meta", "utm_medium": "cpc",
+        "utm_campaign": _DALLAS, "utm_content": _COLD_SET, "utm_term": _COLD_AD,
+        "utm_id": _CAMP,
+    }
+    assert match_ad(example, catalog) == "ad-cold"
+    # Same campaign id on a different ad must not steal the name match.
+    warm = dict(example, utm_term=_WARM_AD, utm_content="Warm – Returning")
+    assert match_ad(warm, catalog) == "ad-warm"
+    # En dashes may arrive percent-encoded. They are the same name.
+    encoded = dict(example, utm_campaign=quote(_DALLAS, safe=""), utm_content=quote(_COLD_SET, safe=""))
+    assert match_ad(encoded, catalog) == "ad-cold"
+    # utm_content={{ad.id}} still wins, even if the term names a different ad.
+    by_id = dict(example, utm_content="ad-warm", utm_term=_COLD_AD)
+    assert match_ad(by_id, catalog) == "ad-warm"
+    # Ad name missing, and the ad set has exactly one ad: that ad.
+    solo = {"utm_campaign": _DALLAS, "utm_content": "Solo Set", "utm_id": _CAMP}
+    assert match_ad(solo, catalog) == "ad-only"
+    # Ad name missing, and the ad set has two ads: not unique, so no single ad.
+    two = list(catalog) + [{
+        "external_id": "ad-cold-2", "name": "Cold | Video - Ad2", "adset_name": _COLD_SET,
+        "campaign_external_id": _CAMP, "campaign_name": _DALLAS,
+    }]
+    assert match_ad({"utm_campaign": _DALLAS, "utm_content": _COLD_SET, "utm_id": _CAMP}, two) is None
+
+    # First attribution is an old import with no UTMs. Latest, and the custom fields, have the ad.
+    contact = {
+        "attributionSource": {"url": "https://import.example/old.csv", "sessionSource": "CSV"},
+        "lastAttributionSource": {
+            "url": ("https://forummastermind.com/invitation?utm_source=meta&utm_medium=cpc"
+                    f"&utm_campaign={quote(_DALLAS)}&utm_content={quote(_COLD_SET)}"
+                    f"&utm_term={quote(_COLD_AD)}&utm_id={_CAMP}&fbclid=abc"),
+            "utmSource": "meta", "utmMedium": "cpc",
+            "utmCampaign": _DALLAS, "utmContent": _COLD_SET, "utmTerm": _COLD_AD,
+        },
+    }
+    got = contact_utms({"contact": contact})
+    assert got["utm_term"] == _COLD_AD
+    assert got["utm_content"] == _COLD_SET
+    assert got["utm_id"] == _CAMP
+    assert match_ad(got, catalog) == "ad-cold"
+    # Custom fields alone are enough when latest attribution is missing.
+    fields = contact_utms({}, custom=example)
+    assert match_ad(fields, catalog) == "ad-cold"
+    # A page URL already stored on the row is enough, with no separate utm fields.
+    from app.services.ads_brand_funnels import apply_ad_match
+    class Row:
+        def __init__(self):
+            self.meta = {"page_url": contact["lastAttributionSource"]["url"]}
+    row = Row()
+    apply_ad_match([row], catalog)
+    assert row.meta["matched_ad_id"] == "ad-cold"
+    assert row.meta["matched_ad_name"] == _COLD_AD
+    from app.services.sync import forum_opp_signals
+    sig = forum_opp_signals({"source": "VIP Page", "contact": contact})
+    assert sig["utm_term"] == _COLD_AD
+    assert sig["utm_campaign"] == _DALLAS
+    assert sig["utm_id"] == _CAMP
 
 
 def test_seats_follow_utm_content_and_stay_blank_without_it():
