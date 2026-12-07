@@ -187,6 +187,8 @@ async def test_another_event_keeps_its_people_and_last_quarters_weeks_stop_showi
     reg = out["registration"]
     assert (reg["guests"], reg["room"], reg["paid"]) == (2, 2, 2)
     assert reg["members_registered"] is None
+    # No member tag: no chase list either (merged in from the follow-up on main).
+    assert reg["members_unanswered"] is None and reg["members_registered_pct"] is None
     assert out["revenue"]["ticket_booked"] == 1994
     async with SessionLocal() as s:
         other_names = {r.name for r in (await s.execute(select(ForumEventGuest).where(
