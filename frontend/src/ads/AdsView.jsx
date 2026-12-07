@@ -63,7 +63,10 @@ export default function AdsView({ periodKey }) {
         stage, label, loading: false, error: null,
         data: {
           title: label, count: rung.n || 0, subtitle: rung.note || `${rung.n} in this window`,
-          columns: ["name", "email", "reached", "detail"], rows: rung.people || [],
+          columns: (rung.people || []).some((p) => p.stage || p.url || p.tied)
+            ? ["name", "reached", "stage", "tied", "url"]
+            : ["name", "email", "reached", "detail"],
+          rows: rung.people || [],
         },
       });
       return;

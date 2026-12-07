@@ -55,6 +55,22 @@ const withRates = CAMPAIGNS.map((c) => ({
   cpl: rate(c.spend, c.leads),
 }));
 
+const ghl = (id) => `https://app.gohighlevel.com/v2/location/sample/contacts/detail/${id}`;
+const ada = {
+  name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-12",
+  stage: "Dallas VIP: Opt-In (cart open)", tied: "Ad 120210", utm_content: "120210", url: ghl("ada"),
+};
+withRates[0].who = {
+  leads: {
+    meta: 214,
+    note: "Meta reported 214 leads; 1 matched to a person in GoHighLevel. 1 person has no ad id on the contact, so they cannot be tied to an ad.",
+    people: [ada, { name: "Walk In", reached: "2026-08-18", stage: "VIP Guest: Opt-In", tied: "No ad id on the contact", utm_content: null, url: ghl("walk") }],
+  },
+  seats: { people: [{ ...ada, reached: "2026-08-20", stage: "VIP Guest: Confirmed" }], note: null },
+  booked: { n: 1, people: [{ ...ada, reached: "2026-08-14", stage: "Call booked" }], note: null },
+  paid: { n: 1, people: [{ ...ada, reached: "2026-08-19", stage: "Paid seat" }], note: null },
+};
+
 const sum = (f) => withRates.reduce((a, c) => a + c[f], 0);
 const SPEND = sum("spend");
 const IMPR = sum("impressions");
@@ -352,7 +368,21 @@ export const sampleAdsCreatives = {
       thumbnail_url: PIC.dallas, spend: 6420, impressions: 448_000, link_clicks: 5_210, leads: 88,
       ctr: rate(5210, 448000, 100), ctr_prior: rate(6400, 448000, 100),
       frequency: 2.4, fatigue: true, seats: 1, seat_requests: 2, cost_per_seat: 6420,
-      cpl: rate(6420, 88), url_tags: "utm_source=meta&utm_content={{ad.id}}" },
+      cpl: rate(6420, 88), url_tags: "utm_source=meta&utm_content={{ad.id}}",
+      booked: 1, paid: 1,
+      who: {
+        leads: {
+          meta: 88,
+          note: "Meta reported 88 leads; 2 matched to people in GoHighLevel.",
+          people: [
+            { name: "Ada Lovelace", reached: "2026-08-12", stage: "Dallas VIP: Opt-In (cart open)", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" },
+            { name: "Grace Hopper", reached: "2026-08-18", stage: "VIP Guest: Opt-In", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/grace" },
+          ],
+        },
+        seats: { people: [{ name: "Ada Lovelace", reached: "2026-08-20", stage: "VIP Guest: Confirmed", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" }], note: null },
+        booked: { n: 1, people: [{ name: "Ada Lovelace", reached: "2026-08-14", stage: "Call booked", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" }], note: null },
+        paid: { n: 1, people: [{ name: "Ada Lovelace", reached: "2026-08-19", stage: "Paid seat", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" }], note: null },
+      } },
     { id: "a2", external_id: "a2", name: "KB-Shift-30s-motion", headline: "Ninety days from now",
       group: "beCollective / The Shift", campaign: "KB - The Shift - August2026",
       thumbnail_url: PIC.shift, spend: 5180, impressions: 372_000, link_clicks: 3_640, leads: 51,
@@ -365,7 +395,13 @@ export const sampleAdsCreatives = {
     { id: "a3", external_id: "a3", name: "Event-Research-static-4x5", headline: "What would you call it?",
       group: "Forum Dallas", campaign: "Forum Dallas - VIP Guest",
       thumbnail_url: null, spend: 3110, impressions: 214_000, link_clicks: 1_820, leads: 19,
-      ctr: rate(1820, 214000, 100), cpl: rate(3110, 19), url_tags: "utm_source=meta" },
+      ctr: rate(1820, 214000, 100), cpl: rate(3110, 19), url_tags: "utm_source=meta",
+      who: {
+        leads: { meta: 19, people: [], note: "Meta reported 19 leads; 0 matched to people in GoHighLevel because the ad link has no ad id." },
+        seats: { people: [], note: "No confirmed seat is tied to this ad because the ad link has no ad id." },
+        booked: { n: 0, people: [], note: "No booked call is tied to this ad because the ad link has no ad id." },
+        paid: { n: 0, people: [], note: "No paid seat is tied to this ad because the ad link has no ad id." },
+      } },
     { id: "a4", external_id: "a4", name: "Warm-list-carousel", headline: "You already know",
       group: "Other", campaign: "Retargeting - warm list",
       thumbnail_url: null, spend: 2040, impressions: 96_000, link_clicks: 860, leads: 0,

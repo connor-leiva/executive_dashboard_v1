@@ -174,6 +174,40 @@ def test_a_saved_forum_stage_list_replaces_only_the_keys_it_sets():
     assert block["paid_amount"] == 997
 
 
+def test_an_ad_names_who_matched_and_says_when_the_link_has_no_id():
+    from app.services.ads_brand_funnels import explain_lead_gap, who_for_ids
+    audience = {
+        "requests": [
+            {"name": "Dana", "utm_content": "120210", "stage": "Dallas VIP: Opt-In (cart open)",
+             "reached": "2026-11-02", "url": "https://app.gohighlevel.com/v2/location/loc/contacts/detail/c1"},
+            {"name": "No Tag", "utm_content": None, "stage": "VIP Guest: Opt-In", "reached": "2026-11-03"},
+        ],
+        "booked": [
+            {"name": "Dana", "utm_content": "120210", "stage": "Call booked", "reached": "2026-11-04"},
+        ],
+        "paid": [
+            {"name": "Dana", "utm_content": "120210", "stage": "Paid seat", "reached": "2026-11-05",
+             "url": "https://app.gohighlevel.com/v2/location/loc/contacts/detail/c1"},
+        ],
+        "seats": [],
+    }
+    bare = who_for_ids(audience, ["ad-bare"], meta_leads=4, ad_tagged=False)
+    assert bare["leads"]["people"] == []
+    assert bare["leads"]["note"] == (
+        "Meta reported 4 leads; 0 matched to people in GoHighLevel "
+        "because the ad link has no ad id.")
+    assert "no ad id" in bare["booked"]["note"]
+    tied = who_for_ids(audience, ["120210"], meta_leads=4, ad_tagged=True)
+    assert [p["name"] for p in tied["leads"]["people"]] == ["Dana"]
+    assert tied["leads"]["people"][0]["url"].endswith("/c1")
+    assert tied["booked"]["n"] == 1 and tied["paid"]["n"] == 1
+    assert "1 matched to a person" in tied["leads"]["note"]
+    campaign = who_for_ids(audience, ["120210"], meta_leads=4, ad_tagged=True, scope="campaign")
+    assert [p["name"] for p in campaign["leads"]["people"]] == ["Dana", "No Tag"]
+    assert "no ad id on the contact" in campaign["leads"]["note"]
+    assert explain_lead_gap(0, [], ad_tagged=True) == "Meta reported no leads in this window."
+
+
 def test_seats_follow_utm_content_and_stay_blank_without_it():
     class Row:
         def __init__(self, content):

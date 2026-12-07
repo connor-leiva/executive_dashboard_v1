@@ -33,7 +33,7 @@ function Fig({ label, children }) {
 function Tile({ ad, on, onOpen }) {
   return (
     <button type="button" className={`ax-card ax-tile ax-lift${on ? " is-on" : ""}`}
-            onClick={() => onOpen(ad)}>
+            onClick={() => onOpen?.(ad)}>
       <Thumb src={ad.thumbnail_url} name={ad.name} />
       <span className="ax-tile__text">
         {/* The NAME is the operator's handle on the ad: what they called it in Ads Manager and

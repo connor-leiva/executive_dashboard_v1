@@ -21,12 +21,13 @@ _ATTENDED = frozenset({"attended", "showed", "held"})
 
 
 def _person(row: MetricRecord, detail: str | None) -> dict:
-    return {
-        "name": row.name,
-        "email": row.email,
-        "reached": row.occurred_on.isoformat() if row.occurred_on else "undated",
-        "detail": detail or "",
-    }
+    card = as_person(row, "")
+    if not card["stage"]:
+        card["stage"] = str(detail or "").split(" · ad ")[0]
+    card["detail"] = detail or card["stage"] or ""
+    if not card.get("utm_content"):
+        card["detail"] = f"{card['detail']}. Not tied to an ad — the contact has no ad id.".strip()
+    return card
 
 
 def _dated(row: MetricRecord, start: dt.date, end: dt.date) -> bool | None:
@@ -291,6 +292,7 @@ class _Hit:
         self.kind = getattr(row, "kind", None)
         self.status = getattr(row, "status", None)
         self.occurred_on = row.occurred_on if occurred_on is None else occurred_on
+        self.source_url = getattr(row, "source_url", None)
         self.meta = dict(row.meta or {}) if meta is None else dict(meta)
 
 
@@ -526,6 +528,17 @@ def _people(rows, fallback: str) -> list[dict]:
     return [_person(row, _detail(row, fallback)) for row in rows]
 
 
+def _with_untied(step: dict, people: list) -> dict:
+    """Name the people a brand list cannot hang on an ad."""
+    untied = [p for p in people if not p.get("utm_content")]
+    if not untied:
+        return step
+    n, total = len(untied), len(people)
+    step["note"] = (f"{n} of {total} {'is' if n == 1 else 'are'} not tied to an ad, "
+                    "because the contact has no ad id.")
+    return step
+
+
 async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
                               start: dt.date, end: dt.date,
                               forum_ads: dict, edge_ads: dict,
@@ -551,6 +564,8 @@ async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
             seat_rows.append(_Hit(row))
     seat_rows = _dedup_hits(seat_rows)
     events_exist = bool(forum_events)
+    location_id = await _ghl_location_id(s, tenant_id, business_id) if business_id else None
+    _stamp_links([*qualified_rows, *booked_rows, *paid_rows, *seat_rows], recruiting, location_id)
     q_people = _people(qualified_rows, "Seat request")
     b_people = _people(booked_rows, "Booked call")
     p_people = _people(paid_rows, "Paid seat")
@@ -575,19 +590,23 @@ async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
              "n": int(forum_ads.get("clicks") or 0), "people": []},
             {"key": "lead", "label": "Leads · Meta", "zone": "meta", "diagnostic": True,
              "n": int(forum_ads.get("leads") or 0), "people": []},
-            _step("qualified", "Seat request", "axcion", q_people,
-                  len(q_people), 0, requests_exist,
-                  empty_note="Forum stage events are not synced, so a seat request cannot be counted."),
-            _step("booked", "Booked call", "axcion", b_people,
-                  len(b_people), 0, booked_exist,
-                  empty_note="No Forum appointment calendar is synced, and no booked stage has been seen. "
-                             "Enter the stage name in Ads settings, or connect the calendar."),
-            _step("paid", "Paid seat", "axcion", p_people,
-                  len(p_people), 0, paid_exist,
-                  empty_note="No payments are synced, so a paid seat cannot be counted."),
-            _step("seat", "VIP guest seat", "axcion", s_people,
-                  len(s_people), 0, events_exist,
-                  empty_note="Forum stage events are not synced, so a seat cannot be counted."),
+            _with_untied(_step("qualified", "Seat request", "axcion", q_people,
+                               len(q_people), 0, requests_exist,
+                               empty_note="Forum stage events are not synced, so a seat request cannot be counted."),
+                         q_people),
+            _with_untied(_step("booked", "Booked call", "axcion", b_people,
+                               len(b_people), 0, booked_exist,
+                               empty_note="No Forum appointment calendar is synced, and no booked stage has been seen. "
+                                          "Enter the stage name in Ads settings, or connect the calendar."),
+                         b_people),
+            _with_untied(_step("paid", "Paid seat", "axcion", p_people,
+                               len(p_people), 0, paid_exist,
+                               empty_note="No payments are synced, so a paid seat cannot be counted."),
+                         p_people),
+            _with_untied(_step("seat", "VIP guest seat", "axcion", s_people,
+                               len(s_people), 0, events_exist,
+                               empty_note="Forum stage events are not synced, so a seat cannot be counted."),
+                         s_people),
             _step("member", "Forum member", "axcion", m_people, m_dated, m_undated, m_exists,
                   empty_note="No onboarded stage is synced, so a new Forum member cannot be dated."),
         ],
@@ -681,6 +700,198 @@ def ad_bucket(campaigns: list[dict], *, forum: bool) -> dict:
         "spend": sum(c.get("spend") or 0 for c in rows),
         "clicks": sum(c.get("link_clicks") or 0 for c in rows),
         "leads": sum(c.get("leads") or 0 for c in rows),
+    }
+
+
+def as_person(row, stage_fallback: str = "") -> dict:
+    """One named person, shaped for the drawer and the funnel drill.
+
+    `utm_content` is the ad id when the contact carried one. `url` opens the
+    contact in GoHighLevel when we have a link. A missing ad id is said on
+    `tied`, so a list never pretends an untied person belongs to an ad.
+    """
+    meta = row.meta or {}
+    stage = str(meta.get("to_stage") or meta.get("stage") or stage_fallback or "").strip()
+    utm = str(meta.get("utm_content") or "").strip()
+    url = str(getattr(row, "source_url", None) or meta.get("source_url") or "").strip() or None
+    return {
+        "name": row.name or "Unnamed",
+        "email": getattr(row, "email", None),
+        "reached": row.occurred_on.isoformat() if getattr(row, "occurred_on", None) else "undated",
+        "stage": stage,
+        "detail": stage or stage_fallback,
+        "url": url,
+        "utm_content": utm or None,
+        "tied": f"Ad {utm}" if utm else "No ad id on the contact",
+    }
+
+
+def _stamp_links(rows, recruiting, location_id: str | None) -> None:
+    """Fill a GHL link onto copies. Never writes the stored CRM row.
+
+    Stage events often have an opportunity id and no contact link. The current
+    opportunity snapshot has the link, and a contact id plus the location builds
+    one when the snapshot does not.
+    """
+    from ..integrations.ghl import contact_url
+    by_opp = {}
+    for row in recruiting or []:
+        meta = row.meta or {}
+        cid = str(meta.get("contact_id") or "").strip()
+        by_opp[str(row.external_id)] = {"url": getattr(row, "source_url", None), "contact_id": cid}
+    for row in rows:
+        meta = row.meta
+        if not meta.get("source_url") and getattr(row, "source_url", None):
+            meta["source_url"] = row.source_url
+        info = by_opp.get(str(meta.get("opp_id") or "")) or {}
+        if not meta.get("contact_id") and info.get("contact_id"):
+            meta["contact_id"] = info["contact_id"]
+        if not meta.get("source_url") and info.get("url"):
+            meta["source_url"] = info["url"]
+        if not meta.get("source_url") and location_id and meta.get("contact_id"):
+            meta["source_url"] = contact_url(location_id, meta["contact_id"])
+
+
+def explain_lead_gap(meta_leads: int, matched: list, *, ad_tagged: bool) -> str:
+    """Why the Meta lead count and the named people are not the same list.
+
+    Meta's number is a result count. The names are GoHighLevel contacts whose
+    ad id matches. When the ad link has no ad id, nothing can match, and the
+    sentence says that instead of showing an empty list with no reason.
+    """
+    n = int(meta_leads or 0)
+    m = len(matched)
+    leads = "lead" if n == 1 else "leads"
+    if n == 0 and m == 0:
+        return "Meta reported no leads in this window."
+    if m == 0 and not ad_tagged:
+        return (f"Meta reported {n} {leads}; 0 matched to people in GoHighLevel "
+                "because the ad link has no ad id.")
+    if m == 0:
+        return (f"Meta reported {n} {leads}; 0 matched to people in GoHighLevel. "
+                "The ad link has an ad id, but no contact in this window carries it.")
+    person = "a person" if m == 1 else "people"
+    return f"Meta reported {n} {leads}; {m} matched to {person} in GoHighLevel."
+
+
+def _rung_word(label: str, n: int) -> str:
+    if n == 1:
+        return label
+    if label.endswith("y"):
+        return label[:-1] + "ies"
+    return label + "s"
+
+
+def explain_rung(label: str, matched: list, *, ad_tagged: bool, total: int, any_tagged: bool) -> str | None:
+    """A blank rung list names the reason. A list that has people needs no sentence."""
+    if matched:
+        return None
+    if not total:
+        return f"No {label} in this window."
+    if not ad_tagged:
+        return f"No {label} is tied to this ad because the ad link has no ad id."
+    if not any_tagged:
+        return (f"{total} {_rung_word(label, total)} in this window, and none of them "
+                "have an ad id on the contact.")
+    return f"No {label} in this window is tied to this ad."
+
+
+def who_for_ids(audience: dict, ad_ids, *, meta_leads: int, ad_tagged: bool,
+                scope: str = "ad") -> dict:
+    """People behind one ad, or behind every ad in a campaign.
+
+    An ad only lists people whose utm_content is that ad. A campaign also lists
+    the people who cannot be tied, so the owner sees them instead of an empty
+    list. The Meta lead count stays Meta's number; the note says how many of
+    those became a named person.
+    """
+    ids = {str(i) for i in (ad_ids or []) if i}
+
+    def matched(key):
+        return [p for p in audience.get(key) or [] if (p.get("utm_content") or "") in ids]
+
+    def any_tagged(key):
+        return any((p.get("utm_content") or "").strip() for p in audience.get(key) or [])
+
+    leads = matched("requests")
+    untied = [p for p in audience.get("requests") or [] if not (p.get("utm_content") or "").strip()]
+    shown = list(leads)
+    if scope != "ad":
+        shown.extend(untied)
+    note = explain_lead_gap(meta_leads, leads, ad_tagged=ad_tagged)
+    if scope != "ad" and untied:
+        n = len(untied)
+        note += (f" {n} {'person has' if n == 1 else 'people have'} no ad id on the contact, "
+                 "so they cannot be tied to an ad.")
+    seats = matched("seats")
+    booked = matched("booked")
+    paid = matched("paid")
+    return {
+        "leads": {"meta": int(meta_leads or 0), "people": shown, "note": note},
+        "seats": {
+            "people": seats,
+            "note": explain_rung("confirmed seat", seats, ad_tagged=ad_tagged,
+                                 total=len(audience.get("seats") or []), any_tagged=any_tagged("seats")),
+        },
+        "booked": {
+            "n": len(booked),
+            "people": booked,
+            "note": explain_rung("booked call", booked, ad_tagged=ad_tagged,
+                                 total=len(audience.get("booked") or []), any_tagged=any_tagged("booked")),
+        },
+        "paid": {
+            "n": len(paid),
+            "people": paid,
+            "note": explain_rung("paid seat", paid, ad_tagged=ad_tagged,
+                                 total=len(audience.get("paid") or []), any_tagged=any_tagged("paid")),
+        },
+    }
+
+
+async def _ghl_location_id(s: AsyncSession, tenant_id, business_id) -> str | None:
+    q = select(Integration).where(
+        Integration.tenant_id == tenant_id, Integration.provider == "ghl")
+    if business_id:
+        q = q.where(Integration.business_id == business_id)
+    integ = (await s.execute(q.limit(1))).scalar_one_or_none()
+    if integ is None and business_id:
+        integ = (await s.execute(select(Integration).where(
+            Integration.tenant_id == tenant_id, Integration.provider == "ghl").limit(1))).scalar_one_or_none()
+    cfg = (integ.config or {}) if integ is not None else {}
+    loc = cfg.get("location_id")
+    return str(loc) if loc else None
+
+
+async def forum_audience(s: AsyncSession, tenant_id, business_id, start, end, override) -> dict:
+    """Named Forum people in the window, with a stage, a date, and a GHL link."""
+    empty = {"requests": [], "booked": [], "paid": [], "seats": []}
+    if not business_id:
+        return empty
+    cfg = forum_funnel_config(override)
+    events = await _kind(s, tenant_id, business_id, "forum_stage_event", "ghl")
+    recruiting = await _kind(s, tenant_id, business_id, "recruiting", "ghl")
+    appointments = await _kind(s, tenant_id, business_id, "forum_appt_set", "ghl")
+    payments = await _kind(s, tenant_id, business_id, "payment")
+    requests, _ = collect_seat_requests(events, recruiting, cfg, start, end)
+    booked, _ = collect_booked(events, recruiting, appointments, cfg, start, end)
+    paid, _ = collect_paid(events, recruiting, payments, cfg, start, end)
+    seats = []
+    for row in events:
+        if _dated(row, start, end) is False:
+            continue
+        meta = row.meta or {}
+        if row.segment == "vip_guest_seat" and is_confirmed_seat(meta.get("to_stage"), meta.get("stage_id")):
+            seats.append(_Hit(row))
+    seats = _dedup_hits(seats)
+    _borrow_utm(booked, [*requests, *recruiting, *events])
+    _borrow_utm(paid, [*requests, *booked, *recruiting, *events])
+    location = await _ghl_location_id(s, tenant_id, business_id)
+    _stamp_links([*requests, *booked, *paid, *seats], recruiting, location)
+    return {
+        "requests": [as_person(r, "Seat request") for r in requests],
+        "booked": [as_person(r, "Booked call") for r in booked],
+        "paid": [as_person(r, "Paid seat") for r in paid],
+        "seats": [as_person(r, "Confirmed") for r in seats],
     }
 
 

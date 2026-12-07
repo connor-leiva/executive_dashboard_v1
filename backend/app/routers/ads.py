@@ -185,6 +185,7 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
                           "cpc": A.cpc(d["spend"], d["link_clicks"]),
                           "cpl": A.cpl(d["spend"], d["leads"])})
     campaigns.sort(key=lambda c: c["spend"], reverse=True)
+    await _attach_campaign_who(s, tenant_id, acct, s_day, e_day, campaigns, camps)
 
     groups, unmatched = R.group_campaigns(campaigns, rules)
     budgets = acct.weekly_budgets or {}
@@ -425,6 +426,35 @@ async def _fatigue_alerts(s: AsyncSession, tenant_id, acct) -> list[dict]:
                      f"with rising frequency and falling CTR: {shown}{extra}"}]
 
 
+async def _attach_campaign_who(s, tenant_id, acct, start, end, campaigns, camps) -> None:
+    """Hang the named people on each campaign, from the ads that belong to it.
+
+    A campaign has no utm of its own. The people are the ones whose ad id is an ad
+    in that campaign, plus the ones who cannot be tied at all, so the drawer can
+    say so instead of opening onto nothing.
+    """
+    from ..integrations.meta_ads import has_ad_level_tagging
+    from ..models import Ad
+    from ..services.ads_brand_funnels import forum_audience, who_for_ids
+    audience = await forum_audience(s, tenant_id, acct.business_id, start, end, acct.funnel_override)
+    ads = list((await s.execute(select(Ad).where(
+        Ad.tenant_id == tenant_id, Ad.ad_account_id == acct.id))).scalars())
+    by_campaign: dict = {}
+    tagged: dict = {}
+    for ad in ads:
+        camp = camps.get(ad.campaign_id)
+        if camp is None or not ad.external_id:
+            continue
+        by_campaign.setdefault(camp.external_id, []).append(ad.external_id)
+        if has_ad_level_tagging(ad.url_tags):
+            tagged[camp.external_id] = True
+    for camp in campaigns:
+        ext = camp.get("external_id")
+        camp["who"] = who_for_ids(
+            audience, by_campaign.get(ext) or [], meta_leads=camp.get("leads") or 0,
+            ad_tagged=bool(tagged.get(ext)), scope="campaign")
+
+
 def _forum_funnel_view(override):
     from ..services.ads_brand_funnels import forum_funnel_view
     return forum_funnel_view(override)
@@ -553,10 +583,13 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             if is_confirmed_seat((r.meta or {}).get("to_stage"), (r.meta or {}).get("stage_id"))]
     ad_ids = {a.external_id for a in ad_rows.values() if a.external_id}
     seat_counts = seats_by_ad(seat_rows, ad_ids)
-    from ..services.ads_brand_funnels import seat_request_hits
+    from ..services.ads_brand_funnels import forum_audience, seat_request_hits, who_for_ids
+    from ..integrations.meta_ads import has_ad_level_tagging
     request_rows = await seat_request_hits(
         s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
     request_counts = seats_by_ad(request_rows, ad_ids)
+    audience = await forum_audience(
+        s, user.tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
     out = []
     for d in agg.values():
         freqs = d.pop("_freqs", [])
@@ -573,8 +606,13 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             people.append({"name": seat.name, "email": seat.email})
             if len(people) >= 8:
                 break
-        out.append({**d, "people": people,
+        who = who_for_ids(
+            audience, [ext], meta_leads=d["leads"],
+            ad_tagged=has_ad_level_tagging(getattr(ad, "url_tags", None)), scope="ad")
+        out.append({**d, "people": people, "who": who,
                     "external_id": getattr(ad, "external_id", None),
+                    "booked": who["booked"]["n"],
+                    "paid": who["paid"]["n"],
                     "frequency": (flag or {}).get("frequency", freq),
                     "ctr_prior": (flag or {}).get("ctr_prior"),
                     "fatigue": bool((flag or {}).get("fatigue")),
@@ -589,7 +627,6 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
 
     # Ad-level revenue needs utm_content={{ad.id}} on the ads AND a matching custom field in the
     # CRM. Say WHY rather than rendering a blank column - Phase 0 measured this at 0 of 1416.
-    from ..integrations.meta_ads import has_ad_level_tagging
     tagged = sum(1 for a in ad_rows.values() if has_ad_level_tagging(a.url_tags))
     return {
         "connected": True, "ads": out[:limit], "total": len(out),
