@@ -104,8 +104,9 @@ def test_the_default_lead_list_matches_ads_manager_results_once():
     """A lead-optimized ad set reports the same conversion as `lead` and again as the
     pixel or instant-form type. Ads Manager's Results column is the one `lead` figure.
     Summing the overlapping types is how the page showed 2 when Ads Manager showed 1,
-    and cut cost per lead in half. A list the account already saved is still summed
-    exactly as stored."""
+    and cut cost per lead in half. A saved list that names `lead` AND a channel row
+    (the live Spring B account saved all three) counts `lead` once too; a saved list
+    without `lead` is summed as stored."""
     one = [
         {"action_type": "lead", "value": "1"},
         {"action_type": "offsite_conversion.fb_pixel_lead", "value": "1"},
@@ -115,7 +116,8 @@ def test_the_default_lead_list_matches_ads_manager_results_once():
     assert ads.DEFAULT_LEAD_ACTIONS == ["lead"]
     assert ads.counted_leads(one, 2, None) == 1
     assert ads.counted_leads(one, 2, []) == 1
-    assert ads.counted_leads(one, 2, saved) == 2
+    assert ads.counted_leads(one, 2, saved) == 1
+    assert ads.counted_leads(one, 2, ["offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped"]) == 1
     assert ads.effective_lead_actions(saved) == saved
     assert ads.effective_lead_actions(None) == ["lead"]
     assert ads.clean_lead_actions(None) is None
