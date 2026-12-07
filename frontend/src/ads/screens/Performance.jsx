@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { API_BASE, postJSON } from "../../api";
 import { C, num, pct, usd } from "../adsTokens.js";
 import CreativeWall from "../CreativeWall.jsx";
+import FunnelTable from "../FunnelTable.jsx";
 import {
   Btn, Card, Drawer, Empty, ErrorNote, Glyph, MoneyInput, PageTitle, Segmented, Stat, Thumb, rowKeys,
   sentenceStatus,
@@ -23,6 +24,7 @@ const COLS = {
     { key: "ctr", label: "CTR", num: true },
     { key: "frequency", label: "Frequency", num: true },
     { key: "cpl", label: "Cost / lead", num: true },
+    { key: "seat_requests", label: "Requests", num: true },
     { key: "seats", label: "Seats", num: true },
   ],
 };
@@ -31,11 +33,12 @@ function cell(row, key) {
   if (key === "spend" || key === "cpc" || key === "cpl") return usd(row[key], key === "spend" ? 0 : 2);
   if (key === "ctr") return pct(row[key]);
   if (key === "frequency") return row.frequency == null ? "—" : Number(row.frequency).toFixed(2);
-  if (key === "seats") return row.seats == null ? "—" : num(row.seats);
+  if (key === "seats" || key === "seat_requests") return row[key] == null ? "—" : num(row[key]);
   return row[key] || "—";
 }
 
-export default function Performance({ data, creatives, creativesState, brand, setBrand, onDrill }) {
+export default function Performance({ data, creatives, creativesState, brand, setBrand, onDrill,
+                                      funnelTable, level, setLevel, funnelState }) {
   const [mode, setMode] = useState("campaigns");
   // Ads open as the gallery: the pictures are the point of looking at ads rather than campaigns.
   const [view, setView] = useState("gallery");
@@ -44,10 +47,9 @@ export default function Performance({ data, creatives, creativesState, brand, se
   const [sort, setSort] = useState("spend");
   const [dir, setDir] = useState(-1);
   const [open, setOpen] = useState(null);
+  const [whoFocus, setWhoFocus] = useState(null);
   const forum = data.brand_funnels?.forum;
-  const rungs = Object.fromEntries((forum?.rungs || []).map((r) => [r.key, r]));
-  const spring = rungs.qualified;
-  const justin = rungs.seat;
+  const forumRungs = (forum?.rungs || []).filter((r) => r.zone === "axcion");
 
   const rows = useMemo(() => {
     const source = mode === "ads" ? (creatives?.ads || []) : (data.campaigns || []);
@@ -75,6 +77,9 @@ export default function Performance({ data, creatives, creativesState, brand, se
   }, [mode, creatives, data.campaigns, data.totals, brand, q, sort, dir]);
   const tableRows = rows.rows;
   const cards = rows.totals || data.totals || {};
+  const leadNote = cards.leads == null ? null : data.lead_counting?.custom
+    ? `${num(cards.leads)} leads, using this account's list`
+    : `${num(cards.leads)} leads, counted as Ads Manager Results`;
 
   function head(col) {
     setDir(sort === col.key && dir === -1 ? 1 : -1);
@@ -93,30 +98,27 @@ export default function Performance({ data, creatives, creativesState, brand, se
         <Stat label="Spend" value={usd(cards.spend)} />
         <Stat label="Link CTR" value={pct(cards.ctr)} />
         <Stat label="CPC" value={usd(cards.cpc, 2)} />
-        <Stat label="Meta cost / lead" value={usd(cards.cpl, 2)}
-              note={cards.leads == null ? null : `${num(cards.leads)} Meta lead actions`} />
+        <Stat label="Meta cost / lead" value={usd(cards.cpl, 2)} note={leadNote} />
       </div>
 
       {forum && (
         <section className="ax-section" aria-labelledby="ax-forum-vip">
           <h3 id="ax-forum-vip" className="ax-card__title">Forum VIP</h3>
           <div className="ax-stats">
-            <Stat label="Leads in, from Spring" value={spring?.missing ? "Not recorded" : num(spring?.n)}
-                  hint="See who these leads are"
-                  onClick={spring && !spring.missing ? () => onDrill?.(forum, "qualified", spring.label) : undefined} />
-            <Stat label="Guest seats, from Justin" value={justin?.missing ? "Not recorded" : num(justin?.n)}
-                  hint="See who holds these seats"
-                  onClick={justin && !justin.missing ? () => onDrill?.(forum, "seat", justin.label) : undefined} />
-            <Stat label="Cost / Spring lead" value={usd(spring?.cost_per)} />
-            <Stat label="Cost / seat" value={usd(justin?.cost_per)} />
+            {forumRungs.map((rung) => (
+              <Stat key={rung.key} label={rung.label}
+                    value={rung.missing ? "Not recorded" : num(rung.n)}
+                    note={rung.missing || rung.cost_per == null ? null : `Cost each ${usd(rung.cost_per)}`}
+                    hint={rung.missing ? null : "See who"}
+                    onClick={!rung.missing ? () => onDrill?.(forum, rung.key, rung.label) : undefined} />
+            ))}
           </div>
-          {spring && justin && !spring.missing && !justin.missing && Number(justin.n) > Number(spring.n) && (
-            <p className="ax-meta">
-              Guest seats can outnumber Spring&apos;s leads. A seat is a confirmed guest; a lead is someone Spring brought in during this window.
-            </p>
-          )}
+          {forum.note && <p className="ax-meta">{forum.note}</p>}
         </section>
       )}
+
+      <FunnelTable table={funnelTable} level={level || "campaign"} setLevel={setLevel || (() => {})}
+                   state={funnelState} />
 
       <div className="ax-row" style={{ gap: 12 }}>
         <Segmented label="Show" value={mode} onChange={setMode}
@@ -136,7 +138,8 @@ export default function Performance({ data, creatives, creativesState, brand, se
                       filtered={rows.filtered.length !== fetched}
                       seatsAvailable={!!creatives?.seats_available}
                       revenueReason={creatives?.revenue_reason}
-                      sort={gsort} onSort={setGsort} openKey={openKey} onOpen={setOpen}
+                      sort={gsort} onSort={setGsort} openKey={openKey}
+                      onOpen={(row) => { setOpen(row); setWhoFocus(null); }}
                       loading={adsLoading} error={mode === "ads" ? creativesState?.error : null}
                       onRetry={creativesState?.retry} />
       ) : (
@@ -176,11 +179,19 @@ export default function Performance({ data, creatives, creativesState, brand, se
                 const on = openKey === (row.external_id || row.id);
                 return (
                   <tr key={row.external_id || row.id} className={`is-link${on ? " is-on" : ""}`}
-                      tabIndex={0} onClick={() => setOpen(row)} onKeyDown={rowKeys(() => setOpen(row))}>
+                      tabIndex={0} onClick={() => { setOpen(row); setWhoFocus(null); }}
+                      onKeyDown={rowKeys(() => { setOpen(row); setWhoFocus(null); })}>
                     {COLS[mode].map((col) => (
                       <td key={col.key} data-label={col.key === "name" ? undefined : col.label}
                           className={col.num ? "num" : col.key === "name" ? "ax-strong ax-cell-title" : "ax-soft"}>
-                        {cell(row, col.key)}
+                        {(col.key === "seat_requests" || col.key === "seats" || col.key === "booked" || col.key === "paid")
+                          && row[col.key] != null ? (
+                          <button type="button" className="ax-link" onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(row);
+                            setWhoFocus(col.key === "seat_requests" ? "leads" : col.key === "seats" ? "seats" : col.key);
+                          }}>{cell(row, col.key)}</button>
+                        ) : cell(row, col.key)}
                         {col.key === "name" && row.fatigue ? <span className="ax-tag">Fatigue</span> : null}
                       </td>
                     ))}
@@ -195,9 +206,60 @@ export default function Performance({ data, creatives, creativesState, brand, se
       )}
 
       {open && (
-        <Drawer title={open.name} onClose={() => setOpen(null)}>
-          <RowDetail row={open} creatives={creatives} level={mode === "ads" ? "ad" : "campaign"} data={data} />
+        <Drawer title={open.name} onClose={() => { setOpen(null); setWhoFocus(null); }}>
+          <RowDetail row={open} creatives={creatives} level={mode === "ads" ? "ad" : "campaign"}
+                     data={data} initialWho={whoFocus} />
         </Drawer>
+      )}
+    </div>
+  );
+}
+
+function WhoFigure({ label, value, k, open, setOpen }) {
+  const shown = value == null ? "—" : num(value);
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <button type="button" className="ax-link" aria-expanded={open === k}
+                onClick={() => setOpen(open === k ? null : k)}>
+          {shown}
+        </button>
+      </dd>
+    </div>
+  );
+}
+
+const WHO_TITLE = {
+  leads: "Who these leads are",
+  booked: "Who booked a call",
+  paid: "Who paid for a seat",
+  seats: "Who holds a seat",
+};
+
+function WhoList({ block, kind }) {
+  const people = block?.people || [];
+  return (
+    <div className="ax-stack" style={{ gap: 8 }}>
+      <div className="ax-label">{WHO_TITLE[kind] || "Who"}</div>
+      {block?.note && <p className="ax-meta">{block.note}</p>}
+      {!people.length && !block?.note && (
+        <p className="ax-meta">No one in GoHighLevel is tied to this.</p>
+      )}
+      {!!people.length && (
+        <div className="ax-stack" style={{ gap: 10, maxHeight: 240, overflowY: "auto" }}>
+          {people.map((p) => (
+            <div key={`${p.email || p.name}-${p.reached}-${p.stage || ""}`} className="ax-stack" style={{ gap: 2 }}>
+              <span className="ax-strong">{p.name || "Unnamed"}</span>
+              <span className="ax-meta">
+                {[p.reached, p.stage, p.tied].filter(Boolean).join(" · ")}
+              </span>
+              {p.url
+                ? <a className="ax-link" href={p.url} target="_blank" rel="noreferrer">Open in GoHighLevel</a>
+                : <span className="ax-meta">No GoHighLevel link on this contact.</span>}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -211,17 +273,24 @@ function blankWhy(label, value, row) {
   return `${label} is not on this row.`;
 }
 
-function RowDetail({ row, creatives, level, data }) {
+function RowDetail({ row, creatives, level, data, initialWho }) {
   const extra = (creatives?.ads || []).find((a) => a.external_id && a.external_id === row.external_id) || {};
-  const view = { ...extra, ...row, thumbnail_url: row.thumbnail_url || extra.thumbnail_url, people: row.people || extra.people || [] };
-  return <RowActions row={view} level={level} data={data} />;
+  const view = {
+    ...extra, ...row,
+    thumbnail_url: row.thumbnail_url || extra.thumbnail_url,
+    people: row.people || extra.people || [],
+    who: row.who || extra.who || null,
+  };
+  return <RowActions row={view} level={level} data={data} initialWho={initialWho} />;
 }
 
-function RowActions({ row, level, data }) {
+function RowActions({ row, level, data, initialWho }) {
   const writes = data.writes || {};
   const [budget, setBudget] = useState(row.daily_budget ?? "");
   const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [whoOpen, setWhoOpen] = useState(initialWho || null);
+  useEffect(() => { setWhoOpen(initialWho || null); }, [row.external_id, initialWho]);
   const paused = String(row.status || "").toUpperCase() === "PAUSED";
 
   async function send(action, params) {
@@ -271,13 +340,17 @@ function RowActions({ row, level, data }) {
       )}
       <dl className="ax-dl">
         <div><dt>Spend</dt><dd>{usd(row.spend)}</dd></div>
-        <div><dt>Leads</dt><dd>{num(row.leads)}</dd></div>
-        <div><dt>Seats</dt><dd>{row.seats == null ? "—" : num(row.seats)}</dd></div>
+        <WhoFigure label="Leads" value={row.leads} k="leads" open={whoOpen} setOpen={setWhoOpen} />
+        <WhoFigure label="Booked call" value={row.who?.booked?.n ?? row.booked} k="booked" open={whoOpen} setOpen={setWhoOpen} />
+        <WhoFigure label="Paid seat" value={row.who?.paid?.n ?? row.paid} k="paid" open={whoOpen} setOpen={setWhoOpen} />
+        <WhoFigure label="Seats" value={row.who ? row.who.seats.people.length : row.seats}
+                   k="seats" open={whoOpen} setOpen={setWhoOpen} />
         <div><dt>CTR</dt><dd>{pct(row.ctr)}</dd></div>
         <div><dt>Daily budget</dt><dd>{usd(row.daily_budget)}</dd></div>
         <div><dt>Frequency</dt><dd>{row.frequency == null ? "—" : Number(row.frequency).toFixed(2)}</dd></div>
         {row.status && <div><dt>Status</dt><dd style={{ fontFamily: "var(--font-text)" }}>{sentenceStatus(row.status)}</dd></div>}
       </dl>
+      {whoOpen && <WhoList block={row.who?.[whoOpen]} kind={whoOpen} />}
       {blanks.map((line) => <p key={line} className="ax-meta">{line}</p>)}
       {(row.people || []).length > 0 && (
         <div>

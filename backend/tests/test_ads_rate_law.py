@@ -100,6 +100,28 @@ def test_leads_resolve_from_the_configured_action_types():
     assert ads.resolve_leads(None, ["lead"]) == 0
 
 
+def test_the_default_lead_list_matches_ads_manager_results_once():
+    """A lead-optimized ad set reports the same conversion as `lead` and again as the
+    pixel or instant-form type. Ads Manager's Results column is the one `lead` figure.
+    Summing the overlapping types is how the page showed 2 when Ads Manager showed 1,
+    and cut cost per lead in half. A list the account already saved is still summed
+    exactly as stored."""
+    one = [
+        {"action_type": "lead", "value": "1"},
+        {"action_type": "offsite_conversion.fb_pixel_lead", "value": "1"},
+        {"action_type": "onsite_conversion.lead_grouped", "value": "0"},
+    ]
+    saved = ["lead", "offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped"]
+    assert ads.DEFAULT_LEAD_ACTIONS == ["lead"]
+    assert ads.counted_leads(one, 2, None) == 1
+    assert ads.counted_leads(one, 2, []) == 1
+    assert ads.counted_leads(one, 2, saved) == 2
+    assert ads.effective_lead_actions(saved) == saved
+    assert ads.effective_lead_actions(None) == ["lead"]
+    assert ads.clean_lead_actions(None) is None
+    assert ads.clean_lead_actions(["Lead", "lead"]) == ["lead"]
+
+
 def test_changing_the_lead_config_re_answers_history_without_a_resync():
     """The reason `actions` is stored WHOLE. Getting the lead definition wrong is normal and
     should cost a settings change, not a 13-month re-pull from Meta."""

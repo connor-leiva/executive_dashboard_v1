@@ -4,11 +4,50 @@ import { API_BASE, patchJSON, postJSON } from "../../api";
 import GroupingRules from "../GroupingRules.jsx";
 import { Banner, Btn, Card, MoneyInput, PageTitle } from "../ui.jsx";
 
+// The Forum's own defaults (The Forum Dallas, Feb 2027). The API sends the same list as
+// forum_funnel.defaults; this copy is only for the offline preview.
+const DEFAULT_FUNNEL = {
+  pipelines: ["01.1 - Forum Main Sales Funnel"],
+  seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
+  seat_request_paths: ["/invitation", "/vip", "/guest-application"],
+  booked_stages: ["Dallas VIP: Call Booked"],
+  booking_calendars: ["Matt Griner"],
+  paid_stages: [],
+  paid_tags: ["forum dallas feb 2027 guest paid"],
+  paid_amount: 997,
+};
+const LIST_KEYS = ["pipelines", "seat_request_stages", "seat_request_paths", "booked_stages",
+  "booking_calendars", "paid_stages", "paid_tags"];
+
+function stagesFrom(cfg) {
+  const out = {};
+  LIST_KEYS.forEach((k) => { out[k] = linesToText(cfg?.[k]); });
+  out.paid_amount = cfg?.paid_amount ?? 997;
+  return out;
+}
+
+function linesToText(list) {
+  return (list || []).join("\n");
+}
+
+function textToLines(text) {
+  return String(text || "").split("\n").map((s) => s.trim()).filter(Boolean);
+}
+
 export default function SettingsScreen({ data, account, onSaved }) {
   const writes = data.writes || {};
+  const counting = data.lead_counting || {};
+  const funnel = data.forum_funnel || {};
+  const funnelDefaults = funnel.defaults || DEFAULT_FUNNEL;
+  const funnelConfig = funnel.config || funnelDefaults;
   const [autopilot, setAutopilot] = useState(writes.autopilot || {});
   const [killed, setKilled] = useState(!!writes.killed);
+  const [leadText, setLeadText] = useState(linesToText(counting.actions || counting.default || ["lead"]));
+  const [leadCustom, setLeadCustom] = useState(!!counting.custom);
+  const [stages, setStages] = useState(() => stagesFrom(funnelConfig));
+  const [funnelCustom, setFunnelCustom] = useState(!!funnel.custom);
   const [msg, setMsg] = useState(null);
+  const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
 
   async function checkAccess() {
@@ -42,6 +81,61 @@ export default function SettingsScreen({ data, account, onSaved }) {
       onSaved?.();
     } catch (e) {
       setMsg(e.message || "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveLeads(actions) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (!API_BASE) {
+        setNotice({ scope: "leads", text: "This preview has no API, so the lead list is not saved." });
+        return;
+      }
+      await patchJSON(`/ads/accounts/${data.account.id}`, { lead_actions: actions });
+      setLeadCustom(actions != null);
+      if (actions == null) setLeadText(linesToText(counting.default || ["lead"]));
+      setNotice({
+        scope: "leads",
+        text: actions == null ? "Meta leads are back to the default." : "Lead counting saved.",
+      });
+      onSaved?.();
+    } catch (e) {
+      setNotice({ scope: "leads", text: e.message || "Could not save lead counting." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function funnelBody() {
+    const body = {};
+    LIST_KEYS.forEach((k) => { body[k] = textToLines(stages[k]); });
+    body.paid_amount = stages.paid_amount === "" ? null : Number(stages.paid_amount);
+    return body;
+  }
+
+  async function saveFunnel(block) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (!API_BASE) {
+        setNotice({ scope: "funnel", text: "This preview has no API, so the funnel settings are not saved." });
+        return;
+      }
+      await patchJSON(`/ads/accounts/${data.account.id}`, { funnel_override: { forum: block } });
+      setFunnelCustom(block != null);
+      if (block == null) {
+        setStages(stagesFrom(funnelDefaults));
+      }
+      setNotice({
+        scope: "funnel",
+        text: block == null ? "Forum funnel is back to the defaults." : "Forum funnel saved.",
+      });
+      onSaved?.();
+    } catch (e) {
+      setNotice({ scope: "funnel", text: e.message || "Could not save the Forum funnel." });
     } finally {
       setBusy(false);
     }
@@ -167,9 +261,64 @@ export default function SettingsScreen({ data, account, onSaved }) {
         </Banner>
       )}
 
+      <Card title="How Meta leads are counted"
+            meta={leadCustom ? "Custom list" : "Default"}
+            foot={<>
+              <Btn disabled={busy} onClick={() => saveLeads(null)}>Use the default</Btn>
+              <Btn primary disabled={busy} onClick={() => saveLeads(textToLines(leadText))}>Save lead counting</Btn>
+            </>}>
+        <p className="ax-text">
+          Ads Manager&apos;s Results number for a lead campaign is the single <code>lead</code> action.
+          Website leads and instant-form leads are that same conversion reported again, so they are
+          not added on top. A list already saved on this account is left as it is.
+        </p>
+        <label className="ax-label" htmlFor="lead-actions">Action types, one per line</label>
+        <textarea id="lead-actions" className="ax-input" value={leadText}
+                  onChange={(e) => setLeadText(e.target.value)} />
+        {notice?.scope === "leads" && <p className="ax-text" role="status">{notice.text}</p>}
+      </Card>
+
+      <Card title="Forum funnel"
+            meta={funnelCustom ? "Custom" : "Defaults"}
+            foot={<>
+              <Btn disabled={busy} onClick={() => saveFunnel(null)}>Use the defaults</Btn>
+              <Btn primary disabled={busy} onClick={() => saveFunnel(funnelBody())}>Save funnel</Btn>
+            </>}>
+        <div className="ax-stack">
+          <p className="ax-text">
+            One entry per line. Stage, pipeline and calendar names match wherever they appear in
+            GoHighLevel, ignoring capitals. Each person is counted once per step, on the day the
+            step happened. Saving re-counts every window; nothing in GoHighLevel changes.
+          </p>
+          <Field label="Pipeline" id="pipelines" value={stages.pipelines}
+                 hint="The stages below count only inside this pipeline."
+                 onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
+          <Field label="Seat request stages" id="seat-stages" value={stages.seat_request_stages}
+                 hint="An opt-in from forummastermind.com/invitation lands here."
+                 onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+          <Field label="Pages that count as a seat request" id="seat-paths" value={stages.seat_request_paths}
+                 onChange={(v) => setStages((s) => ({ ...s, seat_request_paths: v }))} />
+          <Field label="Booked call stages" id="booked-stages" value={stages.booked_stages}
+                 onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
+          <Field label="Booking calendars or team members" id="booking-calendars" value={stages.booking_calendars}
+                 hint="Appointments on a calendar, or with a team member, of this name count as a booked call too. Empty counts every Forum appointment."
+                 onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
+          <Field label="Paid seat stages" id="paid-stages" value={stages.paid_stages}
+                 onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+          <Field label="Paid seat tags" id="paid-tags" value={stages.paid_tags}
+                 hint="A contact with one of these tags is a paid seat, even before the payment syncs."
+                 onChange={(v) => setStages((s) => ({ ...s, paid_tags: v }))} />
+          <label className="ax-label" htmlFor="paid-amount">Paid seat amount (a one-off payment of this amount is a paid seat)</label>
+          <input id="paid-amount" className="ax-input" inputMode="decimal" style={{ maxWidth: 160 }}
+                 value={stages.paid_amount}
+                 onChange={(e) => setStages((s) => ({ ...s, paid_amount: e.target.value }))} />
+          {notice?.scope === "funnel" && <p className="ax-text" role="status">{notice.text}</p>}
+        </div>
+      </Card>
+
       <Card title="About the numbers">
         <p className="ax-text">
-          Meta cost per lead counts Meta lead actions. Spring leads are qualified Forum guests from GoHighLevel. Justin&apos;s guest seats are confirmed seats, which can outnumber Spring&apos;s leads. Revenue is booked only when a payment is matched to an ad.
+          Meta cost per lead uses the lead list above, which matches Ads Manager Results unless this account has its own list. Seat requests are Forum opt-ins from GoHighLevel, including the invitation page. Booked calls and paid seats sit under that, one row per person. A person is tied to an ad by the ad name on their link (utm_term), else the ad set (utm_content) and campaign; anyone who cannot be tied is listed with the reason.
           {syncedText ? ` Last synced ${syncedText}.` : " Not synced yet."}
         </p>
       </Card>
@@ -178,6 +327,16 @@ export default function SettingsScreen({ data, account, onSaved }) {
         <GroupingRules account={account} onSaved={onSaved} />
       </Card>
     </div>
+  );
+}
+
+function Field({ label, id, value, onChange, hint }) {
+  return (
+    <label className="ax-stack" style={{ gap: 6 }} htmlFor={id}>
+      <span className="ax-label">{label}</span>
+      <textarea id={id} className="ax-input" value={value} onChange={(e) => onChange(e.target.value)} />
+      {hint && <span className="ax-meta">{hint}</span>}
+    </label>
   );
 }
 

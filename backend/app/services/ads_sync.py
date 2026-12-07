@@ -26,11 +26,7 @@ from ..config import settings
 from ..integrations import meta_ads as meta
 from ..models import Ad, AdAccount, AdCampaign, AdInsightDaily, Integration
 from ..security import dec
-from .ads import account_today, resolve_leads
-
-# Meta emits several lead-shaped types. This is the default until Phase 0's item 1 measures which
-# ones an account actually produces; it is overridable per account via ad_account.lead_actions.
-DEFAULT_LEAD_ACTIONS = ["lead", "offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped"]
+from .ads import account_today, counted_leads
 
 
 def _dec(v) -> Decimal:
@@ -142,7 +138,7 @@ async def _derive_dimensions(s: AsyncSession, tenant_id, acct: AdAccount,
 
 
 async def _upsert_insights(s: AsyncSession, tenant_id, acct: AdAccount, level: str,
-                           rows: list[dict], lead_actions: list[str]) -> tuple[int, int]:
+                           rows: list[dict], lead_actions: list[str] | None) -> tuple[int, int]:
     """Upsert daily rows. Returns (written, restated).
 
     Restated is counted and reported because it is the signal that Meta moved a number under
@@ -187,7 +183,7 @@ async def _upsert_insights(s: AsyncSession, tenant_id, acct: AdAccount, level: s
         row.frequency = _dec(r["frequency"]) if r.get("frequency") not in (None, "") else None
         row.actions = r.get("actions")
         row.action_values = r.get("action_values")
-        row.leads = resolve_leads(r.get("actions"), lead_actions)
+        row.leads = counted_leads(r.get("actions"), 0, lead_actions)
         pr = r.get("purchase_roas")
         row.purchase_roas = _dec(pr[0].get("value")) if isinstance(pr, list) and pr else None
         row.attribution = "account_default"
@@ -370,7 +366,7 @@ async def sync_meta_ads(s: AsyncSession, tenant_id, integ: Integration) -> dict:
         first_run = acct.backfill_start is None
         span = settings.ADS_BACKFILL_DAYS if first_run else settings.ADS_REFRESH_DAYS
         since = today - dt.timedelta(days=max(1, span) - 1)
-        lead_actions = list(acct.lead_actions or DEFAULT_LEAD_ACTIONS)
+        lead_actions = acct.lead_actions     # raw: None means the default rule, see counted_leads
         step = "starting"
         try:
             # Dimensions FIRST - insight rows carry foreign keys to these - and COMMITTED before
@@ -533,7 +529,7 @@ async def backfill_meta_ads(s: AsyncSession, tenant_id, ad_account_id, since: dt
     if not token:
         return {"error": "no token"}
 
-    lead_actions = list(acct.lead_actions or DEFAULT_LEAD_ACTIONS)
+    lead_actions = acct.lead_actions     # raw: None means the default rule, see counted_leads
     months, cursor, total = [], since, 0
     while cursor <= until:
         nxt = (cursor.replace(day=1) + dt.timedelta(days=32)).replace(day=1)

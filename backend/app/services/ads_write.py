@@ -14,13 +14,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..integrations.meta_ads import MetaError
-from ..integrations.meta_ads_write import FIX_TAGS, PATH_NOTES, graph_post, is_scope_miss, plan_request
+from ..integrations.meta_ads_write import (
+    FIX_TAGS,
+    PATH_NOTES,
+    graph_post,
+    is_scope_miss,
+    plan_request,
+)
 from ..models import Ad, AdAccount, AdCampaign, AdInsightDaily, AdWrite, User
 from ..security import dec
-from .audit import audit
 from . import ads_rules as rules
+from .ads import counted_leads
 from .ads_brand_funnels import seats_by_ad
 from .ads_recommend import DEFAULT_GUARD, clamp_increase, recommend
+from .audit import audit
 from .sync import is_confirmed_seat
 
 RECONNECT = "Reconnect Meta to enable changes"
@@ -279,7 +286,9 @@ async def recommendation_items(s: AsyncSession, account: AdAccount, start, end) 
             MetricRecord.kind == "forum_stage_event", MetricRecord.segment == "vip_guest_seat",
             MetricRecord.occurred_on >= start, MetricRecord.occurred_on <= end))).scalars()
             if is_confirmed_seat((r.meta or {}).get("to_stage"), (r.meta or {}).get("stage_id"))]
-    seat_counts = seats_by_ad(seat_rows, {a.external_id for a in ads.values()})
+    from .ads_brand_funnels import _catalog_from
+    catalog = _catalog_from(ads.values(), camps.values())
+    seat_counts = seats_by_ad(seat_rows, {a.external_id for a in ads.values()}, catalog)
     from .ads import cpl, ctr
     buckets: dict = {}
     for row in insights:
@@ -290,7 +299,7 @@ async def recommendation_items(s: AsyncSession, account: AdAccount, start, end) 
         d["spend"] += float(row.spend or 0)
         d["impressions"] += row.impressions or 0
         d["link_clicks"] += row.inline_link_clicks or 0
-        d["leads"] += row.leads or 0
+        d["leads"] += counted_leads(row.actions, row.leads, account.lead_actions)
     items = []
     adset: dict = {}
     for ad_id, d in buckets.items():
@@ -310,9 +319,12 @@ async def recommendation_items(s: AsyncSession, account: AdAccount, start, end) 
             "budget_external_id": camp.external_id if camp and camp.daily_budget is not None else None,
         }
         verdict = recommend(row, account.thresholds, _guard_for(account, group))
+        from .sync import contact_utms, match_ad
         people = []
         for seat in seat_rows:
-            if str((seat.meta or {}).get("utm_content") or "") != ad.external_id:
+            found = match_ad(contact_utms({"meta": seat.meta or {}}), catalog)
+            content = str((seat.meta or {}).get("utm_content") or "")
+            if found != ad.external_id and content != ad.external_id:
                 continue
             people.append({"name": seat.name, "email": seat.email})
             if len(people) >= 8:

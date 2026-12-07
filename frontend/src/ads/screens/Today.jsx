@@ -89,8 +89,8 @@ export default function Today({ data, onSaved, onBudget }) {
       <PageTitle title="Today" />
       <div className="ax-stats">
         <Stat label="Spent" value={usd(pace.spend)} />
-        <Stat label="Spring leads" value={spring?.missing ? "Not recorded" : num(spring?.n)} />
-        <Stat label="Cost / Spring lead" value={usd(spring?.cost_per)} />
+        <Stat label="Seat requests" value={spring?.missing ? "Not recorded" : num(spring?.n)} />
+        <Stat label="Cost / seat request" value={usd(spring?.cost_per)} />
         <Stat label={`Pace, ${windowPhrase(data.range?.label)}`} value={paceValue}
               color={pace.pace == null ? undefined : paceTone.ink} note={PACE_NOTE[pace.status]} />
       </div>

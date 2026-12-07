@@ -200,6 +200,8 @@ export const screenCss = () => `
   border:1px solid ${C.line}; border-radius:var(--ax-r-sm); background:${C.surface}; color:${C.ink};
   font:400 var(--ax-body)/1 var(--font-text);
   transition:border-color 140ms var(--ax-ease), box-shadow 140ms var(--ax-ease); }
+.adsx textarea.ax-input { height:auto; min-height:88px; padding:8px 10px; resize:vertical;
+  line-height:1.45; }
 .adsx .ax-input::placeholder { color:${C.muted}; }
 .adsx .ax-input:focus-visible { outline:none; border-color:${C.accent};
   box-shadow:0 0 0 3px ${alpha(C.accent, 0.18)}; }

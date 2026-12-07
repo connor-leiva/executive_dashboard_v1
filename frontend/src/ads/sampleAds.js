@@ -55,6 +55,22 @@ const withRates = CAMPAIGNS.map((c) => ({
   cpl: rate(c.spend, c.leads),
 }));
 
+const ghl = (id) => `https://app.gohighlevel.com/v2/location/sample/contacts/detail/${id}`;
+const ada = {
+  name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-12",
+  stage: "Dallas VIP: Opt-In (cart open)", tied: "Ad 120210", utm_content: "120210", url: ghl("ada"),
+};
+withRates[0].who = {
+  leads: {
+    meta: 214,
+    note: "Meta reported 214 leads; 1 matched to a person in GoHighLevel. 1 person has no ad id on the contact, so they cannot be tied to an ad.",
+    people: [ada, { name: "Walk In", reached: "2026-08-18", stage: "VIP Guest: Opt-In", tied: "No ad id on the contact", utm_content: null, url: ghl("walk") }],
+  },
+  seats: { people: [{ ...ada, reached: "2026-08-20", stage: "VIP Guest: Confirmed" }], note: null },
+  booked: { n: 1, people: [{ ...ada, reached: "2026-08-14", stage: "Call booked" }], note: null },
+  paid: { n: 1, people: [{ ...ada, reached: "2026-08-19", stage: "Paid seat" }], note: null },
+};
+
 const sum = (f) => withRates.reduce((a, c) => a + c[f], 0);
 const SPEND = sum("spend");
 const IMPR = sum("impressions");
@@ -77,6 +93,24 @@ export const sampleAdsOverview = {
   connected: true,
   account: { id: "sample", name: "Spring B · Meta", external_id: "act_587749862890426",
              currency: "USD", timezone_name: "America/Denver" },
+  lead_counting: { actions: ["lead"], custom: false, default: ["lead"] },
+  forum_funnel: {
+    custom: false,
+    config: {
+      seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
+      seat_request_paths: ["/vip", "/guest-application", "/invitation"],
+      booked_stages: ["call booked"],
+      paid_stages: [],
+      paid_amount: 997,
+    },
+    defaults: {
+      seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
+      seat_request_paths: ["/vip", "/guest-application", "/invitation"],
+      booked_stages: ["call booked"],
+      paid_stages: [],
+      paid_amount: 997,
+    },
+  },
   range: { start: "2026-11-01", end: "2026-11-11", label: "Month to date", days: 11 },
   scope: { kind: "account", id: null, name: "Spring B · Meta" },
   campaigns_available: [
@@ -205,15 +239,21 @@ export const sampleAdsOverview = {
     forum: {
       title: "Forum VIP",
       spend: 25660,
-      note: "Qualified guests are Spring's VIP page and guest application. A seat is Confirmed or Dallas VIP guest confirmed. Cost per seat and cost per member use Forum spend only.",
+      note: "A seat request is an opt-in from the VIP page, the guest application, or the invitation page. A booked call is a Forum calendar appointment. A paid seat is a succeeded $997 payment. Costs use Forum spend only.",
       rungs: [
         { key: "click", label: "Link clicks", zone: "meta", n: 18940, prev: null, conversion: null, cost_per: 1.35, dated: 18940, undated: 0, people: [] },
         { key: "lead", label: "Leads · Meta", zone: "meta", diagnostic: true, n: 252, prev: 18940, conversion: 1.33, cost_per: 101.8, dated: 252, undated: 0, people: [] },
-        { key: "qualified", label: "Qualified guest lead", zone: "axcion", n: 2, prev: 252, conversion: 0.8, cost_per: 12830, dated: 2, undated: 0, people: [
-          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-12", detail: "VIP Page" },
-          { name: "Grace Hopper", email: "grace@example.com", reached: "2026-08-18", detail: "guest-application" },
+        { key: "qualified", label: "Seat request", zone: "axcion", n: 2, prev: 252, conversion: 0.8, cost_per: 12830, dated: 2, undated: 0, people: [
+          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-12", detail: "VIP Page · ad 120210" },
+          { name: "Grace Hopper", email: "grace@example.com", reached: "2026-08-18", detail: "forummastermind.com/invitation" },
         ] },
-        { key: "seat", label: "VIP guest seat", zone: "axcion", n: 3, prev: 2, conversion: 150, cost_per: 8553, dated: 3, undated: 0, people: [
+        { key: "booked", label: "Booked call", zone: "axcion", n: 1, prev: 2, conversion: 50, cost_per: 25660, dated: 1, undated: 0, people: [
+          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-14", detail: "Calendar · ad 120210" },
+        ] },
+        { key: "paid", label: "Paid seat", zone: "axcion", n: 1, prev: 1, conversion: 100, cost_per: 25660, dated: 1, undated: 0, people: [
+          { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-19", detail: "$997 · ad 120210" },
+        ] },
+        { key: "seat", label: "VIP guest seat", zone: "axcion", n: 3, prev: 1, conversion: 300, cost_per: 8553, dated: 3, undated: 0, people: [
           { name: "Ada Lovelace", email: "ada@example.com", reached: "2026-08-20", detail: "VIP Guest: Confirmed" },
         ] },
         { key: "member", label: "Forum member", zone: "axcion", n: 1, prev: 1, conversion: 100, cost_per: 25660, dated: 1, undated: 0, people: [
@@ -327,8 +367,22 @@ export const sampleAdsCreatives = {
       group: "Forum Dallas", campaign: "Forum Dallas - VIP Guest",
       thumbnail_url: PIC.dallas, spend: 6420, impressions: 448_000, link_clicks: 5_210, leads: 88,
       ctr: rate(5210, 448000, 100), ctr_prior: rate(6400, 448000, 100),
-      frequency: 2.4, fatigue: true, seats: 1, cost_per_seat: 6420,
-      cpl: rate(6420, 88), url_tags: "utm_source=meta&utm_content={{ad.id}}" },
+      frequency: 2.4, fatigue: true, seats: 1, seat_requests: 2, cost_per_seat: 6420,
+      cpl: rate(6420, 88), url_tags: "utm_source=meta&utm_content={{ad.id}}",
+      booked: 1, paid: 1,
+      who: {
+        leads: {
+          meta: 88,
+          note: "Meta reported 88 leads; 2 matched to people in GoHighLevel.",
+          people: [
+            { name: "Ada Lovelace", reached: "2026-08-12", stage: "Dallas VIP: Opt-In (cart open)", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" },
+            { name: "Grace Hopper", reached: "2026-08-18", stage: "VIP Guest: Opt-In", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/grace" },
+          ],
+        },
+        seats: { people: [{ name: "Ada Lovelace", reached: "2026-08-20", stage: "VIP Guest: Confirmed", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" }], note: null },
+        booked: { n: 1, people: [{ name: "Ada Lovelace", reached: "2026-08-14", stage: "Call booked", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" }], note: null },
+        paid: { n: 1, people: [{ name: "Ada Lovelace", reached: "2026-08-19", stage: "Paid seat", tied: "Ad a1", url: "https://app.gohighlevel.com/v2/location/sample/contacts/detail/ada" }], note: null },
+      } },
     { id: "a2", external_id: "a2", name: "KB-Shift-30s-motion", headline: "Ninety days from now",
       group: "beCollective / The Shift", campaign: "KB - The Shift - August2026",
       thumbnail_url: PIC.shift, spend: 5180, impressions: 372_000, link_clicks: 3_640, leads: 51,
@@ -341,7 +395,13 @@ export const sampleAdsCreatives = {
     { id: "a3", external_id: "a3", name: "Event-Research-static-4x5", headline: "What would you call it?",
       group: "Forum Dallas", campaign: "Forum Dallas - VIP Guest",
       thumbnail_url: null, spend: 3110, impressions: 214_000, link_clicks: 1_820, leads: 19,
-      ctr: rate(1820, 214000, 100), cpl: rate(3110, 19), url_tags: "utm_source=meta" },
+      ctr: rate(1820, 214000, 100), cpl: rate(3110, 19), url_tags: "utm_source=meta",
+      who: {
+        leads: { meta: 19, people: [], note: "Meta reported 19 leads; 0 matched to people in GoHighLevel. The link names the ad instead of carrying an ad id, and no contact in this window has this ad's name." },
+        seats: { people: [], note: "No confirmed seat is tied to this ad. The link names the ad instead of carrying an ad id, and no contact in this window has this ad's name." },
+        booked: { n: 0, people: [], note: "No booked call is tied to this ad. The link names the ad instead of carrying an ad id, and no contact in this window has this ad's name." },
+        paid: { n: 0, people: [], note: "No paid seat is tied to this ad. The link names the ad instead of carrying an ad id, and no contact in this window has this ad's name." },
+      } },
     { id: "a4", external_id: "a4", name: "Warm-list-carousel", headline: "You already know",
       group: "Other", campaign: "Retargeting - warm list",
       thumbnail_url: null, spend: 2040, impressions: 96_000, link_clicks: 860, leads: 0,
@@ -421,5 +481,55 @@ export function sampleAdsDrill(stage, label) {
     subtitle: `${rows.length} at this stage · counted where the person was FIRST SEEN in `
               + "this window, wherever the stage landed later",
     columns: cols, rows, note: null,
+  };
+}
+
+/* Offline Forum funnel table, so the Performance table can be looked at in preview. One person is
+   tied to an ad, one only to a campaign, one to nothing, so all three drawer shapes show. */
+export function sampleAdsFunnelTable(level = "campaign") {
+  const people = {
+    p1: { id: "p1", name: "Dana Whitfield", email: "dana@example.com", url: "https://example.test/contact/1",
+          stage: "Dallas VIP: Call Booked", steps: { requests: "2026-12-01", booked: "2026-12-03" },
+          via: { requests: "Dallas VIP: Opt-In (cart open)", booked: "Dallas VIP: Call Booked" },
+          campaign: "Forum Dallas – Guest Seat – Feb 2027", adset: "Dallas – Agents 30-55",
+          ad: "Matt – Testimonial v2", tie: "ad name on the link", why: null,
+          utm: { source: "meta", campaign: "Forum Dallas – Guest Seat – Feb 2027",
+                 content: "Dallas – Agents 30-55", term: "Matt – Testimonial v2" } },
+    p2: { id: "p2", name: "Marcus Alvey", email: "marcus@example.com", url: "https://example.test/contact/2",
+          stage: "Dallas VIP: Opt-In (cart open)", steps: { requests: "2026-12-02", paid: "2026-12-04" },
+          via: { requests: "Dallas VIP: Opt-In (cart open)", paid: "$997 payment" },
+          campaign: "Forum Dallas – Guest Seat – Feb 2027", adset: null, ad: null,
+          tie: "campaign name on the link",
+          why: "No ad in this campaign is named “Matt – Hook v1”. The ad may have been renamed after the link was published.",
+          utm: { source: "meta", campaign: "Forum Dallas – Guest Seat – Feb 2027", term: "Matt – Hook v1" } },
+    p3: { id: "p3", name: "Priya Shah", email: "priya@example.com", url: null,
+          stage: "Dallas VIP: Opt-In (cart open)", steps: { requests: "2026-12-02" },
+          via: { requests: "Dallas VIP: Opt-In (cart open)" }, campaign: null, adset: null, ad: null,
+          tie: null, why: "The GoHighLevel contact has no ad details (no UTMs on the link or the contact).", utm: {} },
+  };
+  const camp = { brand: "Forum VIP", campaign: "Forum Dallas – Guest Seat – Feb 2027", forum: true };
+  const row = (key, name, extra) => ({ key, name, ...camp, ...extra });
+  const tied = level === "ad"
+    ? [row("ad:1", "Matt – Testimonial v2", { adset: "Dallas – Agents 30-55", spend: 412.5, leads: 6, cpl: 68.75,
+        requests: ["p1"], booked: ["p1"], paid: [], counts: { requests: 1, booked: 1, paid: 0 },
+        cost_per: { requests: 412.5, booked: 412.5, paid: null },
+        lead_note: "Meta reported 6 leads; 1 seat request is tied to this row in GoHighLevel." }),
+       row("partial:1", "Ad set and ad not identified", { partial: true, spend: 0, leads: 0, cpl: null,
+        note: people.p2.why, requests: ["p2"], booked: [], paid: ["p2"],
+        counts: { requests: 1, booked: 0, paid: 1 }, cost_per: { requests: null, booked: null, paid: null } })]
+    : [row("campaign:1", level === "brand" ? "Forum VIP" : camp.campaign, { spend: 980, leads: 11, cpl: 89.09,
+        requests: ["p1", "p2"], booked: ["p1"], paid: ["p2"], counts: { requests: 2, booked: 1, paid: 1 },
+        cost_per: { requests: 490, booked: 980, paid: 980 },
+        lead_note: "Meta reported 11 leads; 2 seat requests are tied to this row in GoHighLevel." })];
+  const rows = [...tied, { key: "untied:0", name: "Not tied to an ad", untied: true, forum: true,
+    note: people.p3.why, spend: null, leads: null, cpl: null, requests: ["p3"], booked: [], paid: [],
+    counts: { requests: 1, booked: 0, paid: 0 }, cost_per: { requests: null, booked: null, paid: null },
+    lead_note: `These people opted in, but their GoHighLevel contact cannot be tied to a Meta ad. ${people.p3.why}` }];
+  return {
+    connected: true, level, rows, people, connected_crm: true,
+    range: { start: "2026-12-01", end: "2026-12-07", label: "Dec 1 – 7" },
+    totals: { spend: 980, leads: 11, cpl: 89.09, counts: { requests: 3, booked: 1, paid: 1 },
+              tied: { requests: 2, booked: 1, paid: 1 }, cost_per: { requests: 326.67, booked: 980, paid: 980 } },
+    note: "Sample data. Spend and leads are Meta's; seat requests, booked calls and paid seats are people in GoHighLevel.",
   };
 }

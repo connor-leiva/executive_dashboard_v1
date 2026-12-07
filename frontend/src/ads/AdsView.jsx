@@ -14,7 +14,7 @@ import Today from "./screens/Today.jsx";
 import { sampleAdsDrill } from "./sampleAds.js";
 import { screenCss } from "./screenStyles.js";
 import { Card, ErrorNote, SCREENS, Segmented, Skeleton } from "./ui.jsx";
-import { qs, useAdsAccounts, useAdsCreatives, useAdsOverview, useAdsWrites } from "./useAds.js";
+import { qs, useAdsAccounts, useAdsCreatives, useAdsFunnelTable, useAdsOverview, useAdsWrites } from "./useAds.js";
 
 export default function AdsView({ periodKey }) {
   const [screen, setScreen] = useState("today");
@@ -32,6 +32,9 @@ export default function AdsView({ periodKey }) {
   // a brand's gallery is its own highest spenders, not a slice of the account's.
   const creatives = useAdsCreatives({ account, period, campaign, brand, sort: "spend", limit: 40 });
   const writes = useAdsWrites(data?.account?.id);
+  const [level, setLevel] = useState("campaign");
+  const funnelTable = useAdsFunnelTable({ account, period, campaign, brand, level,
+                                          enabled: screen === "performance" });
 
   // The account's name outlives a reload of its numbers, so the header can keep it on screen
   // while a new period or basis loads. The window label is not kept: it belongs to the request
@@ -63,7 +66,10 @@ export default function AdsView({ periodKey }) {
         stage, label, loading: false, error: null,
         data: {
           title: label, count: rung.n || 0, subtitle: rung.note || `${rung.n} in this window`,
-          columns: ["name", "email", "reached", "detail"], rows: rung.people || [],
+          columns: (rung.people || []).some((p) => p.stage || p.url || p.tied)
+            ? ["name", "reached", "stage", "tied", "url"]
+            : ["name", "email", "reached", "detail"],
+          rows: rung.people || [],
         },
       });
       return;
@@ -151,7 +157,9 @@ export default function AdsView({ periodKey }) {
       {ready && screen === "performance" && (
         <Performance data={data} creatives={creatives.data} brand={brand}
                      creativesState={{ loading: creatives.loading, error: creatives.error, retry: creatives.retry }}
-                     setBrand={setBrand} onDrill={openDrill} />
+                     setBrand={setBrand} onDrill={openDrill}
+                     funnelTable={funnelTable.data} level={level} setLevel={setLevel}
+                     funnelState={{ loading: funnelTable.loading, error: funnelTable.error, retry: funnelTable.retry }} />
       )}
       {ready && screen === "budget" && <Budget data={data} onSaved={retry} />}
       {ready && screen === "activity" && (

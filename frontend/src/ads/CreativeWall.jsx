@@ -33,7 +33,7 @@ function Fig({ label, children }) {
 function Tile({ ad, on, onOpen }) {
   return (
     <button type="button" className={`ax-card ax-tile ax-lift${on ? " is-on" : ""}`}
-            onClick={() => onOpen(ad)}>
+            onClick={() => onOpen?.(ad)}>
       <Thumb src={ad.thumbnail_url} name={ad.name} />
       <span className="ax-tile__text">
         {/* The NAME is the operator's handle on the ad: what they called it in Ads Manager and
@@ -103,7 +103,7 @@ export default function CreativeWall({
       <div className="ax-spread">
         {seatsAvailable
           ? <Segmented label="Order the gallery by" value={sort} onChange={onSort} options={GALLERY_SORTS} />
-          : <span className="ax-meta">Ranked by spend. Seats per ad need utm_content on the ads.</span>}
+          : <span className="ax-meta">Ranked by spend. A seat is tied to an ad by the ad name on the link, or by the ad id when the link has one. A renamed ad keeps the name from the day it was published.</span>}
         <span className="ax-facts ax-meta">
           {seatsAvailable && <span>{SORT_NOTE[sort]}</span>}
           {count && <span>{count}</span>}
