@@ -10,7 +10,7 @@ import datetime as dt
 from sqlalchemy import delete, select
 
 from app.db import SessionLocal
-from app.models import Business, ForumEvent, ForumEventGuest, MetricRecord
+from app.models import Business, ForumEvent, ForumEventGuest, ForumEventWeekly, MetricRecord
 from app.services import forum_event as FE
 from tests.test_forum_event import (  # noqa: F401 - _seeded is the module's autouse seed
     _api, _compute, _contact, _event, _opp, _seeded, _sync, _token,
@@ -150,3 +150,54 @@ def test_the_paid_tag_defaults_to_the_guest_tag_plus_paid():
     assert FE.effective_paid_tags(ev) == [PAID]
     ev.paid_tags = ["VIP Paid"]
     assert FE.effective_paid_tags(ev) == ["vip paid"]
+
+
+async def test_another_event_keeps_its_people_and_last_quarters_weeks_stop_showing(monkeypatch):
+    """Ported from the parallel fix on this branch: an emptied member list must not still say
+    51, last quarter's weekly row must not be this quarter's "was", and a second event's own
+    people are untouched. Nothing is deleted to get there."""
+    tid, eid = await _event(vip_price=997, guest_goal=50)
+    async with SessionLocal() as s:
+        ev = (await s.execute(select(ForumEvent).where(ForumEvent.id == eid))).scalar_one()
+        s.add(ForumEventWeekly(tenant_id=tid, event_id=eid, week_start=dt.date(2026, 9, 21),
+                               guests=31, members_registered=51, converted=0, guests_cum=31))
+        other = ForumEvent(tenant_id=tid, business_id=ev.business_id, name="Q3", slug="q3-2026",
+                           guest_tags=["q3 guest"], member_tags=["q3 member"], is_active=False)
+        s.add(other)
+        await s.flush()
+        s.add(ForumEventGuest(tenant_id=tid, event_id=other.id, contact_id="q3",
+                              kind="guest", name="Q3 Guest"))
+        await s.commit()
+        oid = other.id
+    await _repoint(eid, guest_tags=[DALLAS], member_tags=[], declined_tags=[])
+
+    stale = await _compute(tid, eid)
+    reg = stale["registration"]
+    assert (reg["guests"], reg["room"], reg["members_registered"]) == (0, 0, None)
+    assert stale["revenue"]["ticket_booked"] == 0
+    assert stale["momentum"]["guests"]["was"] in (None, 0)
+
+    await _sync(monkeypatch, eid, tid, [
+        _contact("p1", DALLAS, PAID, name="Paid One"),
+        _contact("p2", DALLAS, PAID, name="Paid Two"),
+        _contact("old", "the forum q4 2026 guest rsvp", name="Old Q4"),
+        _contact("mem", "the forum q4 2026 rsvp", name="Old Member"),
+    ])
+    out = await _compute(tid, eid)
+    reg = out["registration"]
+    assert (reg["guests"], reg["room"], reg["paid"]) == (2, 2, 2)
+    assert reg["members_registered"] is None
+    assert out["revenue"]["ticket_booked"] == 1994
+    async with SessionLocal() as s:
+        other_names = {r.name for r in (await s.execute(select(ForumEventGuest).where(
+            ForumEventGuest.event_id == oid))).scalars()}
+        weeks = (await s.execute(select(ForumEventWeekly).where(
+            ForumEventWeekly.event_id == eid))).scalars().all()
+    assert other_names == {"Q3 Guest"}, "another event keeps its own people"
+    assert any(w.members_registered == 51 for w in weeks), "last quarter's week is kept"
+    assert out["momentum"]["guests"]["now"] == 2
+
+
+def test_internal_keys_never_price_a_member_or_name_a_stage():
+    assert FE.public_price_map({"_roster": "x", "PIF": {"acv": 12000}}) == {"PIF": {"acv": 12000}}
+    assert "_roster" not in FE.effective_stage_map({"_roster": ["x"]})

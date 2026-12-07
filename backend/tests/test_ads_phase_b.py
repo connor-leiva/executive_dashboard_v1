@@ -172,6 +172,7 @@ def test_a_saved_forum_stage_list_replaces_only_the_keys_it_sets():
     assert "forum" not in (cleared or {})
     block = clean_forum_block({"paid_amount": "997"})
     assert block["paid_amount"] == 997
+    assert "forum dallas feb 2027 guest paid" in saved["forum"]["paid_tags"]
 
 
 def test_an_ad_names_who_matched_and_says_when_the_link_has_no_id():

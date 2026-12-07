@@ -100,6 +100,8 @@ def effective_stage_map(stage_map: dict | None) -> dict:
     merged = {k: list(v) for k, v in DEFAULT_STAGE_MAP.items()}
     if isinstance(stage_map, dict):
         for key, val in stage_map.items():
+            if str(key).startswith("_"):
+                continue
             if isinstance(val, str):
                 val = [val]
             if not isinstance(val, list):
@@ -149,6 +151,14 @@ def match_member_tag(tags, member_tags) -> bool:
 def is_comped(tags, comp_match: str | None) -> bool:
     needle = (comp_match or "comp").strip().lower()
     return any(needle in str(t).strip().lower() for t in (tags or []))
+
+
+def public_price_map(raw) -> dict:
+    """The price list without internal keys. A key starting with "_" is never a payment type,
+    so it can never be priced into ARR or shown in the editor."""
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if not str(k).startswith("_")}
 
 
 def _f(x) -> float:
@@ -363,7 +373,7 @@ def _revenue(ev: ForumEvent, guests: list[ForumEventGuest], converted: list[Foru
     if ev.vip_price is not None and payments is not None:
         collected = sum(amt for g in guests if g.contact_id in paid_map
                         for _, amt in (payments.get(g.contact_id) or [])[:1])
-    pm = ev.price_map or {}
+    pm = public_price_map(ev.price_map)
     arr, unpriced = None, 0
     if pm:
         arr = 0.0
@@ -432,7 +442,7 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
 
     # Blended from what we CAN price, so an unpriced member is charged the going rate rather
     # than nothing. None when nothing is priced at all.
-    pm = event.price_map or {}
+    pm = public_price_map(event.price_map)
     priced = [float((pm.get(g.payment_type) or {}).get("acv"))
               for g in converted
               if g.payment_type and (pm.get(g.payment_type) or {}).get("acv") is not None]
@@ -558,7 +568,7 @@ def config_out(ev: ForumEvent) -> dict:
         "guest_goal": ev.guest_goal,
         "member_goal": ev.member_goal,
         "vip_price": float(ev.vip_price) if ev.vip_price is not None else None,
-        "price_map": ev.price_map or {},
+        "price_map": public_price_map(ev.price_map),
         "pace_curve": ev.pace_curve or {},
         "pace_tolerance": float(ev.pace_tolerance) if ev.pace_tolerance is not None else None,
         "is_active": ev.is_active,
