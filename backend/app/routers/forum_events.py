@@ -50,6 +50,32 @@ async def _biz(s: AsyncSession, tenant_id, key: str) -> Business:
     return b
 
 
+def _clean_stage_map(val):
+    """One list of stage-name fragments per sale row. Blank lines are dropped."""
+    if val is None:
+        return None
+    if not isinstance(val, dict):
+        raise HTTPException(400, "Sale stages must be grouped by row")
+    out = {}
+    for key, raw in val.items():
+        if isinstance(raw, str):
+            raw = raw.splitlines()
+        if not isinstance(raw, list):
+            raise HTTPException(400, f"Stages for {key} must be a list")
+        lines = []
+        seen = set()
+        for item in raw:
+            text = " ".join(str(item or "").split())
+            if not text or text.lower() in seen:
+                continue
+            seen.add(text.lower())
+            lines.append(text[:120])
+            if len(lines) > 40:
+                raise HTTPException(400, f"Too many stages for {key}")
+        out[str(key)[:32]] = lines
+    return out
+
+
 def _pdate(v):
     if v in (None, ""):
         return None
@@ -65,6 +91,8 @@ def _apply(ev: ForumEvent, fields: dict) -> None:
     for name, val in fields.items():
         if name in _DATE_FIELDS:
             val = _pdate(val)
+        elif name == "stage_map":
+            val = _clean_stage_map(val)
         elif name in _NUM_FIELDS and val is not None:
             try:
                 val = Decimal(str(val))

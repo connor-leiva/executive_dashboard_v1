@@ -100,6 +100,21 @@ def test_a_won_opportunity_is_converted_even_though_its_text_also_says_nurture()
     assert FE.classify_stage("VIP Guest: Confirmed", None) == "registered"
     assert FE.classify_stage("Sent Contract: Dual - PIF", None) == "deciding"
     assert FE.classify_stage("Something nobody mapped", None) == "uncategorized"
+    # The Dallas stages. Opt-in already contains "opt-in", so the cart stage counts today.
+    # Call booked matches nothing until that row is given a line.
+    assert FE.classify_stage("Dallas VIP: Opt-In (cart open)", None) == "optin"
+    assert FE.classify_stage("VIP Guest: Opt-In", None) == "optin"
+    assert FE.classify_stage("Dallas VIP: Call Booked", None) == "uncategorized"
+    assert FE.classify_stage("Dallas VIP guest hit list", None) == "uncategorized"
+    pointed = {"booked": ["Dallas VIP: Call Booked"], "optin": ["Dallas VIP: Opt-In (cart open)"]}
+    assert FE.classify_stage("Dallas VIP: Call Booked", pointed) == "booked"
+    assert FE.classify_stage("Dallas VIP: Opt-In (cart open)", pointed) == "optin"
+    # A narrower Opt-in line does not also swallow the older VIP Guest stage.
+    assert FE.classify_stage("VIP Guest: Opt-In", pointed) == "uncategorized"
+    # A saved map that never heard of Call booked keeps the older rows.
+    older = {k: list(v) for k, v in FE.DEFAULT_STAGE_MAP.items() if k != "booked"}
+    assert FE.classify_stage("VIP Guest: Confirmed", older) == "registered"
+    assert FE.classify_stage("Dallas VIP: Call Booked", older) == "uncategorized"
 
 
 def test_guests_match_as_substrings_and_members_match_exactly():

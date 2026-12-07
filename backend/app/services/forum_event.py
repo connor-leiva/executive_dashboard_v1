@@ -45,6 +45,7 @@ GROUPS = ("leads", "optin", "registered", "attending", "deciding",
 GROUP_LABELS = {
     "leads": ("Leads", "marketing"),
     "optin": ("Opt-in", "marketing"),
+    "booked": ("Call booked", "setters"),
     "registered": ("VIP guests", "setters"),
     "attending": ("Attending", "setters"),
     "deciding": ("Contract sent", "closers"),
@@ -55,11 +56,15 @@ GROUP_LABELS = {
 }
 # The funnel shown on the tab, in order. `nurture`, `lost` and `uncategorized` are counted but
 # are not steps on the way to a sale, so they are reported beside it rather than inside it.
-FUNNEL_ORDER = ("optin", "registered", "attending", "deciding", "committed", "converted")
+FUNNEL_ORDER = ("optin", "booked", "registered", "attending", "deciding", "committed", "converted")
 
 DEFAULT_STAGE_MAP = {
     "leads": ["leads:"],
     "optin": ["vip page: opt-in", "opt-in", "opt in"],
+    # Empty on purpose. Nothing in the older funnel contains "call booked", so the row
+    # starts at zero and a saved event keeps every count it had. The owner types the
+    # stage, for example "Dallas VIP: Call Booked".
+    "booked": [],
     "registered": ["vip guest: confirmed", "ticket purchased", "purchased"],
     "attending": ["hot nurture: current vip event", "attended"],
     "deciding": ["sent contract"],
@@ -74,7 +79,7 @@ DEFAULT_STAGE_MAP = {
 # than `nurture` — the longest-standing class of bug in stage mapping is a substring matching
 # two groups and the wrong one winning.
 GROUP_ORDER = ("converted", "committed", "deciding", "attending", "registered",
-               "optin", "nurture", "lost", "leads")
+               "booked", "optin", "nurture", "lost", "leads")
 
 # Once confirmed, always a guest: a VIP who converts still counts toward the room, so the
 # registration number does not fall when a sale succeeds.
@@ -83,14 +88,46 @@ _GUEST_GROUPS = ("registered", "attending", "deciding", "committed", "converted"
 _CONFLICT_GROUPS = ("lost", "nurture")
 
 
+def effective_stage_map(stage_map: dict | None) -> dict:
+    """Defaults, with whatever this event has saved laid over the keys it set.
+
+    A missing key keeps the default, so an event saved before Call booked existed
+    does not lose Opt-in or VIP guests. A key that is present, even as an empty
+    list, is what the owner typed.
+    """
+    merged = {k: list(v) for k, v in DEFAULT_STAGE_MAP.items()}
+    if isinstance(stage_map, dict):
+        for key, val in stage_map.items():
+            if isinstance(val, str):
+                val = [val]
+            if not isinstance(val, list):
+                continue
+            lines = []
+            for item in val:
+                text = " ".join(str(item or "").split())
+                if text and text not in lines:
+                    lines.append(text)
+            merged[str(key)] = lines
+    return merged
+
+
 def classify_stage(stage_name: str, stage_map: dict | None) -> str:
-    """Raw GHL stage text → group, through the tenant's map. No stage literal reaches the sync."""
+    """Raw GHL stage text → group. A line matches when the stage name contains it."""
     low = (stage_name or "").lower()
-    smap = stage_map or DEFAULT_STAGE_MAP
+    smap = effective_stage_map(stage_map)
     for g in GROUP_ORDER:
-        if any(sub in low for sub in (smap.get(g) or [])):
+        if any(str(sub).strip().lower() in low for sub in (smap.get(g) or []) if str(sub).strip()):
             return g
     return "uncategorized"
+
+
+def group_of(guest, stage_map: dict | None) -> str:
+    """The group to show now. The stage text is stored; the map is read live, so a
+    settings change moves the sale rows without waiting for the next sync and without
+    rewriting the guest rows."""
+    if getattr(guest, "stage", None):
+        return classify_stage(guest.stage, stage_map)
+    return guest.group or "uncategorized"
 
 
 def match_guest_tag(tags, guest_tags) -> bool:
@@ -222,7 +259,7 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
     guests = [r for r in rows if r.kind == "guest"]
     members = [r for r in rows if r.kind == "member"]
     declined = [r for r in rows if r.kind == "declined"]
-    converted = [g for g in guests if g.group == "converted"]
+    converted = [g for g in guests if group_of(g, event.stage_map) == "converted"]
 
     # The denominator for "how much of the membership is coming". Counted the SAME way the
     # Forum tab counts its own member KPI - kind='member', status='active', scoped to this
@@ -251,12 +288,12 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
               if g.payment_type and (pm.get(g.payment_type) or {}).get("acv") is not None]
     blended = (sum(priced) / len(priced)) if priced else None
 
-    by_group = Counter(g.group for g in guests)
+    by_group = Counter(group_of(g, event.stage_map) for g in guests)
     funnel = [{"key": k, "label": GROUP_LABELS[k][0], "owner": GROUP_LABELS[k][1],
                "count": by_group.get(k, 0)} for k in FUNNEL_ORDER]
 
     without_opp = [g for g in guests if not g.opportunity_id]
-    conflict = [g for g in guests if g.group in _CONFLICT_GROUPS]
+    conflict = [g for g in guests if group_of(g, event.stage_map) in _CONFLICT_GROUPS]
     # NO both_tags here. A contact carrying both tag sets is written ONCE, as a guest, so it can
     # never also appear as a member row - any count derived from the stored rows is structurally
     # zero and would report a lie. The sync knows the overlap because it sees the tags; it logs
@@ -271,7 +308,7 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
                         f"tagged as RSVP'd but parked or lost in the funnel")
     # Only a row that HAS a stage can have an unmapped one. A guest with no opportunity is
     # already reported above; counting them here too warned about the same five people twice.
-    unmapped = sum(1 for g in guests if g.group == "uncategorized" and g.stage)
+    unmapped = sum(1 for g in guests if group_of(g, event.stage_map) == "uncategorized" and g.stage)
     if unmapped:
         warnings.append(f"{unmapped} unmapped stage{'' if unmapped == 1 else 's'}")
     rev = _revenue(event, guests, converted, blended)
@@ -344,7 +381,7 @@ def config_out(ev: ForumEvent) -> dict:
         "venue": ev.venue,
         "default_tz": ev.default_tz,
         "pipeline_match": ev.pipeline_match or [],
-        "stage_map": ev.stage_map or DEFAULT_STAGE_MAP,
+        "stage_map": effective_stage_map(ev.stage_map),
         "guest_tags": ev.guest_tags or [],
         "member_tags": ev.member_tags or [],
         "declined_tags": ev.declined_tags or [],
@@ -591,12 +628,12 @@ _DRILL_TITLES = {
 }
 
 
-def _row(g: ForumEventGuest) -> dict:
+def _row(g: ForumEventGuest, group: str | None = None) -> dict:
     return {
         "name": g.name or "—",
         "kind": g.kind,
         "stage": g.stage or "—",
-        "group": g.group,
+        "group": g.group if group is None else group,
         "comped": g.is_comped,
         "rep": g.rep_email or "—",
         "invited_by": g.invited_by or "—",
@@ -614,12 +651,14 @@ async def drill_event(s: AsyncSession, tenant_id, event: ForumEvent, metric: str
         ForumEventGuest.tenant_id == tenant_id,
         ForumEventGuest.event_id == event.id))).scalars().all()
     guests = [r for r in rows if r.kind == "guest"]
+    smap = event.stage_map
 
     def records(title, subset):
         return {"metric": metric, "type": "records", "title": title,
                 "subtitle": f"{len(subset)} | {event.name}",
                 "count": len(subset), "columns": _COLUMNS,
-                "rows": [_row(g) for g in sorted(subset, key=lambda x: (x.name or "").lower())]}
+                "rows": [_row(g, group_of(g, smap))
+                         for g in sorted(subset, key=lambda x: (x.name or "").lower())]}
 
     title = _DRILL_TITLES.get(metric)
     if metric == "event_guests":
@@ -635,11 +674,11 @@ async def drill_event(s: AsyncSession, tenant_id, event: ForumEvent, metric: str
     if metric == "event_room":
         return records(title, [r for r in rows if r.kind in ("guest", "member")])
     if metric == "event_converted":
-        return records(title, [g for g in guests if g.group == "converted"])
+        return records(title, [g for g in guests if group_of(g, smap) == "converted"])
     if metric == "event_without_opp":
         return records(title, [g for g in guests if not g.opportunity_id])
     if metric == "event_stage_conflict":
-        return records(title, [g for g in guests if g.group in _CONFLICT_GROUPS])
+        return records(title, [g for g in guests if group_of(g, smap) in _CONFLICT_GROUPS])
     if metric == "event_unanswered":
         # These people have no forum_event_guest row BY DEFINITION - not registering is not an
         # event they generate. They come from the member roster instead, minus everyone who
@@ -665,7 +704,7 @@ async def drill_event(s: AsyncSession, tenant_id, event: ForumEvent, metric: str
         g = metric[len("event_group_"):]
         if g in GROUPS:
             label = GROUP_LABELS.get(g, (g.title(), None))[0]
-            return records(label, [x for x in guests if x.group == g])
+            return records(label, [x for x in guests if group_of(x, smap) == g])
     # Unknown, and SAID so. launch.py's drill falls through to a soft "no drill-down defined
     # yet", which turns a typo into a silently empty drawer.
     raise KeyError(metric)

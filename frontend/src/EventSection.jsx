@@ -109,8 +109,31 @@ function Drawer({ businessKey, eventId, metric, onClose, usingSample }) {
 const TAG_HELP = "One per line. Guest tags match as substrings, so “…guest rsvp” also catches " +
                  "“…guest rsvp paid”. Member tags match exactly.";
 
+/* The sale rows, in the order the tab shows them, plus the stages that sit beside the sale.
+   Keys match the server. A blank Call booked box matches nothing, which is how an event
+   saved before this row existed keeps its counts. */
+const STAGE_ROWS = [
+  ["optin", "Opt-in"],
+  ["booked", "Call booked"],
+  ["registered", "VIP guests"],
+  ["attending", "Attending"],
+  ["deciding", "Contract sent"],
+  ["committed", "Payment received"],
+  ["converted", "Members"],
+  ["leads", "Leads"],
+  ["nurture", "Nurture"],
+  ["lost", "Lost"],
+];
+
+function stageText(map) {
+  const out = {};
+  for (const [key] of STAGE_ROWS) out[key] = ((map || {})[key] || []).join("\n");
+  return out;
+}
+
 function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
   const [f, setF] = useState(() => ({ ...cfg }));
+  const [stages, setStages] = useState(() => stageText(cfg.stage_map));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
@@ -131,6 +154,12 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
         vip_price: f.vip_price === "" || f.vip_price == null ? null : Number(f.vip_price),
         guest_tags: f.guest_tags, member_tags: f.member_tags, declined_tags: f.declined_tags,
         pipeline_match: f.pipeline_match, comp_tag_match: f.comp_tag_match,
+        stage_map: {
+          ...(f.stage_map || {}),
+          ...Object.fromEntries(STAGE_ROWS.map(([key]) => [
+            key, stages[key].split("\n").map((x) => x.trim()).filter(Boolean),
+          ])),
+        },
       });
       onSaved?.(); onClose();
     } catch (e) {
@@ -182,6 +211,18 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
           <Field label="Pipelines" help="Substrings of the GHL pipeline name. More than one may feed an event.">
             <textarea rows={2} value={lines(f.pipeline_match)} onChange={toLines("pipeline_match")} />
           </Field>
+          <p className="ev-field-h">
+            The sale rows match stage names. One name per line. A stage counts on that row when
+            its name contains the line, ignoring capitals. Opt-in already matches any stage
+            containing “opt-in”, including Dallas VIP: Opt-In (cart open). Call booked starts
+            empty, so today’s counts stay put until you add a line such as Dallas VIP: Call Booked.
+          </p>
+          {STAGE_ROWS.map(([key, label]) => (
+            <Field key={key} label={`${label} stages`}>
+              <textarea rows={3} aria-label={`${label} stages`} value={stages[key] || ""}
+                        onChange={(e) => setStages((p) => ({ ...p, [key]: e.target.value }))} />
+            </Field>
+          ))}
           <Field label="Comped tag contains" help="A tag containing this marks a guest as comped.">
             <input value={f.comp_tag_match || ""} onChange={set("comp_tag_match")} />
           </Field>

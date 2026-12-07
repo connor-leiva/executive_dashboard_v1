@@ -64,6 +64,7 @@ export default {
   },
   funnel: [
     { key: "optin", label: "Opt-in", owner: "marketing", count: 23 },
+    { key: "booked", label: "Call booked", owner: "setters", count: 0 },
     { key: "registered", label: "VIP guests", owner: "setters", count: 18 },
     { key: "attending", label: "Attending", owner: "setters", count: 0 },
     { key: "deciding", label: "Contract sent", owner: "closers", count: 1 },
