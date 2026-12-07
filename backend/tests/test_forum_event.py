@@ -101,20 +101,23 @@ def test_a_won_opportunity_is_converted_even_though_its_text_also_says_nurture()
     assert FE.classify_stage("Sent Contract: Dual - PIF", None) == "deciding"
     assert FE.classify_stage("Something nobody mapped", None) == "uncategorized"
     # The Dallas stages. Opt-in already contains "opt-in", so the cart stage counts today.
-    # Call booked matches nothing until that row is given a line.
+    # Call booked ships with the line "call booked", which nothing in the older funnel contains,
+    # so the Dallas stage lands on its row without anyone typing it.
     assert FE.classify_stage("Dallas VIP: Opt-In (cart open)", None) == "optin"
     assert FE.classify_stage("VIP Guest: Opt-In", None) == "optin"
-    assert FE.classify_stage("Dallas VIP: Call Booked", None) == "uncategorized"
+    assert FE.classify_stage("Dallas VIP: Call Booked", None) == "booked"
     assert FE.classify_stage("Dallas VIP guest hit list", None) == "uncategorized"
     pointed = {"booked": ["Dallas VIP: Call Booked"], "optin": ["Dallas VIP: Opt-In (cart open)"]}
     assert FE.classify_stage("Dallas VIP: Call Booked", pointed) == "booked"
     assert FE.classify_stage("Dallas VIP: Opt-In (cart open)", pointed) == "optin"
     # A narrower Opt-in line does not also swallow the older VIP Guest stage.
     assert FE.classify_stage("VIP Guest: Opt-In", pointed) == "uncategorized"
-    # A saved map that never heard of Call booked keeps the older rows.
+    # A saved map that never heard of Call booked keeps the older rows, and gets the default
+    # Call booked line. A map that saved Call booked as empty keeps it empty.
     older = {k: list(v) for k, v in FE.DEFAULT_STAGE_MAP.items() if k != "booked"}
     assert FE.classify_stage("VIP Guest: Confirmed", older) == "registered"
-    assert FE.classify_stage("Dallas VIP: Call Booked", older) == "uncategorized"
+    assert FE.classify_stage("Dallas VIP: Call Booked", older) == "booked"
+    assert FE.classify_stage("Dallas VIP: Call Booked", {**older, "booked": []}) == "uncategorized"
 
 
 def test_guests_match_as_substrings_and_members_match_exactly():

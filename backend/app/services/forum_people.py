@@ -440,11 +440,16 @@ async def load_sources(s: AsyncSession, tenant_id, business_id) -> dict:
     # older appointment rows too, which only carry the member's id.
     users = {str((r.meta or {}).get("assigned_user_id")): str((r.meta or {}).get("assigned_user"))
              for r in bookings if (r.meta or {}).get("assigned_user_id") and (r.meta or {}).get("assigned_user")}
-    guest_rows = (await s.execute(select(ForumEventGuest).join(
-        ForumEvent, ForumEvent.id == ForumEventGuest.event_id).where(
-        ForumEventGuest.tenant_id == tenant_id, ForumEvent.business_id == business_id,
-        ForumEvent.is_active.is_(True)))).scalars().all()
-    guests = [_GuestRow(g) for g in guest_rows if getattr(g, "tags", None)]
+    from .forum_event import row_in_scope
+    active = {e.id: e for e in (await s.execute(select(ForumEvent).where(
+        ForumEvent.tenant_id == tenant_id, ForumEvent.business_id == business_id,
+        ForumEvent.is_active.is_(True)))).scalars()}
+    guest_rows = (await s.execute(select(ForumEventGuest).where(
+        ForumEventGuest.tenant_id == tenant_id,
+        ForumEventGuest.event_id.in_(list(active) or [None])))).scalars().all() if active else []
+    # Only rows synced under each event's current tags carry this quarter's paid tags.
+    guests = [_GuestRow(g) for g in guest_rows
+              if getattr(g, "tags", None) and row_in_scope(active[g.event_id], g)]
     return {"events": events, "recruiting": recruiting, "appts": appts, "bookings": bookings,
             "payments": payments, "guests": guests, "users": users}
 

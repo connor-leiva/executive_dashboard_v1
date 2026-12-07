@@ -174,7 +174,7 @@ _FORUM = {"active_members", "forum_roster", "forum_arr", "renewals_due", "new_me
 # the Event tab lives inside the Forum and is gated on the same grant. Without this branch an
 # `event_*` key falls through to the `return "portfolio"` at the bottom, which would make the
 # event drill-downs readable by anyone granted Portfolio.
-_EVENT = {"event_guests", "event_paid", "event_comped", "event_members_registered",
+_EVENT = {"event_guests", "event_paid", "event_unpaid", "event_comped", "event_members_registered",
           "event_declined", "event_room", "event_converted", "event_without_opp",
           "event_stage_conflict", "event_ticket_booked", "event_member_arr",
           "event_unanswered"}

@@ -4486,6 +4486,16 @@ class ForumEvent(Base):
     pace_curve: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     pace_tolerance: Mapped[Decimal] = mapped_column(Numeric(5, 4), default=0.08, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Tags that make a guest a PAID seat. Empty means each guest tag + " paid"
+    # ("forum dallas feb 2027 guest" -> "forum dallas feb 2027 guest paid").
+    paid_tags: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    # What the seat goal counts: "paid" seats (the default) or every tagged "guests".
+    goal_basis: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # When the guest / member / declined tags last changed. Rows synced before it belong to the
+    # old tag set: kept, never shown under this event's numbers (migration 0118).
+    scope_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_sync_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -4533,6 +4543,10 @@ class ForumEventGuest(Base):
     converted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The contact's tags at the last sync (paid-seat tags are read from here), and the event's tag
+    # set the row was synced under. NULL on rows written before migration 0118.
+    tags: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    scope_sig: Mapped[str | None] = mapped_column(String(32), nullable=True)
     __table_args__ = (
         UniqueConstraint("event_id", "contact_id", name="uq_forum_event_guest"),
         Index("ix_forum_event_guest_kind", "event_id", "kind", "group"),
@@ -4557,6 +4571,8 @@ class ForumEventWeekly(Base):
     converted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     guests_cum: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    paid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    scope_sig: Mapped[str | None] = mapped_column(String(32), nullable=True)
     __table_args__ = (
         UniqueConstraint("event_id", "week_start", name="uq_forum_event_week"),
     )
