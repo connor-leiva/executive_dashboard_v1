@@ -9,9 +9,9 @@
    theme.js tokens only. The hero number deliberately disagrees with the funnel row beneath it:
    guests are counted from the RSVP TAG and the funnel counts opportunity STAGES, and the gap is
    people with no sale open — which is the point, so it is labelled rather than reconciled away. */
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { T, alpha, usd } from "./theme.js";
-import { getJSON, putJSON } from "./api.js";
+import { getJSON, postJSON, putJSON } from "./api.js";
 
 /* Every number is a drill target. The context carries the opener so a nested figure can trigger
    it without prop-threading. */
@@ -83,12 +83,13 @@ function Drawer({ businessKey, eventId, metric, onClose, usingSample }) {
               {d.rows?.length > 0 && (
                 <div className="drx-tblwrap">
                   <table className="drx-tbl">
-                    <thead><tr>{["Name", "Stage", "Rep", "Invited by"].map((c) => <th key={c}>{c}</th>)}</tr></thead>
+                    <thead><tr>{["Name", "Stage", "Paid", "Rep", "Invited by"].map((c) => <th key={c}>{c}</th>)}</tr></thead>
                     <tbody>
                       {d.rows.map((r, i) => (
                         <tr key={i}>
                           <td>{r.name}{r.comped ? " · comped" : ""}</td>
                           <td>{r.stage}</td>
+                          <td>{r.paid || "—"}</td>
                           <td>{r.rep}</td>
                           <td>{r.invited_by}</td>
                         </tr>
@@ -110,8 +111,8 @@ const TAG_HELP = "One per line. Guest tags match as substrings, so “…guest r
                  "“…guest rsvp paid”. Member tags match exactly.";
 
 /* The sale rows, in the order the tab shows them, plus the stages that sit beside the sale.
-   Keys match the server. A blank Call booked box matches nothing, which is how an event
-   saved before this row existed keeps its counts. */
+   Keys match the server. Call booked ships with the line "call booked", which nothing in the
+   older funnel contains; a blank box matches nothing. */
 const STAGE_ROWS = [
   ["optin", "Opt-in"],
   ["booked", "Call booked"],
@@ -154,6 +155,7 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
         vip_price: f.vip_price === "" || f.vip_price == null ? null : Number(f.vip_price),
         guest_tags: f.guest_tags, member_tags: f.member_tags, declined_tags: f.declined_tags,
         pipeline_match: f.pipeline_match, comp_tag_match: f.comp_tag_match,
+        paid_tags: f.paid_tags || [], goal_basis: f.goal_basis || "paid",
         stage_map: {
           ...(f.stage_map || {}),
           ...Object.fromEntries(STAGE_ROWS.map(([key]) => [
@@ -196,11 +198,22 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
             <Field label="Selling from"><input type="date" value={f.window_start || ""} onChange={set("window_start")} /></Field>
             <Field label="Selling until"><input type="date" value={f.window_end || ""} onChange={set("window_end")} /></Field>
           </div>
-          <Field label="Guest goal" help="How many VIP guests you are aiming for.">
+          <Field label="Seat goal" help="How many seats you are aiming for, e.g. 50.">
             <input type="number" value={f.guest_goal ?? ""} onChange={set("guest_goal")} />
+          </Field>
+          <Field label="The goal counts" help="Paid seats: a paid tag or a ticket-price payment. All guests: every tagged guest, paid or not.">
+            <select value={f.goal_basis || "paid"} onChange={set("goal_basis")}>
+              <option value="paid">Paid seats</option>
+              <option value="guests">All guests</option>
+            </select>
           </Field>
           <Field label="VIP guest tags" help={TAG_HELP}>
             <textarea rows={2} value={lines(f.guest_tags)} onChange={toLines("guest_tags")} />
+          </Field>
+          <Field label="Paid seat tags"
+                 help={`A guest with one of these tags is a paid seat. Empty means each guest tag + “ paid”${
+                   (f.guest_tags || []).length ? `, e.g. “${String(f.guest_tags[0]).toLowerCase()} paid”` : ""}. A ticket-price payment counts too.`}>
+            <textarea rows={2} value={lines(f.paid_tags)} onChange={toLines("paid_tags")} />
           </Field>
           <Field label="Member registration tags" help="Members attending. Never derived by subtracting guests.">
             <textarea rows={2} value={lines(f.member_tags)} onChange={toLines("member_tags")} />
@@ -214,8 +227,10 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
           <p className="ev-field-h">
             The sale rows match stage names. One name per line. A stage counts on that row when
             its name contains the line, ignoring capitals. Opt-in already matches any stage
-            containing “opt-in”, including Dallas VIP: Opt-In (cart open). Call booked starts
-            empty, so today’s counts stay put until you add a line such as Dallas VIP: Call Booked.
+            containing “opt-in”, including Dallas VIP: Opt-In (cart open), and Call booked
+            matches any stage containing “call booked”, including Dallas VIP: Call Booked.
+            Changing the tags above re-reads GoHighLevel straight away; people from the old
+            tags stop counting at once and are kept, not deleted.
           </p>
           {STAGE_ROWS.map(([key, label]) => (
             <Field key={key} label={`${label} stages`}>
@@ -227,7 +242,7 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
             <input value={f.comp_tag_match || ""} onChange={set("comp_tag_match")} />
           </Field>
           <Field label="VIP ticket price"
-                 help="Optional. Leave empty and every money figure shows a dash — the room count never needs it.">
+                 help="Optional, e.g. 997. A one-off payment of this amount marks a guest as paid. Leave empty and every money figure shows a dash.">
             <input type="number" value={f.vip_price ?? ""} onChange={set("vip_price")} />
           </Field>
           {err && <div className="ev-err">{err}</div>}
@@ -258,6 +273,32 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
   const tone = STATE_TONE[r.state] || STATE_TONE.pending;
   const barPct = Math.min(100, Math.round((r.pct_to_goal || 0) * 100));
   const expectedPct = r.expected_pct == null ? null : Math.min(100, Math.round(r.expected_pct * 100));
+  const sync = data.sync || {};
+  const paidBasis = (r.goal_basis || "guests") === "paid";
+  const tracksMembers = r.members_registered != null;
+  const [refreshNote, setRefreshNote] = useState(null);
+  const reloadRef = useRef(onSaved);
+  reloadRef.current = onSaved;
+  const polls = useRef(0);
+
+  // After the tags change the server re-reads GoHighLevel in the background. Look again every
+  // 15 seconds, at most 20 times, until the new list has landed.
+  useEffect(() => {
+    if (!sync.refreshing || usingSample) { polls.current = 0; return undefined; }
+    if (polls.current >= 20) return undefined;
+    const t = setTimeout(() => { polls.current += 1; reloadRef.current?.(); }, 15000);
+    return () => clearTimeout(t);
+  }, [sync.refreshing, usingSample, data]);
+
+  async function refreshNow() {
+    setRefreshNote("Re-reading GoHighLevel…");
+    try {
+      await postJSON(`/businesses/${businessKey}/events/${ev.id}/refresh`, {});
+      setTimeout(() => { onSaved?.(); setRefreshNote(null); }, 12000);
+    } catch (e) {
+      setRefreshNote(e?.detail || e?.message || "Could not start a refresh.");
+    }
+  }
 
   return (
     <DrillCtx.Provider value={setMetric}>
@@ -317,7 +358,7 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
         .evt .ev-field { display:block; margin-bottom:12px; }
         .evt .ev-field-l { display:block; font-size:12px; font-weight:600;
           color:${T.muted}; margin-bottom:4px; }
-        .evt .ev-field input, .evt .ev-field textarea { width:100%; box-sizing:border-box;
+        .evt .ev-field input, .evt .ev-field textarea, .evt .ev-field select { width:100%; box-sizing:border-box;
           font-family:var(--font-text); font-size:13px; padding:7px 10px; border:1px solid ${T.line};
           border-radius:8px; color:${T.ink}; background:${T.white}; }
         .evt .ev-field-h { display:block; font-size:12px; color:${T.muted}; margin-top:4px; line-height:1.45; }
@@ -360,26 +401,41 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
               {r.days_to_event != null && r.days_to_event >= 0 ? ` · ${r.days_to_event} days out` : ""}
             </div>
           </div>
-          <button className="ev-gear" onClick={() => setSettings(true)}>Settings</button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {canPersist && <button className="ev-gear" onClick={refreshNow}>Refresh from GoHighLevel</button>}
+            <button className="ev-gear" onClick={() => setSettings(true)}>Settings</button>
+          </div>
         </div>
 
-        {data.roster_stale && (
-          <div className="ev-card">
-            <div className="ev-card-h">Recalculating</div>
-            <div className="ev-warn">
-              These settings no longer match the last attendance count, so the previous
-              event&apos;s numbers are hidden until GoHighLevel is read.
-            </div>
+        {(sync.refreshing || refreshNote || sync.error || sync.last_synced_at) && (
+          <div className="ev-note" style={{ marginTop: -6, marginBottom: 12 }}>
+            {sync.refreshing
+              ? "The tags changed. Re-reading GoHighLevel for the new list; people from the earlier tags are no longer counted. "
+              : null}
+            {refreshNote ? `${refreshNote} ` : null}
+            {sync.error ? `Last sync failed: ${sync.error}. ` : null}
+            {sync.last_synced_at
+              ? `Last read from GoHighLevel ${new Date(sync.last_synced_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.`
+              : null}
           </div>
         )}
 
         {/* the hero: are we filling the room */}
         <div className="ev-hero">
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-            <span className="ev-big"><Num metric="event_guests">{r.guests ?? 0}</Num></span>
-            <span className="ev-of">of {r.goal ?? "—"} VIP guests</span>
+            <span className="ev-big">
+              <Num metric={paidBasis ? "event_paid" : "event_guests"}>{paidBasis ? (r.toward_goal ?? r.paid ?? 0) : (r.guests ?? 0)}</Num>
+            </span>
+            <span className="ev-of">of {r.goal ?? "—"} {paidBasis ? "paid seats" : "VIP guests"}</span>
             <span className="ev-pill" style={{ background: tone.bg, color: tone.fg }}>{tone.label}</span>
           </div>
+          {paidBasis && (
+            <div className="ev-when" style={{ marginTop: 6 }}>
+              <Num metric="event_guests">{r.guests ?? 0}</Num> guests tagged ·{" "}
+              <Num metric="event_unpaid">{r.unpaid ?? 0}</Num> not paid yet ·{" "}
+              <Num metric="event_comped">{r.comped ?? 0}</Num> comped
+            </div>
+          )}
           <div className="ev-track">
             <div className="ev-fill" style={{ width: `${barPct}%` }} />
             {expectedPct != null && <div className="ev-exp" style={{ left: `${expectedPct}%` }}
@@ -392,9 +448,11 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
         </div>
 
         <div className="ev-grid">
+          <Stat label="Paid seats" value={r.paid ?? 0} metric="event_paid"
+                sub={r.goal ? `${pct(r.goal ? (r.paid ?? 0) / r.goal : null)} of ${r.goal}` : null} />
           <Stat label="In the room" value={r.room ?? 0} metric="event_room"
-                sub={`${r.guests ?? 0} guests + ${r.members_registered ?? 0} members`} />
-          <Stat label="Members registered" value={r.members_registered ?? 0}
+                sub={tracksMembers ? `${r.guests ?? 0} guests + ${r.members_registered ?? 0} members` : `${r.guests ?? 0} guests · no member tag set`} />
+          {tracksMembers && <Stat label="Members registered" value={r.members_registered ?? 0}
                 metric="event_members_registered"
                 sub={[
                   // Share of the membership, not of the room - "36 of 182" is the question
@@ -403,7 +461,7 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
                   r.members_declined != null
                     ? `${r.members_declined} said no${r.members_declined_pct != null ? ` (${pct(r.members_declined_pct)})` : ""}`
                     : null,
-                ].filter(Boolean).join(" · ")} />
+                ].filter(Boolean).join(" · ")} />}
           {/* The chase list. Neither registered nor declined - people who have not been asked,
               or were asked and never answered. It was only ever visible by subtracting two
               other tiles, which is not visible at all. */}
@@ -414,7 +472,11 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
           )}
           <Stat label="Paid / comped" value={`${r.paid ?? 0} / ${r.comped ?? 0}`} metric="event_paid" />
           <Stat label="Ticket revenue" value={money(rev.ticket_booked)} metric="event_paid"
-                sub={ev.vip_price == null ? "no price set" : `${r.paid ?? 0} × ${usd(ev.vip_price)}`} />
+                sub={ev.vip_price == null ? "no price set" : [
+                  `${r.paid ?? 0} × ${usd(ev.vip_price)}`,
+                  rev.ticket_collected != null ? `${money(rev.ticket_collected)} collected` : null,
+                  rev.seat_goal_revenue != null ? `goal ${money(rev.seat_goal_revenue)}` : null,
+                ].filter(Boolean).join(" · ")} />
         </div>
 
         {(data.warnings || []).length > 0 && (
@@ -466,6 +528,10 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
                 sub={ev.price_map && Object.keys(ev.price_map).length ? null : "no pricing set"} />
           <Stat label="Guests this week" value={data.momentum?.guests?.now ?? 0}
                 sub={data.momentum?.guests?.was != null ? `was ${data.momentum.guests.was}` : null} />
+          {data.momentum?.paid && (
+            <Stat label="Paid seats this week" value={data.momentum.paid.now ?? 0}
+                  sub={data.momentum.paid.was != null ? `was ${data.momentum.paid.was}` : null} />
+          )}
         </div>
 
         <Drawer businessKey={businessKey} eventId={ev.id} metric={metric} usingSample={usingSample}

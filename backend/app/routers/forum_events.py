@@ -14,7 +14,7 @@ import datetime as dt
 import uuid
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,8 +25,7 @@ from ..schemas import ForumEventUpsert
 from ..services import roles
 from ..services.audit import audit
 from ..services.forum_event import (
-    DEFAULT_STAGE_MAP, active_event, compute_event, config_out, drill_event,
-    ensure_event_roster,
+    DEFAULT_STAGE_MAP, active_event, compute_event, config_out, drill_event, resync_event, scope_sig,
 )
 
 router = APIRouter(tags=["forum-events"])
@@ -86,6 +85,21 @@ def _pdate(v):
         raise HTTPException(400, f"Bad date: {v!r}")
 
 
+def _clean_tags(val, label: str):
+    if val is None:
+        return None
+    if isinstance(val, str):
+        val = val.splitlines()
+    if not isinstance(val, list):
+        raise HTTPException(400, f"{label} must be a list")
+    out = []
+    for item in val:
+        text = " ".join(str(item or "").split())
+        if text and text not in out:
+            out.append(text[:120])
+    return out
+
+
 def _apply(ev: ForumEvent, fields: dict) -> None:
     """Coerce in ONE declarative place. A new date field that is not added to `_DATE_FIELDS`
     is stored as a raw string and compares wrong forever — the same trap launches.py documents."""
@@ -94,6 +108,12 @@ def _apply(ev: ForumEvent, fields: dict) -> None:
             val = _pdate(val)
         elif name == "stage_map":
             val = _clean_stage_map(val)
+        elif name == "paid_tags":
+            val = _clean_tags(val, "Paid seat tags")
+        elif name == "goal_basis":
+            val = None if val in (None, "") else str(val).strip().lower()
+            if val not in (None, "paid", "guests"):
+                raise HTTPException(400, "The goal counts either paid seats or guests")
         elif name in _NUM_FIELDS and val is not None:
             try:
                 val = Decimal(str(val))
@@ -141,7 +161,7 @@ async def current_event(key: str, user: User = Depends(current_user),
     ev = await active_event(s, user.tenant_id, b.id)
     if ev is None:
         raise HTTPException(404, "No active event")
-    return await _shown(s, user.tenant_id, ev)
+    return await compute_event(s, user.tenant_id, ev)
 
 
 @router.get("/businesses/{key}/events/{event_id}")
@@ -150,7 +170,7 @@ async def one_event(key: str, event_id: str, user: User = Depends(current_user),
     b = await _biz(s, user.tenant_id, key)
     await assert_tab(user, s, _event_tab(b))
     ev = await _find(s, user.tenant_id, b, event_id)
-    return await _shown(s, user.tenant_id, ev)
+    return await compute_event(s, user.tenant_id, ev)
 
 
 @router.get("/businesses/{key}/events/{event_id}/drill/{metric}")
@@ -162,7 +182,6 @@ async def drill(key: str, event_id: str, metric: str, user: User = Depends(curre
     b = await _biz(s, user.tenant_id, key)
     await assert_tab(user, s, _event_tab(b))
     ev = await _find(s, user.tenant_id, b, event_id)
-    await ensure_event_roster(s, user.tenant_id, ev)
     try:
         return await drill_event(s, user.tenant_id, ev, metric)
     except KeyError:
@@ -187,30 +206,46 @@ async def create_event(key: str, body: ForumEventUpsert,
     audit(s, user.tenant_id, user.id, "forum_event.create", "forum_event", ev.id,
           {"name": ev.name, "slug": ev.slug})
     await s.commit()
-    return await _shown(s, user.tenant_id, ev)
+    return await compute_event(s, user.tenant_id, ev)
 
 
 @router.put("/businesses/{key}/events/{event_id}")
-async def update_event(key: str, event_id: str, body: ForumEventUpsert,
+async def update_event(key: str, event_id: str, body: ForumEventUpsert, background: BackgroundTasks,
                        user: User = Depends(require_role("owner", "admin")),
                        s: AsyncSession = Depends(get_session)):
     """A partial patch. JSON columns are REPLACED whole — the settings drawer merges before it
-    sends, which is how it can render a subset of a map without blanking the rest."""
+    sends, which is how it can render a subset of a map without blanking the rest.
+
+    Changing who is on the list (guest, member or not-attending tags) stamps the time, so the
+    rows synced under the old tags stop counting at once, and re-reads the event from
+    GoHighLevel straight after the response instead of at the next scheduled sync."""
     b = await _biz(s, user.tenant_id, key)
     await assert_tab(user, s, _event_tab(b))
     ev = await _find(s, user.tenant_id, b, event_id)
     fields = body.model_dump(exclude_unset=True)
+    before = (scope_sig(ev), list(ev.pipeline_match or []))
     _apply(ev, fields)
+    scope_moved = scope_sig(ev) != before[0]
+    if scope_moved:
+        ev.scope_changed_at = dt.datetime.now(dt.timezone.utc)
     audit(s, user.tenant_id, user.id, "forum_event.update", "forum_event", ev.id,
-          {"fields": sorted(fields)})
+          {"fields": sorted(fields), "tags_changed": scope_moved})
     await s.commit()
-    return await _shown(s, user.tenant_id, ev)
+    if scope_moved or list(ev.pipeline_match or []) != before[1]:
+        background.add_task(resync_event, user.tenant_id, ev.id)
+    out = await compute_event(s, user.tenant_id, ev)
+    if scope_moved or list(ev.pipeline_match or []) != before[1]:
+        out["sync"] = {**(out.get("sync") or {}), "refreshing": True}
+    return out
 
 
-async def _shown(s: AsyncSession, tenant_id, ev: ForumEvent):
-    """Settings are already saved. Rebuild the roster from the current tags before counting.
-
-    A tag change that only re-reads the old guest rows is how Dallas kept showing Q4.
-    """
-    await ensure_event_roster(s, tenant_id, ev)
-    return await compute_event(s, tenant_id, ev)
+@router.post("/businesses/{key}/events/{event_id}/refresh", status_code=202)
+async def refresh_event(key: str, event_id: str, background: BackgroundTasks,
+                        user: User = Depends(require_role("owner", "admin")),
+                        s: AsyncSession = Depends(get_session)):
+    """Re-read this event from GoHighLevel now. Read-only against GHL."""
+    b = await _biz(s, user.tenant_id, key)
+    await assert_tab(user, s, _event_tab(b))
+    ev = await _find(s, user.tenant_id, b, event_id)
+    background.add_task(resync_event, user.tenant_id, ev.id)
+    return {"queued": True}

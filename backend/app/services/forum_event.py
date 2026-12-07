@@ -25,13 +25,14 @@ absence.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 from collections import Counter
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import ForumEvent, ForumEventGuest, ForumEventWeekly, Integration, MetricRecord
+from ..models import ForumEvent, ForumEventGuest, ForumEventWeekly, MetricRecord
 from .launch import classify_shift_source, curve_expected, days_between
 
 # The vocabulary, declared ONCE. The launch equivalent is spread across five places that have
@@ -62,9 +63,9 @@ FUNNEL_ORDER = ("optin", "booked", "registered", "attending", "deciding", "commi
 DEFAULT_STAGE_MAP = {
     "leads": ["leads:"],
     "optin": ["vip page: opt-in", "opt-in", "opt in"],
-    # "call booked" matches "Dallas VIP: Call Booked" and does not appear in the older
-    # VIP Guest stages, so the row works for Dallas without moving today's confirmed guests.
-    # A saved event that set this key, even to an empty list, keeps what the owner typed.
+    # Nothing in the older funnel contains "call booked", so an older event keeps every count
+    # it had, and "Dallas VIP: Call Booked" lands on the Call booked row without anyone typing
+    # it. An event that saved its own list keeps that list.
     "booked": ["call booked"],
     "registered": ["vip guest: confirmed", "ticket purchased", "purchased"],
     "attending": ["hot nurture: current vip event", "attended"],
@@ -152,41 +153,9 @@ def is_comped(tags, comp_match: str | None) -> bool:
     return any(needle in str(t).strip().lower() for t in (tags or []))
 
 
-# Stored beside the price list so a settings save, which does not send price_map, cannot
-# wipe it. The leading underscore keeps it out of every money figure and out of the editor.
-_ROSTER_KEY = "_roster"
-_STALE_WARNING = ("Recalculating attendance from the new settings. "
-                  "The previous event's counts are hidden until GoHighLevel is read.")
-
-
-def _tag_list(values) -> list[str]:
-    return sorted(" ".join(str(v or "").lower().split()) for v in (values or []) if str(v or "").strip())
-
-
-def roster_fingerprint(event: ForumEvent) -> str:
-    """The tag set the guest rows were built from. A settings change makes a new one."""
-    payload = {
-        "guest": _tag_list(event.guest_tags),
-        "member": _tag_list(event.member_tags),
-        "declined": _tag_list(event.declined_tags),
-        "pipeline": _tag_list(event.pipeline_match),
-        "comp": " ".join(str(event.comp_tag_match or "comp").lower().split()),
-    }
-    return json.dumps(payload, separators=(",", ":"))
-
-
-def roster_is_current(event: ForumEvent) -> bool:
-    stored = (event.price_map or {}).get(_ROSTER_KEY) if isinstance(event.price_map, dict) else None
-    return stored == roster_fingerprint(event)
-
-
-def stamp_roster(event: ForumEvent) -> None:
-    pm = dict(event.price_map or {})
-    pm[_ROSTER_KEY] = roster_fingerprint(event)
-    event.price_map = pm
-
-
 def public_price_map(raw) -> dict:
+    """The price list without internal keys. A key starting with "_" is never a payment type,
+    so it can never be priced into ARR or shown in the editor."""
     if not isinstance(raw, dict):
         return {}
     return {k: v for k, v in raw.items() if not str(k).startswith("_")}
@@ -194,6 +163,126 @@ def public_price_map(raw) -> dict:
 
 def _f(x) -> float:
     return float(x or 0)
+
+
+# ── which rows belong to the event as it is configured NOW ─────────────────────────────────
+def _norm_tags(tags) -> list[str]:
+    return sorted({" ".join(str(t or "").lower().split()) for t in (tags or []) if str(t or "").strip()})
+
+
+def scope_sig(ev: ForumEvent) -> str:
+    """The tag set that decides who is on this event's list. Rows are stamped with it at sync,
+    so editing the tags (Q4 -> Dallas) can never leave the previous set's people counted."""
+    blob = json.dumps([_norm_tags(ev.guest_tags), _norm_tags(ev.member_tags),
+                       _norm_tags(ev.declined_tags)])
+    return hashlib.sha1(blob.encode()).hexdigest()[:16]
+
+
+def _aware(t):
+    if t is None:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def row_in_scope(ev: ForumEvent, row, sig: str | None = None) -> bool:
+    """A stored row counts for the event only if it was synced under the current tag set.
+
+    Rows written before migration 0118 carry no stamp: they count when they were seen after
+    the tags last changed, so an event nobody has re-pointed keeps every row it had."""
+    sig = sig or scope_sig(ev)
+    stamp = getattr(row, "scope_sig", None)
+    if stamp:
+        return stamp == sig
+    changed = _aware(getattr(ev, "scope_changed_at", None))
+    if changed is None:
+        return True
+    seen = _aware(getattr(row, "last_seen_at", None) or getattr(row, "captured_at", None))
+    return seen is not None and seen >= changed
+
+
+def visible(ev: ForumEvent, rows) -> list:
+    sig = scope_sig(ev)
+    return [r for r in rows if row_in_scope(ev, r, sig)]
+
+
+def effective_paid_tags(ev: ForumEvent) -> list[str]:
+    """The tags that make a guest a paid seat. Unset means each guest tag + " paid", which is
+    how The Forum names it: "forum dallas feb 2027 guest" -> "... guest paid"."""
+    saved = _norm_tags(getattr(ev, "paid_tags", None))
+    if saved:
+        return saved
+    return [f"{t} paid" for t in _norm_tags(ev.guest_tags)]
+
+
+def goal_basis(ev: ForumEvent) -> str:
+    return "guests" if (getattr(ev, "goal_basis", None) or "").strip().lower() == "guests" else "paid"
+
+
+def _seat_payment(row, price, since: dt.date | None) -> bool:
+    """A succeeded, unrefunded, one-off charge of the ticket price on or after the window."""
+    if price is None or str(row.status or "").strip().lower() != "succeeded":
+        return False
+    meta = row.meta or {}
+    if meta.get("subscription_id"):
+        return False
+    if since and row.occurred_on and row.occurred_on < since:
+        return False
+    try:
+        net = float(row.amount or 0) - float(meta.get("amount_refunded") or 0)
+    except (TypeError, ValueError):
+        return False
+    return abs(net - float(price)) < 0.02
+
+
+async def seat_payments(s: AsyncSession, tenant_id, ev: ForumEvent) -> dict:
+    """{contact_id or email: [(date, amount), ...]} for ticket-price payments in the window."""
+    if ev.vip_price is None:
+        return {}
+    rows = (await s.execute(select(MetricRecord).where(
+        MetricRecord.tenant_id == tenant_id, MetricRecord.business_id == ev.business_id,
+        MetricRecord.kind == "payment",
+        MetricRecord.source.in_(("ghl", "stripe_legacy"))))).scalars().all()
+    out: dict = {}
+    seen_charges: set = set()
+    for r in rows:
+        if not _seat_payment(r, ev.vip_price, ev.window_start):
+            continue
+        charge = str((r.meta or {}).get("charge_id") or "")
+        if charge and charge in seen_charges:
+            continue
+        if charge:
+            seen_charges.add(charge)
+        net = float(r.amount or 0) - float((r.meta or {}).get("amount_refunded") or 0)
+        for key in (str((r.meta or {}).get("contact_id") or ""), str(r.email or "").strip().lower()):
+            if key:
+                out.setdefault(key, []).append((r.occurred_on, net))
+    return out
+
+
+def paid_seats(ev: ForumEvent, guests, payments: dict) -> dict:
+    """{contact_id: how we know} for every guest who is a PAID seat.
+
+    A paid seat is a guest carrying a paid tag, or one with a ticket-price payment on file.
+    Comped guests are never paid. Rows synced before the tags were stored keep the older rule
+    (every guest who is not comped), so history reads as it always has."""
+    tags = set(effective_paid_tags(ev))
+    out = {}
+    for g in guests:
+        if g.is_comped:
+            continue
+        stored = getattr(g, "tags", None)
+        if stored is None:
+            out[g.contact_id] = "Guest, not comped (synced before paid tags were read)"
+            continue
+        have = set(_norm_tags(stored))
+        paid = payments.get(g.contact_id) or []
+        if have & tags and paid:
+            out[g.contact_id] = f"Paid tag + ${paid[0][1]:,.0f} payment"
+        elif have & tags:
+            out[g.contact_id] = "Paid tag"
+        elif paid:
+            out[g.contact_id] = f"${paid[0][1]:,.0f} payment" + (f" on {paid[0][0].isoformat()}" if paid[0][0] else "")
+    return out
 
 
 async def active_event(s: AsyncSession, tenant_id, business_id,
@@ -220,9 +309,13 @@ async def active_event(s: AsyncSession, tenant_id, business_id,
     return sorted(rows, key=rank)[0]
 
 
-def _registration(ev: ForumEvent, guests: list[ForumEventGuest], today: dt.date) -> dict:
-    """Guests against the goal, and where the pace curve says they should be."""
-    n = len(guests)
+def _registration(ev: ForumEvent, guests: list[ForumEventGuest], today: dt.date,
+                  paid: dict | None = None) -> dict:
+    """Seats against the goal, and where the pace curve says they should be. The goal counts
+    paid seats unless the event says it counts every tagged guest."""
+    paid = paid if paid is not None else {g.contact_id: "" for g in guests if not g.is_comped}
+    basis = goal_basis(ev)
+    n = len(paid) if basis == "paid" else len(guests)
     goal = int(ev.guest_goal or 0)
     dte = days_between(today, ev.starts_on) if ev.starts_on else None
     exp_pct = curve_expected(ev.pace_curve or {}, dte) if ev.pace_curve else None
@@ -242,11 +335,15 @@ def _registration(ev: ForumEvent, guests: list[ForumEventGuest], today: dt.date)
     else:
         state = "onpace"
     ch = Counter(g.channel or "Organic / Existing" for g in guests)
+    comped = sum(1 for g in guests if g.is_comped)
     return {
         "goal": goal or None,
-        "guests": n,
-        "paid": sum(1 for g in guests if not g.is_comped),
-        "comped": sum(1 for g in guests if g.is_comped),
+        "goal_basis": basis,
+        "toward_goal": n,
+        "guests": len(guests),
+        "paid": len(paid),
+        "comped": comped,
+        "unpaid": max(len(guests) - len(paid) - comped, 0),
         "pct_to_goal": round(n / goal, 4) if goal else None,
         "days_to_event": dte,
         "expected": expected,
@@ -261,12 +358,21 @@ def _registration(ev: ForumEvent, guests: list[ForumEventGuest], today: dt.date)
 
 
 def _revenue(ev: ForumEvent, guests: list[ForumEventGuest], converted: list[ForumEventGuest],
-             blended: float | None) -> dict:
+             blended: float | None, paid_map: dict | None = None,
+             payments: dict | None = None) -> dict:
     """Ticket money and membership money, kept apart. Ticket revenue is NOT membership revenue —
     `classify_stream("The Forum VIP Guest Ticket") == "event_tickets"` is already tested, and
-    summing them would inflate the Forum's MRR with one-off ticket sales."""
-    paid = sum(1 for g in guests if not g.is_comped)
+    summing them would inflate the Forum's MRR with one-off ticket sales.
+
+    Booked is paid seats x the ticket price. Collected is the ticket-price payments on file for
+    this event's guests, so a paid tag whose payment has not synced shows as the gap."""
+    paid_map = paid_map if paid_map is not None else {g.contact_id: "" for g in guests if not g.is_comped}
+    paid = len(paid_map)
     ticket = (paid * _f(ev.vip_price)) if ev.vip_price is not None else None
+    collected = None
+    if ev.vip_price is not None and payments is not None:
+        collected = sum(amt for g in guests if g.contact_id in paid_map
+                        for _, amt in (payments.get(g.contact_id) or [])[:1])
     pm = public_price_map(ev.price_map)
     arr, unpriced = None, 0
     if pm:
@@ -283,6 +389,10 @@ def _revenue(ev: ForumEvent, guests: list[ForumEventGuest], converted: list[Foru
             arr += unpriced * blended
     return {
         "ticket_booked": round(ticket, 2) if ticket is not None else None,
+        "ticket_collected": round(collected, 2) if collected is not None else None,
+        "ticket_price": float(ev.vip_price) if ev.vip_price is not None else None,
+        "seat_goal_revenue": (round(_f(ev.vip_price) * int(ev.guest_goal or 0), 2)
+                              if ev.vip_price is not None and ev.guest_goal else None),
         "member_arr": round(arr, 2) if arr is not None else None,
         "member_goal": ev.member_goal,
         "members": len(converted),
@@ -295,17 +405,21 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
     """The whole Event payload. `today` is injectable because every pace figure depends on it
     and a test that cannot move the clock cannot prove a curve."""
     today = today or dt.date.today()
-    # A settings change leaves the previous event's people on this row until GoHighLevel
-    # is read again. Counting them would show last quarter under this quarter's name.
-    stale = not roster_is_current(event)
-    rows = [] if stale else (await s.execute(select(ForumEventGuest).where(
+    stored = (await s.execute(select(ForumEventGuest).where(
         ForumEventGuest.tenant_id == tenant_id,
         ForumEventGuest.event_id == event.id))).scalars().all()
+    # Only the rows synced under the event's CURRENT tags. Rows from an earlier tag set (the Q4
+    # people, after the event was re-pointed at Dallas) are kept in the table and left out here.
+    rows = visible(event, stored)
+    hidden = len(stored) - len(rows)
 
     guests = [r for r in rows if r.kind == "guest"]
     members = [r for r in rows if r.kind == "member"]
     declined = [r for r in rows if r.kind == "declined"]
     converted = [g for g in guests if group_of(g, event.stage_map) == "converted"]
+    payments = await seat_payments(s, tenant_id, event)
+    paid_map = paid_seats(event, guests, payments)
+    has_members = bool(event.member_tags)
 
     # The denominator for "how much of the membership is coming". Counted the SAME way the
     # Forum tab counts its own member KPI - kind='member', status='active', scoped to this
@@ -324,7 +438,7 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
     # subtract two numbers on the tile and wonder. metric_record.external_id IS the contact id
     # (forum.py:103), which is what makes these people nameable rather than merely countable.
     answered = {g.contact_id for g in rows if g.kind in ("member", "declined")}
-    unanswered = [] if stale else [m for m in roster_rows if m.external_id not in answered]
+    unanswered = [m for m in roster_rows if m.external_id not in answered]
 
     # Blended from what we CAN price, so an unpriced member is charged the going rate rather
     # than nothing. None when nothing is priced at all.
@@ -346,8 +460,6 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
     # the number. Putting it on the tab needs a column, not a derivation.
 
     warnings = []
-    if stale:
-        warnings.append(_STALE_WARNING)
     if without_opp:
         warnings.append(f"{len(without_opp)} guest{'' if len(without_opp) == 1 else 's'} "
                         f"with no opportunity in the funnel")
@@ -359,30 +471,42 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
     unmapped = sum(1 for g in guests if group_of(g, event.stage_map) == "uncategorized" and g.stage)
     if unmapped:
         warnings.append(f"{unmapped} unmapped stage{'' if unmapped == 1 else 's'}")
-    rev = _revenue(event, guests, converted, blended)
-    if stale:
-        # A zero here would read as "Dallas sold nothing". The previous total is hidden, not zero.
-        rev = {**rev, "ticket_booked": None, "member_arr": None, "members": None,
-               "unpriced_members": 0}
+    rev = _revenue(event, guests, converted, blended, paid_map, payments)
     if rev["unpriced_members"]:
         warnings.append(f"{rev['unpriced_members']} member"
                         f"{'' if rev['unpriced_members'] == 1 else 's'} priced at blended")
 
-    weeks = (await s.execute(select(ForumEventWeekly).where(
+    all_weeks = (await s.execute(select(ForumEventWeekly).where(
         ForumEventWeekly.event_id == event.id)
-        .order_by(ForumEventWeekly.week_start.desc()).limit(2))).scalars().all()
+        .order_by(ForumEventWeekly.week_start.desc()))).scalars().all()
+    weeks = visible(event, all_weeks)[:2]
     momentum = {
-        "guests": {"now": None if stale else (weeks[0].guests if weeks else 0),
-                   "was": None if stale else (weeks[1].guests if len(weeks) > 1 else None)},
-        "converted": {"now": None if stale else (weeks[0].converted if weeks else 0),
-                      "was": None if stale else (weeks[1].converted if len(weeks) > 1 else None)},
+        "guests": {"now": weeks[0].guests if weeks else 0,
+                   "was": weeks[1].guests if len(weeks) > 1 else None},
+        "paid": {"now": weeks[0].paid if weeks and weeks[0].paid is not None else len(paid_map),
+                 "was": weeks[1].paid if len(weeks) > 1 else None},
+        "converted": {"now": weeks[0].converted if weeks else 0,
+                      "was": weeks[1].converted if len(weeks) > 1 else None},
     }
+    synced = _aware(getattr(event, "last_synced_at", None))
+    changed = _aware(getattr(event, "scope_changed_at", None))
+    sync = {
+        "last_synced_at": synced.isoformat() if synced else None,
+        "error": getattr(event, "last_sync_error", None),
+        # The tags changed and no sync has finished since: the numbers are waiting on GoHighLevel.
+        "refreshing": bool(changed and (synced is None or synced < changed) and not rows),
+        "hidden_rows": hidden,
+    }
+    if hidden:
+        warnings.append(f"{hidden} people from this event's earlier tag set are kept but not counted")
 
     return {
         "event": config_out(event),
         "registration": {
-            **_registration(event, guests, today),
-            "members_registered": len(members),
+            **_registration(event, guests, today, paid_map),
+            "paid_tags": effective_paid_tags(event),
+            # None, not 0, when the event names no member tag: a dash says "not tracked".
+            "members_registered": len(members) if has_members else None,
             # Counted, not None. The sync has been storing these rows all along (kind =
             # "declined"); this field was hardcoded to None, so a tenant who HAD configured the
             # not-attending tag saw the setting take and the figure never appear.
@@ -390,15 +514,11 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
             # Shares of the membership. None rather than 0 on an empty roster - a dash reads as
             # "we do not know how many members there are", a zero reads as "none of them".
             "members_total": roster or None,
-            # No member tag means this event is not asking members. "No answer" would
-            # otherwise be the entire membership, which is last quarter's chase list
-            # with the names rubbed off.
-            "members_unanswered": (None if stale or not roster or not event.member_tags
-                                   else len(unanswered)),
-            "members_unanswered_pct": (None if stale or not roster or not event.member_tags
-                                       else round(len(unanswered) / roster, 4)),
+            "members_unanswered": len(unanswered) if (roster and has_members) else None,
+            "members_unanswered_pct": (round(len(unanswered) / roster, 4)
+                                       if roster and has_members else None),
             "members_registered_pct": (round(len(members) / roster, 4)
-                                       if roster and event.member_tags else None),
+                                       if roster and has_members else None),
             "members_declined_pct": (round(len(declined) / roster, 4)
                                      if roster and event.declined_tags else None),
             # The only figure allowed to add the two populations. A contact carrying both tags
@@ -417,9 +537,9 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
                                    # "no data", a zero reads as "nobody converted".
                                    "rate": round(len(converted) / len(guests), 4) if guests else None}},
         "momentum": momentum,
+        "sync": sync,
         "groups": list(GROUPS),
         "warnings": warnings,
-        "roster_stale": stale,
         "as_of": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
 
@@ -452,6 +572,8 @@ def config_out(ev: ForumEvent) -> dict:
         "pace_curve": ev.pace_curve or {},
         "pace_tolerance": float(ev.pace_tolerance) if ev.pace_tolerance is not None else None,
         "is_active": ev.is_active,
+        "paid_tags": list(getattr(ev, "paid_tags", None) or []),
+        "goal_basis": goal_basis(ev),
     }
 
 
@@ -519,24 +641,8 @@ async def sync_forum_event(s: AsyncSession, tenant_id, event: ForumEvent, token:
     guest_tags = event.guest_tags or []
     member_tags = event.member_tags or []
     declined_tags = event.declined_tags or []
-    # The weekly history belongs to the tag set that built it. A retargeted event
-    # (Q4 tags replaced by Dallas) must not keep last quarter's "was 51".
-    if not roster_is_current(event):
-        await s.execute(delete(ForumEventWeekly).where(
-            ForumEventWeekly.tenant_id == tenant_id,
-            ForumEventWeekly.event_id == event.id))
-        await s.commit()
     if not (guest_tags or member_tags):
-        # Nobody can match. Leaving the previous roster in place is how an emptied
-        # member list still showed 51 people.
-        existing = (await s.execute(select(ForumEventGuest).where(
-            ForumEventGuest.event_id == event.id))).scalars().all()
-        for row in existing:
-            await s.delete(row)
-        stamp_roster(event)
-        await s.commit()
-        return {"skipped": "no tags configured", "untagged": len(existing),
-                "guests": 0, "members": 0, "declined": 0, "new": 0, "both_tags": 0}
+        return {"skipped": "no tags configured"}
 
     contacts = await ghl.get_contacts(token, location_id)
     pipelines = await ghl.get_pipelines(token, location_id)
@@ -566,6 +672,7 @@ async def sync_forum_event(s: AsyncSession, tenant_id, event: ForumEvent, token:
 
     existing = {g.contact_id: g for g in (await s.execute(select(ForumEventGuest).where(
         ForumEventGuest.event_id == event.id))).scalars()}
+    sig = scope_sig(event)
 
     seen, stat = set(), Counter()
     for c in contacts:
@@ -600,6 +707,8 @@ async def sync_forum_event(s: AsyncSession, tenant_id, event: ForumEvent, token:
             existing[cid] = row
             stat["new"] += 1
         row.kind = kind
+        row.tags = [str(t) for t in (tags or [])][:200]
+        row.scope_sig = sig
         row.name = (ghl.contact_name(c) or None)
         row.opportunity_id = str(o.get("id")) if o else None
         row.stage = (stage or None)
@@ -625,24 +734,31 @@ async def sync_forum_event(s: AsyncSession, tenant_id, event: ForumEvent, token:
 
     # A person who lost the tag is no longer registered for THIS event. Removed from this
     # event only - never a blanket delete, which is the whole difference from the snapshot.
+    # A row synced under an EARLIER tag set is not "untagged": it belongs to the event as it
+    # was (the Q4 list before the event was re-pointed at Dallas). It is kept, and left out
+    # of every count by row_in_scope.
     for cid, row in list(existing.items()):
-        if cid not in seen:
-            await s.delete(row)
-            stat["untagged"] += 1
+        if cid in seen:
+            continue
+        if not row_in_scope(event, row, sig):
+            stat["kept_from_earlier_tags"] += 1
+            continue
+        await s.delete(row)
+        stat["untagged"] += 1
 
     await s.flush()
     await _upsert_week(s, tenant_id, event, today)
-    stamp_roster(event)
     await s.commit()
     return {"guests": stat["guest"], "members": stat["member"], "declined": stat["declined"],
-            "new": stat["new"], "untagged": stat["untagged"], "both_tags": stat["both_tags"]}
+            "new": stat["new"], "untagged": stat["untagged"], "both_tags": stat["both_tags"],
+            "kept_from_earlier_tags": stat["kept_from_earlier_tags"]}
 
 
 async def _upsert_week(s: AsyncSession, tenant_id, event: ForumEvent, today: dt.date) -> None:
     """One row per ISO week per event. metric_record cannot hold this - it is current state by
     construction, and momentum is a question about last week."""
-    rows = (await s.execute(select(ForumEventGuest).where(
-        ForumEventGuest.event_id == event.id))).scalars().all()
+    rows = visible(event, (await s.execute(select(ForumEventGuest).where(
+        ForumEventGuest.event_id == event.id))).scalars().all())
     guests = [r for r in rows if r.kind == "guest"]
     wk = _iso_week_start(today)
     week = (await s.execute(select(ForumEventWeekly).where(
@@ -655,46 +771,9 @@ async def _upsert_week(s: AsyncSession, tenant_id, event: ForumEvent, today: dt.
     week.members_registered = sum(1 for r in rows if r.kind == "member")
     week.converted = sum(1 for g in guests if g.group == "converted")
     week.guests_cum = len(guests)
+    week.paid = len(paid_seats(event, guests, await seat_payments(s, tenant_id, event)))
+    week.scope_sig = scope_sig(event)
     week.captured_at = dt.datetime.now(dt.timezone.utc)
-
-
-async def _ghl_credentials(s: AsyncSession, tenant_id, event: ForumEvent) -> tuple[str | None, str | None]:
-    """The token and location already stored for this event's business. Read-only."""
-    from ..security import dec
-
-    integ = (await s.execute(select(Integration).where(
-        Integration.tenant_id == tenant_id,
-        Integration.business_id == event.business_id,
-        Integration.provider == "ghl"))).scalars().first()
-    if integ is None:
-        return None, None
-    cfg = integ.config or {}
-    token = dec(integ.access_token_enc) if integ.access_token_enc else None
-    location_id = cfg.get("location_id") or None
-    if not (token and location_id):
-        return None, None
-    return token, location_id
-
-
-async def ensure_event_roster(s: AsyncSession, tenant_id, event: ForumEvent,
-                              today: dt.date | None = None) -> None:
-    """Rebuild this event's roster when the saved tags no longer match the rows.
-
-    One GoHighLevel read of contacts and opportunities, the same read the nightly
-    sync already does. It does not write to GoHighLevel. When that read cannot run,
-    the previous counts stay hidden and the page says it is recalculating.
-    """
-    if roster_is_current(event):
-        return
-    token, location_id = await _ghl_credentials(s, tenant_id, event)
-    if not (token and location_id):
-        return
-    try:
-        await sync_forum_event(s, tenant_id, event, token, location_id, today=today)
-    except Exception as e:  # noqa: BLE001 — a failed read must show "recalculating", not a 500
-        print(f"[forum_event] roster refresh failed for {event.slug}: {e}", flush=True)
-        await s.rollback()
-        await s.refresh(event)
 
 
 async def sync_events_for_integration(s: AsyncSession, tenant_id, integ) -> int:
@@ -717,13 +796,55 @@ async def sync_events_for_integration(s: AsyncSession, tenant_id, integ) -> int:
         ForumEvent.is_active.is_(True)))).scalars().all()
     n = 0
     for ev in events:
-        try:
-            stat = await sync_forum_event(s, tenant_id, ev, token, location_id)
-            n += (stat.get("guests") or 0) + (stat.get("members") or 0)
-            print(f"[forum_event] {ev.slug}: {stat}", flush=True)
-        except Exception as e:  # noqa: BLE001 - never let one event break the Forum sync
-            print(f"[forum_event] {ev.slug} skipped: {type(e).__name__}: {e}", flush=True)
+        n += await _sync_one(s, tenant_id, ev, token, location_id)
     return n
+
+
+async def _sync_one(s: AsyncSession, tenant_id, ev: ForumEvent, token: str, location_id: str) -> int:
+    """Sync one event and record how it went on the event, so the tab can say so."""
+    eid = ev.id
+    try:
+        stat = await sync_forum_event(s, tenant_id, ev, token, location_id)
+        ev = await s.get(ForumEvent, eid)
+        ev.last_synced_at = dt.datetime.now(dt.timezone.utc)
+        ev.last_sync_error = None
+        await s.commit()
+        print(f"[forum_event] {ev.slug}: {stat}", flush=True)
+        return (stat.get("guests") or 0) + (stat.get("members") or 0)
+    except Exception as e:  # noqa: BLE001 - never let one event break the Forum sync
+        await s.rollback()
+        print(f"[forum_event] {eid} skipped: {type(e).__name__}: {e}", flush=True)
+        try:
+            ev = await s.get(ForumEvent, eid)
+            if ev is not None:
+                ev.last_sync_error = f"{type(e).__name__}: {e}"[:500]
+                await s.commit()
+        except Exception:  # noqa: BLE001
+            await s.rollback()
+        return 0
+
+
+async def resync_event(tenant_id, event_id) -> None:
+    """Re-read one event from GoHighLevel right after its settings change, in its own session.
+    Read-only against GHL. Runs after the response is sent; never raises."""
+    from ..db import SessionLocal
+    from ..models import Integration
+    from ..security import dec
+    try:
+        async with SessionLocal() as s:
+            ev = await s.get(ForumEvent, event_id)
+            if ev is None or ev.tenant_id != tenant_id:
+                return
+            q = select(Integration).where(Integration.tenant_id == tenant_id,
+                                          Integration.provider == "ghl",
+                                          Integration.business_id == ev.business_id)
+            integ = (await s.execute(q.limit(1))).scalar_one_or_none()
+            cfg = (integ.config or {}) if integ is not None else {}
+            if integ is None or not cfg.get("location_id") or not integ.access_token_enc:
+                return
+            await _sync_one(s, tenant_id, ev, dec(integ.access_token_enc), cfg["location_id"])
+    except Exception as e:  # noqa: BLE001
+        print(f"[forum_event] resync {event_id} failed: {type(e).__name__}: {e}", flush=True)
 
 
 # ── drill (FORUM-EVENT-SPEC.md §5) ──────────────────────────────────────────────────────────
@@ -731,7 +852,8 @@ async def sync_events_for_integration(s: AsyncSession, tenant_id, integ) -> int:
 # nobody can act on - and the five RSVPs with no sale open are the whole reason this exists.
 _DRILL_TITLES = {
     "event_guests": "VIP guests",
-    "event_paid": "VIP guests who paid",
+    "event_paid": "Paid seats",
+    "event_unpaid": "Guests who have not paid",
     "event_comped": "Comped guests",
     "event_members_registered": "Members registered",
     "event_declined": "Members not attending",
@@ -743,9 +865,10 @@ _DRILL_TITLES = {
 }
 
 
-def _row(g: ForumEventGuest, group: str | None = None) -> dict:
+def _row(g: ForumEventGuest, group: str | None = None, paid: str | None = None) -> dict:
     return {
         "name": g.name or "—",
+        "paid": paid or "—",
         "kind": g.kind,
         "stage": g.stage or "—",
         "group": g.group if group is None else group,
@@ -756,38 +879,34 @@ def _row(g: ForumEventGuest, group: str | None = None) -> dict:
     }
 
 
-_COLUMNS = ["name", "kind", "stage", "group", "comped", "rep", "invited_by", "payment"]
+_COLUMNS = ["name", "kind", "stage", "group", "paid", "comped", "rep", "invited_by", "payment"]
 
 
 async def drill_event(s: AsyncSession, tenant_id, event: ForumEvent, metric: str) -> dict:
     """The people behind one figure. Two shapes only - `records` and `calc` - so the existing
     drawer renders it with no new component."""
-    title = _DRILL_TITLES.get(metric)
-    if not roster_is_current(event):
-        # An unknown metric still 404s. A known one shows nobody, not last quarter's people.
-        if title is None:
-            raise KeyError(metric)
-        return {"metric": metric, "type": "records", "title": title,
-                "subtitle": "Recalculating from the new settings",
-                "count": 0, "columns": _COLUMNS, "rows": []}
-    rows = (await s.execute(select(ForumEventGuest).where(
+    rows = visible(event, (await s.execute(select(ForumEventGuest).where(
         ForumEventGuest.tenant_id == tenant_id,
-        ForumEventGuest.event_id == event.id))).scalars().all()
+        ForumEventGuest.event_id == event.id))).scalars().all())
     guests = [r for r in rows if r.kind == "guest"]
     smap = event.stage_map
+    paid_map = paid_seats(event, guests, await seat_payments(s, tenant_id, event))
 
     def records(title, subset):
         return {"metric": metric, "type": "records", "title": title,
                 "subtitle": f"{len(subset)} | {event.name}",
                 "count": len(subset), "columns": _COLUMNS,
-                "rows": [_row(g, group_of(g, smap))
+                "rows": [_row(g, group_of(g, smap), paid_map.get(g.contact_id))
                          for g in sorted(subset, key=lambda x: (x.name or "").lower())]}
 
     title = _DRILL_TITLES.get(metric)
     if metric == "event_guests":
         return records(title, guests)
     if metric == "event_paid":
-        return records(title, [g for g in guests if not g.is_comped])
+        return records(title, [g for g in guests if g.contact_id in paid_map])
+    if metric == "event_unpaid":
+        return records(title, [g for g in guests
+                               if g.contact_id not in paid_map and not g.is_comped])
     if metric == "event_comped":
         return records(title, [g for g in guests if g.is_comped])
     if metric == "event_members_registered":

@@ -670,3 +670,5 @@ class ForumEventUpsert(BaseModel):
     pace_curve: dict | None = None
     pace_tolerance: float | None = None
     is_active: bool | None = None
+    paid_tags: list | None = None
+    goal_basis: str | None = None
