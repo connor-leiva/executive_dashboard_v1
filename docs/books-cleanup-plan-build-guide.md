@@ -1736,6 +1736,62 @@ while building.
 
 ### Phase 9
 
+- **Commit:** the squash of PR #67 on `main`.
+- **What changed:** The six steps photographed at 1680, 1440 and 1280 with the states the guide lists, §9.5 run
+  on each, and a keyboard-only pass. The pass found three things, fixed here: a number field could take focus
+  back (`controls.jsx` `Field`), the lock question dropped focus (`Lock.jsx`), and the last step never became
+  the current one (`useRail.js`). A jump now carries focus to its step (`jumpTo`, `PlanStep`).
+  `BOOKS-CLEANUP.md` describes the three API changes of §7 and points its file table at
+  `frontend/src/cleanup/plan/` (§7.4).
+- **§9.5, as measured** (headless Chromium, the invented Club workspace):
+  1. **Line up.** Step 5's five setting fields share one left and one right edge (650 and 800 at 1440), and its
+     six line amounts share another (945 and 1095). The same holds at 1680 and 1280.
+  2. **Squint.** The only saturated fills on the page are the three plan colours, and the plan picked covers
+     the most (its dot, chip, card and bar). The dark bands are the only other strong tone.
+  3. **Greyscale.** Steps 2 and 4 photographed in greyscale: the members bar's three segments differ in tone,
+     the one still to find is hatched, and each carries its number and legend; the dollar bar's dark share sits
+     between the lighter costs and rest, each part named.
+  4. **Tab through.** 335 stops from "The plan's first month" to "Lock the Floor plan". Every one shows the 2px
+     ring, and none goes back to an earlier step (top, strip or rail, then steps 1 to 6 in order).
+  5. **Light text.** Of about 715 pieces of text on a light ground, none is lighter than `L.bodyDim`.
+  6. **The table.** At 1440 (and 1680) twelve months and "The year" fit: the table needs 1,096 px and has 1,096.
+     At 1280 it needs 1,068 in a 936 px box, scrolls inside the box, and the first column stays at the box's left
+     edge while it does. The page itself never scrolls sideways at any of the three widths, for an owner or a
+     reader.
+  7. **The strip.** One row, 49 px high, at 1440 and at 1280 (the rail replaces it at 1680). A jump to steps 1
+     to 5 lands the step's header at 66 px, clear of the strip's bottom edge at 49; step 6 is the last thing on
+     the page and lands lower, still clear. The step jumped to is marked current each time.
+- **Keyboard only.** From the period control to the lock button with Tab alone. Enter on "Lock the Floor plan"
+  moves focus to the question "Lock the Floor plan as the budget?"; Tab reaches "Not yet", Enter backs out and
+  focus returns to the lock button; nothing was locked. Enter on a figure in step 4 opens how it was worked
+  out, Escape shuts it. Enter on a step in the strip moves focus to that step, and the next Tab is its first
+  control, so step 4's 232 figures can be passed over. A milestone dot's arrow keys were measured in Phase 7.
+- **Reading only:** at all three widths, no input, no select and no handle on the page, the sentence "Only an
+  owner or admin changes the plan." at its foot, and no write sent.
+- `pytest tests/test_books_cleanup_plan.py`: 36 passed. 47 node tests pass. C1, C2, C4, C5, C6: 0. C3 lists only
+  `controls.jsx`. C9 holds. `build:dashboard` passes.
+- **Screenshots:** `docs/books-cleanup-plan-shots/final-{1680,1440,1280}-step{1..6}.png`,
+  `final-{1680,1440,1280}-reading.png`, `final-1440-page.png`, `final-1440-whatif.png`,
+  `final-1440-explained.png`, `final-1440-quarter-folded.png`, `final-1440-groups-closed.png`,
+  `final-1440-lock-confirm.png`, `final-1440-step{2,4}-greyscale.png`.
+- **Fixed from what the pass showed:**
+  - **A number field could take focus back.** It selects its contents one frame after it is focused, and in
+    Chromium `select()` also focuses. Tabbing on within that frame put focus back in the field, and a fast
+    keyboard could circle between two fields. It now selects only while it still has focus.
+  - **The lock question dropped focus.** The button that asks is replaced by the question, so focus fell to the
+    page. The question now takes focus, "Not yet" hands it back to the button that asked, and after a lock or a
+    clear it returns to the lock button.
+  - **Step 6 never became current.** It is short and last, so it cannot reach the band the scroll is read
+    from, and the strip marked step 5 after a jump to 6. A step jumped to now stays current until the person
+    scrolls or presses a key.
+- **Decided while building:**
+  - **A jump carries focus to its step** (the section holds it, with the ring when it came from the keyboard).
+    This is the way past step 4's table; the figures stay one Tab stop each, as §6.7 has them, and were not
+    turned into a grid with arrow keys.
+  - **The extra states are photographed at 1440**; What if is also in Phase 8's shots at all three widths.
+  - **§9.5's prototype comparison** was made phase by phase against `docs/Books Cleanup Plan v1.dc.html`; the
+    differences kept on purpose are the decisions recorded under each phase above.
+
 ---
 
 ## Appendix A. Checks

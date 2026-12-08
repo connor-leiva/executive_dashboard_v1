@@ -1,7 +1,7 @@
 /* Books Cleanup · Plan -- what the rail and the step strip both show: the six steps with a line that reads the plan
    back, which step is current, the plan picked with its server figures, and the save state. One hook feeds both
    drawings (Rail.jsx, StepStrip.jsx), so they cannot disagree (build guide §5.2). Nothing here computes a figure. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { money } from "../kit.jsx";
 import { jumpTo } from "./controls.jsx";
 import { listOf, num } from "./format.js";
@@ -17,6 +17,15 @@ export const changedCount = (p) =>
 
 export function useRail({ p, pick, setPick, save }) {
   const [current, setCurrent] = useState(1);
+  // A step somebody jumped to stays the current one until they scroll on their own: the last step is short, and can
+  // never reach the band the scroll is read from.
+  const held = useRef(false);
+  useEffect(() => {
+    const free = () => { held.current = false; };
+    const opts = { passive: true };
+    ["wheel", "touchmove", "keydown"].forEach((t) => window.addEventListener(t, free, opts));
+    return () => ["wheel", "touchmove", "keydown"].forEach((t) => window.removeEventListener(t, free, opts));
+  }, []);
   // The current step follows the scroll: whichever section crosses a band near the top of the window.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return undefined;
@@ -24,7 +33,7 @@ export function useRail({ p, pick, setPick, save }) {
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => seen.set(e.target.id, e.isIntersecting));
       const first = [1, 2, 3, 4, 5, 6].find((n) => seen.get(`s${n}`));
-      if (first) setCurrent(first);
+      if (first && !held.current) setCurrent(first);
     }, { rootMargin: "-15% 0px -70% 0px" });
     [1, 2, 3, 4, 5, 6].forEach((n) => { const el = document.getElementById(`s${n}`); if (el) io.observe(el); });
     return () => io.disconnect();
@@ -41,7 +50,7 @@ export function useRail({ p, pick, setPick, save }) {
   ];
   const steps = STEP_NAMES.map((name, i) => ({
     n: i + 1, name, sum: sums[i], href: `#s${i + 1}`, current: current === i + 1,
-    go: () => { setCurrent(i + 1); jumpTo(`s${i + 1}`); },
+    go: () => { held.current = true; setCurrent(i + 1); jumpTo(`s${i + 1}`); },
   }));
   // the save state, in the page's words
   const busy = !!save?.busy, error = save?.error || null;
