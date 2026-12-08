@@ -14,7 +14,7 @@ function grains(start, n) {
   return {
     month: { rows: keys.map((k) => ({ key: k, label: `${MON[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}` })) },
     quarter: { rows: uniq(quarterOf).map((k) => ({ key: k, label: `Q${k.slice(-1)} ${k.slice(0, 4)}` })) },
-    year: { rows: uniq((k) => k.slice(0, 4)).map((k) => ({ key: k, label: k })) },
+    year: { rows: uniq((k) => k.slice(0, 4)).map((k) => ({ key: k, label: k, months: keys.filter((x) => x.startsWith(k)).length })) },
   };
 }
 const labels = (c) => c.cols.map((x) => x.label);
@@ -65,9 +65,10 @@ test("a preset forgets the quarters folded by hand", () => {
   assert.equal(START.closed["2027-Q1"], undefined);
 });
 
-test("the Year preset is the last column alone, and a quarter pressed from it goes back to months", () => {
+test("the Year preset is each calendar year and then the total, and a quarter pressed from it goes back to months", () => {
   const c = columns(grains("2027-01", 12), preset("year"));
-  assert.deepEqual(labels(c), ["The year"]);
+  assert.deepEqual(labels(c), ["2027", "The year"]);
+  assert.deepEqual([c.cols[0].grain, c.cols[0].at, c.cols[0].months], ["year", 0, 12]);
   assert.deepEqual(c.quarters, []);
   assert.equal(c.yearOnly, true);
   assert.deepEqual(c.pressed, { months: false, quarters: false, year: true });
@@ -100,7 +101,7 @@ test("a one-month period", () => {
   assert.deepEqual(labels(columns(g, preset("quarters"))), ["May", "Total"]);
   assert.equal(columns(g, preset("quarters")).cols[0].kind, "quarter");
   assert.deepEqual(columns(g, START).quarters.map((q) => [q.label, q.span]), [["Q2", 1]]);
-  assert.deepEqual(labels(columns(g, preset("year"))), ["Total"]);
+  assert.deepEqual(labels(columns(g, preset("year"))), ["2027", "Total"]);
 });
 
 test("no rows yet draws the last column and nothing else", () => {
