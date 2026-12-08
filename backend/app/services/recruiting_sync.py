@@ -32,6 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..integrations import ghl
+from . import sms_compliance
 from ..models import (
     Integration, RecruitingActivity, RecruitingAppointment, RecruitingCandidate,
     RecruitingSeat, RecruitingStageEvent,
@@ -170,6 +171,7 @@ async def sync_ghl_recruiting(s: AsyncSession, tenant_id: uuid.UUID, integ: Inte
     groups = cfg.get("recruiting_stage_groups") or []
     gci_field = cfg.get("gci_field_id")
     brokerage_field = cfg.get("brokerage_field_id")
+    consent_tag = (cfg.get("sms_consent_tag") or "").strip().lower()
     now = dt.datetime.now(dt.timezone.utc)
     touched = 0
 
@@ -237,6 +239,8 @@ async def sync_ghl_recruiting(s: AsyncSession, tenant_id: uuid.UUID, integ: Inte
         row.created_at_src = _dtm(opp.get("createdAt")) or row.created_at_src
         row.updated_at_src = _dtm(opp.get("updatedAt"))
         row.dnd = _dnd(contact)
+        row.sms_zones = sms_compliance.evidence_zones(contact.get("phone"), contact.get("state"))
+        _apply_sms_consent(row, contact, consent_tag, now)
         row.source_url = _trunc(ghl.contact_url(location_id, row.contact_id) if row.contact_id
                                 else None, _LEN["source_url"])
         row.synced_at = now
@@ -308,6 +312,22 @@ async def sync_ghl_recruiting(s: AsyncSession, tenant_id: uuid.UUID, integ: Inte
 
     await s.commit()
     return touched
+
+
+def _apply_sms_consent(row, contact: dict, tag: str, now: dt.datetime) -> None:
+    """Recorded consent to texts mirrors the workspace's consent tag in GHL (§5.5).
+
+    GHL is where consent is captured (a form, a survey, a person ticking it) and withdrawn, so
+    Axcion records it while the contact carries `sms_consent_tag` and drops it when the tag is
+    gone. The time is when the sync first saw the tag, which is the most this can honestly say.
+    With no tag configured nothing is recorded, and every text is refused.
+    """
+    tags = {str(x).strip().lower() for x in (contact.get("tags") or []) if x}
+    if tag and tag in tags:
+        if row.sms_consent_at is None:
+            row.sms_consent_at, row.sms_consent_source = now, f"ghl_tag:{tag}"[:120]
+    elif (row.sms_consent_source or "").startswith("ghl_tag:"):
+        row.sms_consent_at, row.sms_consent_source = None, None
 
 
 def _dnd(contact: dict) -> dict:

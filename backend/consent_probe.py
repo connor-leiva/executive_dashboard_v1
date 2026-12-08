@@ -1,10 +1,9 @@
 """TCPA consent probe — Spring B GHL (READ-ONLY, one-off forensic tool).
 
 WHY THIS EXISTS
-    Spring wants to SMS ~15k contacts for the Shift webinar. There is a prior
-    TCPA suit, and no workflow was ever built to route opt-in from a form/survey
-    into a contact custom field — so consent, if it exists, lives ONLY inside the
-    Forms/Surveys *submission* records. This script answers two questions:
+    No workflow routes opt-in from a form/survey into a contact custom field, so
+    SMS consent, if it exists, lives ONLY inside the Forms/Surveys *submission*
+    records. This script answers two questions:
 
       1. DISCOVERY  — "Is there any field at the SUBMISSION level that tracks
                        consent?"  It dumps the full field landscape of every

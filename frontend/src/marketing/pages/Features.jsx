@@ -76,8 +76,9 @@ export default function Features() {
         <p style={label}>Sources</p>
         <h2 style={{ ...h1Type, marginTop: 14, maxWidth: 520 }}>What it reads from</h2>
         <p style={{ ...body, marginTop: 16, maxWidth: 560 }}>
-          Every connection is read-only. Axcion pulls data and never writes it back, so your
-          books and your CRM stay the source of truth.
+          Connections are read-only by default. Axcion never writes to your books, so they stay
+          the source of truth; the only writes are the ad changes and recruiting messages a
+          workspace switches on.
         </p>
         <div className="acu-sources" style={{ background: NEUTRAL[100], border: `1px solid ${NEUTRAL[100]}`, borderRadius: 14, overflow: "hidden", marginTop: 32 }}>
           {SOURCES.map((s) => (

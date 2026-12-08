@@ -117,7 +117,7 @@ export default function Pricing() {
 
         <p style={{ ...body, fontSize: 13.5, color: NEUTRAL[500], marginTop: 24 }}>
           Every plan includes all source connections, drill-down on every number, and read-only
-          access to your systems. We do not charge for the data you already own.
+          access to your books. We do not charge for the data you already own.
         </p>
       </Section>
 
