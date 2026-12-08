@@ -196,6 +196,36 @@ def test_the_take_as_a_whole_percent_of_the_target():
     assert cp.summarize(plan({**SAVED, "target": 0}), "floor", "Floor")["pct_of_target"] == 0
 
 
+def test_each_line_summed_over_the_period_and_over_or_short():
+    s = cp.summarize(plan({**SAVED, "target": 60_000}), "floor", "Floor")
+    months, quarters = s["grains"]["month"], s["grains"]["quarter"]
+    # every line's total is its twelve months added up, and the lines are all there
+    assert set(s["line_totals"]) == set(months["lines"]) == set(s["rev_lines"] + s["cost_lines"])
+    for x, v in s["line_totals"].items():
+        assert v == pytest.approx(sum(months["lines"][x]), abs=0.05)
+    # by hand: 90 members at $1,200 is $108,000 of dues; $5 a member a month is 5 x 90 x 12; staff is $550 a month;
+    # advertising is $100 for each of the 88.33 new members (80.08 in January, 0.75 a month after)
+    assert s["line_totals"]["Membership dues"] == 108_000.0
+    assert s["line_totals"]["Payment processing"] == 5400.0
+    assert s["line_totals"]["Staff and contractors"] == 6600.0
+    assert s["line_totals"]["Advertising and marketing"] == pytest.approx(100 * (80 + 10 * 0.1 / 12 + 11 * 0.75), abs=0.01)
+    # over or short is the take less the target: February makes 0.6 x (9,000 - 1,105) against 60,000 / 12
+    feb = months["rows"][1]
+    assert feb["over_short"] == pytest.approx(0.6 * 7895 - 5000, abs=0.01) and feb["over_short"] < 0
+    # a quarter's is its three months', and the year's is the take less the target (52,084 of 60,000)
+    assert quarters["rows"][1]["over_short"] == pytest.approx(sum(r["over_short"] for r in months["rows"][3:6]), abs=0.02)
+    assert s["totals"]["over_short"] == pytest.approx(0.6 * 86_806.67 - 60_000, abs=0.01)
+    # a plan that gets there reads over, with its sign
+    over = cp.summarize(plan({**SAVED, "target": 12_000}), "floor", "Floor")
+    assert over["totals"]["over_short"] == pytest.approx(0.6 * 86_806.67 - 12_000, abs=0.01) and over["meets"]
+
+
+def test_what_the_floor_is_short_by_never_goes_below_zero():
+    # 90 members make 0.6 x (1,130 x 90 - 6,960) = 56,844 in a year: 3,156 short of 60,000, and not short of 50,000
+    assert plan({**SAVED, "target": 60_000}).floor(90)["short_at_floor"] == 3156.0
+    assert plan({**SAVED, "target": 50_000}).floor(90)["short_at_floor"] == 0.0
+
+
 # ── the settings ───────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("path,value,said", [

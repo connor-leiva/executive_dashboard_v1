@@ -1,72 +1,174 @@
-/* Step: one plan, line by line. */
-import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberField, Panel, Pill, SaveLine, Seg, Sheet,
-         change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
+/* Step 4: one plan, line by line (build guide §6.4). Rows fold by group and months fold into quarters. Every figure is
+   the server's: a month reads the month grain, a folded quarter the quarter grain, the last column the plan's totals.
+   Nothing is added up here. */
 import { useState } from "react";
-import { NextLink, PlanChip, PlanStep, Segs } from "./controls.jsx";
-import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
+import { F, L, alpha, money } from "../kit.jsx";
+import { START, columns, preset, toggleQuarter } from "./columns.js";
+import { Btn, NextLink, PlanChip, PlanStep, Segs, jumpTo } from "./controls.jsx";
+import { PLAN_COLOR, dec1, num, pct, slug } from "./format.js";
+import { Icon } from "./icons.jsx";
+
+/* The three kinds of money, as tones (§3.7): the group's band, the guide beside its child rows, its icon chip and the
+   data bar in the last column. */
+const TONE = {
+  members: { band: L.neutralBand, guide: L.cardEdge, chip: L.ruleInner, ink: L.body, bar: "transparent", icon: "people" },
+  revenue: { band: L.inBand, guide: L.inGuide, chip: L.inChip, ink: L.accentDeep, bar: L.inBar, icon: "moneyIn" },
+  costs: { band: L.outBand, guide: L.outGuide, chip: L.outEdge, ink: L.outInk, bar: L.outBar, icon: "moneyOut" },
+};
+
+const signed = (v) => (Math.abs(v) < 0.5 ? "$0" : (v > 0 ? "+" : "−") + money(Math.abs(v)));
+const FMT = { people: num, one: dec1, diff: signed, money };
 
 export default function ByLine({ p, pick, setPick }) {
-  const [grain, setGrain] = useState("month");
+  const [cols, setCols] = useState(START);
+  const [shut, setShut] = useState({});                    // which of Members, Revenue, Costs are folded
   const x = p.plans.find((y) => y.key === pick) || p.plans[0];
-  const g = x.grains[grain];
-  const rows = g.rows;
-  const bucket = Object.fromEntries(p.lines.map((l) => [l.line, l.bucket]));
-  const total = (arr) => arr.reduce((a, v) => a + (Number(v) || 0), 0);
-  const line = (label, vals, opts = {}) => ({ label, vals, ...opts });
-  const sum = (f) => rows.map((r) => r[f]);
-  const body = [
-    line("Members, at the end", sum("members"), { fmt: num, end: true }),
-    line("New members to sign", sum("new"), { fmt: dec1 }),
-    line("Members who leave", sum("leaving"), { fmt: dec1, dim: true }),
-    { band: "Revenue" },
-    ...x.rev_lines.map((l) => line(l, g.lines[l], { note: l === p.dues_line ? "members × price" : BUCKET[bucket[l]] })),
-    line("Total revenue", sum("revenue"), { strong: true }),
-    { band: "Costs" },
-    ...x.cost_lines.map((l) => line(l, g.lines[l], { note: bucket[l] ? BUCKET[bucket[l]] : "as we grow, one-time" })),
-    line("Total costs", sum("costs"), { strong: true }),
-    { band: "The bottom line" },
-    line("Profit", sum("profit"), { strong: true, loss: true }),
-    line(`${p.owner}'s share (${pct(p.settings.owner_share.value)})`, sum("take"), { strong: true }),
-    line("Target", sum("target"), { dim: true }),
-    line("Over or short", rows.map((r) => r.take - r.target), { diff: true }),
-  ];
-  const fmt = (r, v) => (r.fmt ? r.fmt(v) : r.diff ? change(v) : money(v));
+  const T = x.totals;
+  const view = columns(x.grains, cols);
+  const inStep5 = new Set(p.lines.map((l) => l.line));
+  const added = (l) => (p.steps.some((s) => s.line === l) ? "steps" : "once");   // a cost line that only an added cost uses
+
+  /* Each row says where its figures are; the columns say which grain. */
+  const defs = [];
+  const add = (key, label, o) => defs.push({ key, label, fmt: "money", ...o });
+  const lineRow = (l, tone, of) => add(`l-${l}`, l, {
+    line: l, total: x.line_totals?.[l], child: tone, share: of,
+    to: l === p.dues_line ? "a-price" : inStep5.has(l) ? `a-l-${slug(l)}` : added(l) });
+  add("members", "Members", { field: "members", total: x.end_members, fmt: "people", group: "members", hint: "at month end" });
+  if (!shut.members) {
+    add("new", "New members to sign", { field: "new", total: T.new, fmt: "one", child: "members", to: "a-renew_pct" });
+    add("leaving", "Members who leave", { field: "leaving", total: T.leaving, fmt: "one", child: "members", to: "a-renew_pct" });
+  }
+  add("revenue", "Revenue", { field: "revenue", total: T.revenue, group: "revenue", hint: "money in" });
+  if (!shut.revenue) x.rev_lines.forEach((l) => lineRow(l, "revenue", T.revenue));
+  add("costs", "Costs", { field: "costs", total: T.costs, group: "costs", hint: "money out" });
+  if (!shut.costs) x.cost_lines.forEach((l) => lineRow(l, "costs", T.costs));
+  add("profit", "Profit", { field: "profit", total: T.profit, band: "profit", loss: true, hint: "what’s left" });
+  add("take", `${p.owner}’s share`, { field: "take", total: T.take, band: "take", loss: true,
+                                      hint: `${pct(p.settings.owner_share.value)} of the profit` });
+  add("target", "Target", { field: "target", total: T.target, dim: true });
+  add("over_short", "Over or short", { field: "over_short", total: T.over_short, fmt: "diff", diff: true });
+
+  const figure = (d, c) => (c.kind === "total" ? d.total
+    : d.line ? x.grains[c.grain].lines[d.line]?.[c.at] : x.grains[c.grain].rows[c.at]?.[d.field]);
+  const allShut = !!(shut.members && shut.revenue && shut.costs);
+  const edge = (c, dark) => (c.kind === "month" ? "transparent" : dark ? alpha(L.paper, 0.2) : L.ruleHeader);
+
   return (
-    <PlanStep n={4} dot={PLAN_COLOR[x.key]} title={`The ${x.label} plan, line by line`}
+    <PlanStep n={4} dot={PLAN_COLOR[x.key]} title={`The ${x.label} plan, line by line`} pad={0} gap={0}
               hint="Every month of the plan, in dollars. Close a group or a quarter to see just its total. Click any number to see how it was worked out."
-              right={<div role="group" aria-label="Which plan to show" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              right={<div role="group" aria-label="Which plan to show" style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
                 {p.plans.map((y) => <PlanChip key={y.key} big plan={y.key} label={y.label} on={y.key === x.key}
                                               onClick={() => setPick(y.key)} />)}</div>}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ color: L.bodyDim }}>Show</span>
-        <Segs label="How much of the table to show" value={grain} onChange={setGrain}
-              options={[["Months", "month"], ["Quarters", "quarter"], ["Year", "year"]]} />
+      <div style={{ display: "flex", alignItems: "center", gap: "10px 14px", flexWrap: "wrap", padding: "10px 20px",
+                    borderBottom: `1px solid ${L.ruleHeader}`, color: L.body }}>
+        <span>Show</span>
+        <Segs label="How much time each column covers" style={{ gap: 3 }}
+              value={view.pressed.months ? "months" : view.pressed.quarters ? "quarters" : view.pressed.year ? "year" : null}
+              onChange={(m) => setCols(preset(m))}
+              options={[["Months", "months"], ["Quarters", "quarters"], ["Year", "year"]]} />
+        <span style={{ flex: 1 }} />
+        {allShut
+          ? <Btn icon="rowsOpen" height={32} onClick={() => setShut({})}>Open all groups</Btn>
+          : <Btn icon="rowsClose" height={32} onClick={() => setShut({ members: true, revenue: true, costs: true })}>
+              Close all groups</Btn>}
       </div>
-      <div style={{ overflowX: "auto", border: `1px solid ${L.ruleInner}`, borderRadius: 10 }}>
-        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: Math.max(700, 260 + rows.length * 96),
-                        fontFamily: F.body, fontSize: 13 }}>
-          <thead><tr>
-            <th style={{ ...head(0, 0), position: "sticky", left: 0, zIndex: 1 }}>&nbsp;</th>
-            {rows.map((r) => <th key={r.key} style={head(1, -1)}>{r.label}</th>)}
-            <th style={head(1, -1)}>{grain === "month" && rows.length === 12 ? "The year" : "Total"}</th>
-          </tr></thead>
-          <tbody>{body.map((r, i) => (r.band ? (
-            <tr key={`b${i}`}><td colSpan={rows.length + 2} style={{ ...cell, ...EYEBROW, background: L.totalBand,
-                                                                     color: L.bodyDim, padding: "6px 12px" }}>{r.band}</td></tr>
-          ) : (
-            <tr key={r.label} style={{ background: r.strong ? L.totalBand : L.paper }}>
-              <td style={{ ...cell, position: "sticky", left: 0, background: r.strong ? L.totalBand : L.paper,
-                           color: r.dim ? L.bodyDim : L.deep, fontWeight: r.strong ? 700 : 500, whiteSpace: "nowrap" }}>
-                {r.label}{r.note ? <span style={{ fontWeight: 400, color: L.bodyDim, fontSize: 12 }}> · {r.note}</span> : null}</td>
-              {r.vals.map((v, j) => (
-                <td key={j} style={{ ...cell, ...NUM, color: r.diff ? (v < -0.5 ? L.loss : L.accentInk) : r.dim ? L.bodyDim
-                  : Math.abs(v) < 0.5 ? L.ghost : L.deep, fontWeight: r.strong ? 700 : 400 }}>{fmt(r, v)}</td>))}
-              <td style={{ ...cell, ...NUM, fontWeight: 700, color: r.diff ? (total(r.vals) < -0.5 ? L.loss : L.accentInk) : L.deep }}>
-                {r.end ? num(r.vals[r.vals.length - 1]) : fmt(r, total(r.vals))}</td>
-            </tr>)))}</tbody>
-        </table>
+
+      <div style={{ overflowX: "auto" }}>
+        <div role="table" aria-label={`The ${x.label} plan, line by line`} style={{ minWidth: view.minWidth }}>
+          {view.quarters.length ? (
+            <div style={{ display: "grid", gridTemplateColumns: view.template, background: L.colHead }}>
+              <div className="pl-s" style={{ background: L.colHead, padding: "9px 14px 0", fontSize: 12, color: L.bodyDim }}>
+                Close a quarter into one total</div>
+              {view.quarters.map((q) => (
+                <div key={q.key} style={{ gridColumn: `span ${q.span}`, padding: "5px 3px 0", borderLeft: `1px solid ${L.ruleHeader}` }}>
+                  <Btn expanded={q.open} title={q.title} onClick={() => setCols(toggleQuarter(cols, q.key))}
+                       style={{ width: "100%", height: 26, justifyContent: "center", gap: 4, fontSize: 12, padding: "0 4px" }}>
+                    <Icon name="expand" size={13} style={{ transform: `rotate(${q.open ? 90 : 0}deg)` }} />{q.label}</Btn>
+                </div>))}
+              <div style={{ borderLeft: `1px solid ${L.ruleHeader}`, background: L.totalBand }} />
+            </div>) : null}
+          <div role="row" style={{ display: "grid", gridTemplateColumns: view.template, background: L.colHead,
+                                   borderBottom: `1px solid ${L.ruleHeader}` }}>
+            <div className="pl-s" role="columnheader" style={{ background: L.colHead, padding: "8px 14px", fontFamily: F.num,
+                                                               fontSize: 12, color: L.body }}>Line</div>
+            {view.cols.map((c) => (
+              <div key={c.key} role="columnheader" title={c.kind === "total" ? undefined : c.name}
+                   style={{ padding: "8px 6px", textAlign: "right", whiteSpace: "nowrap", fontFamily: F.num, fontSize: 12,
+                            color: L.body, borderLeft: `1px solid ${edge(c)}`,
+                            background: c.kind === "total" ? L.totalBand : "transparent" }}>{c.label}</div>))}
+          </div>
+
+          {defs.map((d) => {
+            const tone = TONE[d.group || d.child];
+            const dark = d.band === "take";
+            const banded = !!d.group || !!d.band;
+            const open = d.group ? !shut[d.group] : null;
+            const bg = d.group ? tone.band : dark ? L.deep : d.band === "profit" ? (T.profit < -0.5 ? L.lossBg : L.leftBand) : L.paper;
+            return (
+              <div key={d.key} role="row" style={{ display: "grid", gridTemplateColumns: view.template, minHeight: banded ? 38 : 34,
+                                                   borderTop: `1px solid ${dark ? L.deep : L.ruleGroup}`, background: bg }}>
+                <div className="pl-s" role="rowheader" style={{
+                  display: "flex", alignItems: "center", gap: 7, minWidth: 0, background: bg,
+                  padding: `0 6px 0 ${d.child ? 34 : d.group ? 6 : 14}px`,
+                  borderRight: `1px solid ${dark ? L.deep : banded ? "transparent" : L.track}`,
+                  boxShadow: d.child ? `inset 3px 0 0 ${tone.guide}` : "none" }}>
+                  {d.group ? (
+                    <Btn quiet expanded={open} onClick={() => setShut({ ...shut, [d.group]: !shut[d.group] })}
+                         style={{ height: 30, padding: "0 8px 0 4px", gap: 6, fontWeight: 600, color: L.deep }}>
+                      <Icon name="expand" style={{ transform: `rotate(${open ? 90 : 0}deg)` }} />
+                      <span aria-hidden="true" style={{ flex: "none", width: 20, height: 20, borderRadius: "50%", display: "flex",
+                        alignItems: "center", justifyContent: "center", background: tone.chip, color: tone.ink }}>
+                        <Icon name={tone.icon} size={13} /></span>
+                      {d.label}<span style={{ fontWeight: 400, fontSize: 12, color: L.body }}>{d.hint}</span>
+                    </Btn>
+                  ) : d.child ? (
+                    <a href={`#${d.to}`} title={`${d.label}: see what drives it`}
+                       onClick={(e) => { e.preventDefault(); jumpTo(d.to, true); }}
+                       style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5,
+                                color: L.body, textDecoration: "underline", textDecorationColor: L.outGuide,
+                                textUnderlineOffset: 3 }}>{d.label}</a>
+                  ) : (<>
+                    <span style={{ whiteSpace: "nowrap", fontWeight: d.band ? 600 : 400,
+                                   color: dark ? L.onDeep : d.dim ? L.bodyDim : L.deep }}>{d.label}</span>
+                    {d.hint ? <span style={{ whiteSpace: "nowrap", fontSize: 12, color: dark ? L.onDeepPct : L.body }}>{d.hint}</span>
+                      : null}
+                  </>)}
+                </div>
+                {view.cols.map((c) => {
+                  const v = Number(figure(d, c)) || 0;
+                  const last = c.kind === "total";
+                  let fg = dark ? L.onDeep : L.deep;
+                  let cbg = last ? (dark ? alpha(L.paper, 0.1) : alpha(L.deep, 0.045)) : "transparent";
+                  if (d.diff) {
+                    fg = v < -0.5 ? L.flagDeep : v > 0.5 ? L.accentDeep : L.bodyDim;
+                    cbg = v < -0.5 ? L.shortCell : v > 0.5 ? L.overCell : cbg;
+                  } else if (d.loss && v < -0.5) fg = dark ? L.onDeepLoss : L.loss;
+                  else if (!dark && (d.dim || Math.abs(v) < 0.05)) fg = L.bodyDim;
+                  // geometry from two server figures: the line's total over its group's
+                  const share = last && d.share > 0 && v > 0 ? Math.min(100, v / d.share * 100) : 0;
+                  return (
+                    <div key={c.key} role="cell" style={{ position: "relative", display: "flex",
+                                                         borderLeft: `1px solid ${edge(c, dark)}`, background: cbg }}>
+                      {share > 0.5 ? <span aria-hidden="true" style={{ position: "absolute", right: 0, top: 7, bottom: 7,
+                        borderRadius: "3px 0 0 3px", width: `${share.toFixed(1)}%`, background: tone.bar }} /> : null}
+                      <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "flex-end",
+                                     width: "100%", minHeight: 33, padding: "0 6px", whiteSpace: "nowrap", fontFamily: F.num,
+                                     fontSize: 12, fontVariantNumeric: "tabular-nums", color: fg,
+                                     fontWeight: banded || last || d.diff ? 600 : 400 }}>{FMT[d.fmt](v)}</span>
+                    </div>);
+                })}
+              </div>);
+          })}
+        </div>
       </div>
-      <NextLink to={5}>Next: what the plan assumes</NextLink>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "10px 20px 12px",
+                    borderTop: `1px solid ${L.ruleHeader}` }}>
+        <span style={{ flex: 1, minWidth: 240, fontSize: 12.5, color: L.body }}>
+          Click a line&rsquo;s name to jump to the assumption behind it.</span>
+        <NextLink to={5} style={{ marginLeft: 0 }}>Next: what the plan assumes</NextLink>
+      </div>
     </PlanStep>
   );
 }
