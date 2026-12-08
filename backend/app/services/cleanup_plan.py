@@ -670,6 +670,8 @@ def summarize(plan: Plan, p: str, name: str) -> dict:
             "first_members": rows[0]["members"] if rows else 0,
             "totals": tot, "months": months, "meets": tot["take"] >= tot["target"] - 0.5,
             "short_by": _r(max(0.0, tot["target"] - tot["take"])),
+            # the take as a whole percent of the target (the rail's meter and its words); 0 when there is no target
+            "pct_of_target": int(round(tot["take"] / tot["target"] * 100)) if tot["target"] > 0 else 0,
             "a_year": {f: _r(tot[f] * 12 / months) for f in ("revenue", "costs", "profit", "take")} if months else None,
             "rev_lines": proj["rev_lines"], "cost_lines": proj["cost_lines"],
             "grains": {g: roll(proj, g) for g in ("month", "quarter", "year")}}

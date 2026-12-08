@@ -3,6 +3,7 @@ import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberFiel
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
 import { MonthSelect, Stat, TextField } from "./parts.jsx";
+import { PlanStep } from "./controls.jsx";
 import MembersChart from "./PlanChart.jsx";
 
 export default function Plans({ p, can, save, at, pick, setPick, months }) {
@@ -10,8 +11,10 @@ export default function Plans({ p, can, save, at, pick, setPick, months }) {
   const ms = months.filter((k) => k >= p.today.slice(0, 7));
   const heads = ["Plan", "Members", "New members", "Revenue", "Costs", "Profit", `${owner}'s share`, "Target", ""];
   return (
-    <Sheet title="Three plans" right={<span style={{ fontFamily: F.body, fontSize: 12, color: L.muted }}>
-      {p.period.label} · click a plan to see it line by line</span>}>
+    <PlanStep n={3} title="Three plans"
+              hint="Three ways the year could go. Drag a dot on the chart, or type the numbers underneath."
+              right={<span style={{ fontSize: 12, color: L.bodyDim, paddingTop: 5, textAlign: "right" }}>
+                {p.period.label} · click a plan to see it line by line</span>}>
       <MembersChart p={p} />
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 880, fontFamily: F.body, fontSize: 13 }}>
@@ -26,27 +29,27 @@ export default function Plans({ p, can, save, at, pick, setPick, months }) {
                   <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 2, borderRadius: 2,
                     background: PLAN_COLOR[x.key], verticalAlign: "middle", marginRight: 8 }} />{x.label}</td>
                 <td style={{ ...cell, ...NUM, color: L.deep }}>{num(x.first_members)} → {num(x.end_members)}</td>
-                <td style={{ ...cell, ...NUM }} title={`${dec1(t.leaving)} leave over the period, by the renewal rate`}>{dec1(t.new)}</td>
+                <td style={{ ...cell, ...NUM }} title={`About ${num(t.leaving)} leave over the period, by the renewal rate`}>{num(t.new)}</td>
                 <td style={{ ...cell, ...NUM }}>{money(t.revenue)}</td>
                 <td style={{ ...cell, ...NUM }}>{money(t.costs)}</td>
                 <td style={{ ...cell, ...NUM, color: L.deep }}>{money(t.profit)}<Loss v={t.profit} /></td>
                 <td style={{ ...cell, ...NUM, color: L.deep, fontWeight: 700 }}>{money(t.take)}</td>
-                <td style={{ ...cell, ...NUM, color: L.muted }}>{money(t.target)}</td>
+                <td style={{ ...cell, ...NUM, color: L.bodyDim }}>{money(t.target)}</td>
                 <td style={{ ...cell }}>{x.meets ? <Pill tone="green">Gets there</Pill>
                   : <Pill tone="gold">Short {money(x.short_by)}</Pill>}</td>
               </tr>);
           })}</tbody>
         </table>
       </div>
-      <div style={{ padding: "10px 16px 4px", fontFamily: F.body, fontSize: 12, color: L.muted }}>
+      <div style={{ fontFamily: F.body, fontSize: 12, color: L.bodyDim }}>
         New members are what it takes to reach each month&rsquo;s count, plus replacing those who don&rsquo;t renew
-        ({pct(p.settings.renew_pct.value)} renew). Members starts from {num(p.plans[0].start_members)} the month before the plan.
+        ({pct(p.settings.renew_pct.value)} renew). Members start from {num(p.plans[0].start_members)} the month before the plan.
       </div>
-      <div className="cp-three" style={{ padding: "10px 14px 14px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 12 }}>
         {p.plans.map((x) => <Milestones key={x.key} x={x} can={can} months={ms}
                                         onSave={(value) => save([{ path: at("plans", x.key), value }])} />)}
       </div>
-    </Sheet>
+    </PlanStep>
   );
 }
 
@@ -73,13 +76,13 @@ function Milestones({ x, can, months, onSave }) {
                        label={`${x.label}: by which month`}
                        onChange={(v) => put(list.map((y, j) => (j === i ? { ...y, key: v } : y)))} />
           {can ? <Button onClick={() => put(list.filter((_, j) => j !== i))} title="Take this one out">Remove</Button> : null}
-        </div>)) : <span style={{ color: L.ghost }}>No milestones: today&rsquo;s count, held.</span>}
+        </div>)) : <span style={{ color: L.bodyDim }}>No milestones: today&rsquo;s count, held.</span>}
       {can && list.length < 12 ? (
         <div><Button onClick={() => {
           const key = last ? (months.find((k) => k > last.key) || last.key) : months[1] || months[0];
           put([...list, { key, members: last ? last.members : 90 }]);
         }}>Add a milestone</Button></div>) : null}
-      <span style={{ fontSize: 12, color: L.ghost }}>{x.set ? stampOf(x.stamp) : "Where it starts: Dec 4's numbers."}</span>
+      <span style={{ fontSize: 12, color: L.bodyDim }}>{x.set ? stampOf(x.stamp) : "Where it starts: Dec 4's numbers."}</span>
     </div>
   );
 }

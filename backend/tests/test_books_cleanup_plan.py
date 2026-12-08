@@ -185,6 +185,17 @@ def test_quarters_and_years_add_up_to_the_months():
     assert s["totals"]["target"] == pytest.approx(1_500_000)
 
 
+# ── what the redesigned page prints, computed here and not in the browser (build guide §7.2) ────
+
+def test_the_take_as_a_whole_percent_of_the_target():
+    # the floor plan: 90 members all year. Each month $9,000 of dues less $550 + $30 + $450 of fixed and member costs,
+    # and $100 for each new member: 80.08 in January, 0.75 a month after. Profit 95,640 - 100 x 88.33 = 86,806.67
+    s = cp.summarize(plan({**SAVED, "target": 60_000}), "floor", "Floor")
+    assert s["totals"]["take"] == pytest.approx(0.6 * 86_806.67, abs=0.01)
+    assert s["pct_of_target"] == 87                                  # 52,084 of 60,000
+    assert cp.summarize(plan({**SAVED, "target": 0}), "floor", "Floor")["pct_of_target"] == 0
+
+
 # ── the settings ───────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("path,value,said", [

@@ -1333,6 +1333,45 @@ while building.
 
 ### Phase 1
 
+- **Commit:** the squash of PR #59 on `main`.
+- **What changed:** `plan/index.jsx` is the shell: the dark bar, the period strip with a calendar icon, the step
+  strip, then the rail beside the six steps. `plan/useRail.js` feeds `Rail.jsx` and `StepStrip.jsx`.
+  `plan/controls.jsx` now holds `PLAN_CSS` and the page's controls (`Btn`, `IconBtn`, `Segs`, `PlanChip`,
+  `StatePill`, `Field`, `TextField`, `Select`, `MonthSelect`, `MovedNote`, `PlanStep`, `NextLink`). Each of the six
+  sections is a `PlanStep` with its number, title and hint from §5.4 and its Next link. "Show by" left the period
+  strip for step 4's toolbar ("Show": Months, Quarters, Year) and still drives the three grains. The save line left
+  the period strip for the rail's save card and the strip's one word. No text on the page is lighter than
+  `L.bodyDim`.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, side nav open):
+  - The six steps carry §5.4's numbers, titles and hints, in order.
+  - Window 1680: the rail shows, the strip does not, and the rail's top stays at 14 at three scroll positions down
+    the page. Windows 1440 and 1280: the strip shows, the rail does not, the strip is 49 high on one row and its
+    top stays at 0 at three scroll positions. At none of the three does the page scroll sideways.
+  - A link to step 4 in the rail or the strip lands the step's top at 14 (rail) or 66 (strip, which is 49 high) and
+    marks it `aria-current="step"`; scrolling step 2 into view marks step 2.
+  - The rail's dark card shows the take, the meter, "76% of the $1,000,000 target" and "Short $236,800". The strip
+    shows the take and the pill. Picking Goal in either retitles step 4 "The Goal plan, line by line" and changes
+    its table.
+  - The period strip has no "Show by" and no save line.
+  - C9: `@container plan` finds the four rules of §4.1 in `controls.jsx`; the `@media ... width` grep finds
+    nothing. C4: 0. C1: 0. C5: 0. C6: 0.
+  - `build:dashboard` passes; `pytest tests/test_books_cleanup_plan.py`: 27 passed.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase1-{1680,1440,1280}-scroll{1,2,3}.png` (three down the page at
+  each width).
+- **Decided while building:**
+  - **`pct_of_target` came forward from Phase 6.** This phase's gate asks the rail for "76% of the target", and
+    principle 1 says a printed figure comes from a payload. So the one field was added to `summarize` now, with a
+    hand-worked test, instead of dividing in the browser until Phase 6. The rail hides the meter and its line when
+    the field is absent (a browser tab still open against an older server).
+  - **`Stat` took the contrast rule too.** It lives in `plan/` and check C4 covers the folder, so its label and
+    sub-line are `L.bodyDim`. Plan vs actual borrows `Stat`, so its five tiles read slightly darker. Nothing else
+    on that tab moved.
+  - **Whole people (§8.3).** The summary table's "New members" is a whole number until Phase 7 replaces the table.
+    A line's "today's pace over 2.0 new members a month" reads "over about 2 new members a month", or "with fewer
+    than one new member a month" when the records show less than one.
+  - **The step strip's "Gets there" pill carries the check** (§9.2), which the prototype draws only in the rail.
+  - `StatePanel` is kept as it is for loading and failure (§9.4).
+
 ### Phase 2
 
 ### Phase 3
