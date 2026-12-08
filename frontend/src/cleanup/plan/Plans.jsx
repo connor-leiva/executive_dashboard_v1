@@ -2,8 +2,8 @@
 import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberField, Panel, Pill, SaveLine, Seg, Sheet,
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
-import { MonthSelect, Stat, TextField } from "./parts.jsx";
-import { PlanStep } from "./controls.jsx";
+import { Stat } from "./parts.jsx";
+import { Btn, Field, IconBtn, MonthSelect, PlanStep } from "./controls.jsx";
 import MembersChart from "./PlanChart.jsx";
 
 export default function Plans({ p, can, save, at, pick, setPick, months }) {
@@ -65,23 +65,23 @@ function Milestones({ x, can, months, onSave }) {
         <span style={{ fontWeight: 600, color: L.deep }}>
           <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 2, borderRadius: 2,
             background: PLAN_COLOR[x.key], verticalAlign: "middle", marginRight: 8 }} />{x.label}: members by month</span>
-        {can && x.set ? <Button onClick={() => onSave(null)} title="Back to where it starts">Reset</Button> : null}
+        {can && x.set ? <Btn quiet icon="undo" height={32} onClick={() => onSave(null)} title="Back to where it starts">Reset</Btn> : null}
       </div>
       {list.length ? list.map((m, i) => (
         <div key={i} style={row}>
-          <NumberField value={m.members} width={70} disabled={!can} label={`${x.label}: members`}
+          <Field value={m.members} width={72} plain readOnly={!can} label={`${x.label}: members`}
                        onSave={(v) => put(list.map((y, j) => (j === i ? { ...y, members: v } : y)))} />
           by
           <MonthSelect value={m.key} options={months.includes(m.key) ? months : [m.key, ...months]} disabled={!can}
                        label={`${x.label}: by which month`}
                        onChange={(v) => put(list.map((y, j) => (j === i ? { ...y, key: v } : y)))} />
-          {can ? <Button onClick={() => put(list.filter((_, j) => j !== i))} title="Take this one out">Remove</Button> : null}
+          {can ? <IconBtn icon="bin" label="Remove this milestone" onClick={() => put(list.filter((_, j) => j !== i))} /> : null}
         </div>)) : <span style={{ color: L.bodyDim }}>No milestones: today&rsquo;s count, held.</span>}
       {can && list.length < 12 ? (
-        <div><Button onClick={() => {
+        <div><Btn icon="plus" height={32} onClick={() => {
           const key = last ? (months.find((k) => k > last.key) || last.key) : months[1] || months[0];
           put([...list, { key, members: last ? last.members : 90 }]);
-        }}>Add a milestone</Button></div>) : null}
+        }}>Add a milestone</Btn></div>) : null}
       <span style={{ fontSize: 12, color: L.bodyDim }}>{x.set ? stampOf(x.stamp) : "Where it starts: Dec 4's numbers."}</span>
     </div>
   );

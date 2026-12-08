@@ -2,8 +2,8 @@
 import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberField, Panel, Pill, SaveLine, Seg, Sheet,
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
-import { MonthSelect, Stat, TextField } from "./parts.jsx";
-import { NextLink, PlanStep } from "./controls.jsx";
+import { Stat } from "./parts.jsx";
+import { Btn, NextLink, PlanStep } from "./controls.jsx";
 
 export default function Today({ p, can, set }) {
   const t = p.today_view;
@@ -40,16 +40,20 @@ export default function Today({ p, can, set }) {
               start: the last three full months.</span>}</span>
           <div style={{ ...row, gap: 6 }}>
             {p.history.months.map((h) => (
-              <Chip key={h.key} on={h.in_lookback} onClick={can ? () => toggle(h.key) : undefined}
-                    title={`${h.source === "books" ? "The corrected books" : "QuickBooks, as booked"}${h.partial
-                      ? (h.through ? `, through ${dayLabel(h.through)}` : ", so far this month") : ""}: revenue ${
-                      money(h.revenue)}, costs ${money(h.costs)}${h.unplaced ? `, and ${money(h.unplaced)} not on a line yet` : ""}`}>
-                {keyLabel(h.key)}{h.source === "quickbooks" ? " · QB" : ""}{h.partial ? " · so far" : ""}</Chip>))}
-            {can && lb.set ? <Button onClick={() => set("lookback", null)}>Reset</Button> : null}
+              <Btn key={h.key} pressed={h.in_lookback} onClick={can ? () => toggle(h.key) : undefined} disabled={!can}
+                   icon={h.in_lookback ? "check" : undefined} iconSize={14} height={30}
+                   style={{ borderRadius: 999, fontWeight: 500, padding: "0 12px", gap: 5, opacity: 1 }}
+                   title={`${h.source === "books" ? "The corrected books" : "QuickBooks, as booked"}${h.partial
+                     ? (h.through ? `, through ${dayLabel(h.through)}` : ", so far this month") : ""}: revenue ${
+                     money(h.revenue)}, costs ${money(h.costs)}${h.unplaced ? `, and ${money(h.unplaced)} not on a line yet` : ""}`}>
+                {keyLabel(h.key)}{h.source === "quickbooks" || h.partial ? <span style={{ fontSize: 11.5, fontWeight: 400 }}>
+                  ({[h.source === "quickbooks" ? "QuickBooks" : null, h.partial ? "so far" : null].filter(Boolean).join(", ")})
+                </span> : null}</Btn>))}
+            {can && lb.set ? <Btn quiet icon="undo" height={30} onClick={() => set("lookback", null)}>Reset</Btn> : null}
           </div>
           <span style={{ fontFamily: F.body, fontSize: 12, color: L.bodyDim }}>
             {p.history.months.some((h) => h.source === "books") ? "Months from the cleanup are the corrected books. " : ""}
-            {qb.connected ? `Months marked QB are ${qb.business || "this company"}'s QuickBooks, as booked${qb.as_of
+            {qb.connected ? `Months marked QuickBooks are ${qb.business || "this company"}'s, as booked${qb.as_of
               ? ` (pulled ${dayLabel(qb.as_of.slice(0, 10))})` : ""}.` : "QuickBooks isn't connected for this company, so only the cleanup's months are here."}
             {qb.unplaced ? ` ${qb.unplaced} QuickBooks ${qb.unplaced === 1 ? "account isn't" : "accounts aren't"} on a line yet: see Plan vs actual.` : ""}
           </span>

@@ -1,7 +1,7 @@
 /* Step: what it has to make. */
 import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberField, Panel, Pill, SaveLine, Seg, Sheet,
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
-import { NextLink, PlanStep } from "./controls.jsx";
+import { Btn, Field, NextLink, PlanStep } from "./controls.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
 
 export default function Need({ p, can, set }) {
@@ -15,17 +15,27 @@ export default function Need({ p, can, set }) {
               hint={`Type what ${owner} needs to take home. The page works out how many members that takes.`}>
       <div style={{ display: "grid", gap: 12, fontFamily: F.body, fontSize: 14, color: L.body,
                     lineHeight: 1.55 }}>
-        <div style={row}>
-          {owner} needs
-          <NumberField value={s.target.value} prefix="$" width={120} disabled={!can} label="What it has to make a year"
-                       onSave={(v) => set("target", v)} />
-          a year before taxes, as {owner}&rsquo;s
-          <NumberField value={s.owner_share.value} suffix="%" width={64} disabled={!can} label={`${owner}'s share`}
-                       onSave={(v) => set("owner_share", v)} />
-          of the profit.
-          {f.profit_needed != null ? <span style={{ color: L.bodyDim }}>So {p.short} has to make {money(f.profit_needed)} of
-            profit a year.</span> : null}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 10px", fontSize: 15, color: L.body }}>
+          <span>{owner} needs</span>
+          <Field value={s.target.value} unit="$" width={150} readOnly={!can} label={`What ${owner} needs a year, before taxes`}
+                 onSave={(v) => set("target", v)} />
+          <span>a year before taxes, as {owner}&rsquo;s</span>
+          <Field value={s.owner_share.value} unit="%" width={96} readOnly={!can} label={`${owner}'s share of the profit`}
+                 onSave={(v) => set("owner_share", v)} />
+          <span>of the profit.</span>
         </div>
+        {s.target.set || s.owner_share.set ? (
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px", fontSize: 12, color: L.infoInk }}>
+            {s.target.set ? <span>The target: {stampOf(s.target.stamp) || "set here"}, started at {money(s.target.default)}.
+              {can ? <Btn quiet icon="undo" height={28} style={{ padding: "0 8px", fontSize: 12, marginLeft: 4 }}
+                          onClick={() => set("target", null)} title="Back to where it started">Reset</Btn> : null}</span> : null}
+            {s.owner_share.set ? <span>The share: {stampOf(s.owner_share.stamp) || "set here"}, started at{" "}
+              {pct(s.owner_share.default)}.
+              {can ? <Btn quiet icon="undo" height={28} style={{ padding: "0 8px", fontSize: 12, marginLeft: 4 }}
+                          onClick={() => set("owner_share", null)} title="Back to where it started">Reset</Btn> : null}</span> : null}
+          </div>) : null}
+        {f.profit_needed != null ? <div style={{ color: L.body }}>So {p.short} has to make {money(f.profit_needed)} of
+          profit a year.</div> : null}
         <div style={{ background: L.totalBand, border: `1px solid ${L.ruleInner}`, borderRadius: 10, padding: "12px 14px",
                       fontSize: 16, color: L.deep }}>
           {f.members_needed != null
