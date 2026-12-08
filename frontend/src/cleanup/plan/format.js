@@ -3,6 +3,7 @@
 import { EYEBROW, L, dayLabel } from "../kit.jsx";
 
 export const PLAN_COLOR = { floor: L.series1, goal: L.series2, stretch: L.series3 };
+export const PLAN_TINT = { floor: L.series1Tint, goal: L.series2Tint, stretch: L.series3Tint };
 export const BUCKET = { fixed: "Fixed", member: "A member", new: "A new member" };
 export const UNIT = { fixed: "a month", member: "a member a month", new: "each new member" };
 
@@ -25,6 +26,12 @@ export const monthRange = (a, b) => {
 export const stampOf = (st) => (st ? `Set by ${st.by}${st.at ? `, ${dayLabel(st.at.slice(0, 10))}` : ""}` : "");
 
 export const cell = { padding: "7px 12px", borderTop: `1px solid ${L.ruleLine}` };
-export const head = (i, n) => ({ ...EYEBROW, textAlign: i === 0 || i === n ? "left" : "right", padding: "9px 12px",
+export const head = (i, n) => ({ ...EYEBROW, color: L.bodyDim, textAlign: i === 0 || i === n ? "left" : "right", padding: "9px 12px",
                                  background: L.colHead, whiteSpace: "nowrap" });
 export const row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
+
+/* "90, 120 and 150". */
+export const listOf = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+
+/* People in a sentence are whole (build guide §8.3, D9). */
+export const people = (n) => num(n);

@@ -33,9 +33,9 @@ export default function MembersChart({ p }) {
   };
   const hv = hover != null ? hover : null;
   return (
-    <div style={{ padding: "12px 16px 4px" }}>
+    <div>
       <div style={{ ...row, gap: 16, fontFamily: F.body, fontSize: 12, color: L.body, marginBottom: 4 }}>
-        <span style={{ color: L.muted }}>Members, month by month</span>
+        <span style={{ color: L.bodyDim }}>Members, month by month</span>
         {series.map((s) => (
           <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span aria-hidden="true" style={{ width: 16, height: 2, borderRadius: 2, background: PLAN_COLOR[s.key] }} />{s.label}</span>))}
@@ -48,10 +48,10 @@ export default function MembersChart({ p }) {
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke={L.ruleHeader} strokeWidth="1" />
-              <text x={PL - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fontFamily={F.num} fill={L.faint}>{num(v)}</text>
+              <text x={PL - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fontFamily={F.num} fill={L.bodyDim}>{num(v)}</text>
             </g>))}
           {rows.map((r, i) => (i % every === 0 || i === n - 1 ? (
-            <text key={r.key} x={x(i)} y={H - 10} textAnchor="middle" fontSize="11" fontFamily={F.num} fill={L.faint}>
+            <text key={r.key} x={x(i)} y={H - 10} textAnchor="middle" fontSize="11" fontFamily={F.num} fill={L.bodyDim}>
               {n > 12 ? r.label.replace(" 20", " ’") : r.label.slice(0, 3)}</text>) : null))}
           {hv != null ? <line x1={x(hv)} x2={x(hv)} y1={PT} y2={H - PB} stroke={L.muted} strokeWidth="1" /> : null}
           {series.map((s) => (
@@ -80,7 +80,7 @@ export default function MembersChart({ p }) {
               <div key={s.key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span aria-hidden="true" style={{ width: 12, height: 2, borderRadius: 2, background: PLAN_COLOR[s.key] }} />
                 {s.label}: <span style={{ fontFamily: F.num, color: L.deep }}>{num(s.rows[hv].members)}</span> members
-                <span style={{ color: L.muted }}>· {p.owner} {money(s.rows[hv].take)}</span>
+                <span style={{ color: L.bodyDim }}>· {p.owner} {money(s.rows[hv].take)}</span>
               </div>))}
           </div>) : null}
       </div>

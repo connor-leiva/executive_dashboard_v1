@@ -1,6 +1,7 @@
 /* Step: what it has to make. */
 import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberField, Panel, Pill, SaveLine, Seg, Sheet,
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
+import { NextLink, PlanStep } from "./controls.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
 
 export default function Need({ p, can, set }) {
@@ -10,8 +11,9 @@ export default function Need({ p, can, set }) {
   const price = s.price.value;
   const meets = f.at_floor.take >= f.target - 0.5;
   return (
-    <Sheet title="What it has to make">
-      <div style={{ padding: "14px 18px", display: "grid", gap: 12, fontFamily: F.body, fontSize: 14, color: L.body,
+    <PlanStep n={2} title="What it has to make"
+              hint={`Type what ${owner} needs to take home. The page works out how many members that takes.`}>
+      <div style={{ display: "grid", gap: 12, fontFamily: F.body, fontSize: 14, color: L.body,
                     lineHeight: 1.55 }}>
         <div style={row}>
           {owner} needs
@@ -21,7 +23,7 @@ export default function Need({ p, can, set }) {
           <NumberField value={s.owner_share.value} suffix="%" width={64} disabled={!can} label={`${owner}'s share`}
                        onSave={(v) => set("owner_share", v)} />
           of the profit.
-          {f.profit_needed != null ? <span style={{ color: L.muted }}>So {p.short} has to make {money(f.profit_needed)} of
+          {f.profit_needed != null ? <span style={{ color: L.bodyDim }}>So {p.short} has to make {money(f.profit_needed)} of
             profit a year.</span> : null}
         </div>
         <div style={{ background: L.totalBand, border: `1px solid ${L.ruleInner}`, borderRadius: 10, padding: "12px 14px",
@@ -47,6 +49,7 @@ export default function Need({ p, can, set }) {
             {pct(p.partner.rate + s.owner_share.value)}{p.partner.over ? ": more than all of it. Check the two agree." : "."}</Note>
         ) : null}
       </div>
-    </Sheet>
+      <NextLink to={3}>Next: three plans</NextLink>
+    </PlanStep>
   );
 }

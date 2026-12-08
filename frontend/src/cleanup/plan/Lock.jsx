@@ -5,6 +5,7 @@ import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberFiel
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
 import { MonthSelect, Stat, TextField } from "./parts.jsx";
+import { PlanStep } from "./controls.jsx";
 
 export default function Lock({ p, can, onSaved, pick, goto }) {
   const [which, setWhich] = useState(pick);
@@ -22,8 +23,10 @@ export default function Lock({ p, can, onSaved, pick, goto }) {
   };
   const name = p.plans.find((x) => x.key === which)?.label || "";
   return (
-    <Sheet title="Lock a plan as the budget" right={goto ? <Button onClick={() => goto("track")}>Plan vs actual</Button> : null}>
-      <div style={{ padding: "12px 18px", display: "grid", gap: 10, fontFamily: F.body, fontSize: 13, color: L.body }}>
+    <PlanStep n={6} title="Lock it as the budget"
+              hint="When a plan looks right, lock it. Plan vs actual then measures every month against it."
+              right={goto ? <Button onClick={() => goto("track")}>Plan vs actual</Button> : null}>
+      <div style={{ display: "grid", gap: 10, fontFamily: F.body, fontSize: 13, color: L.body }}>
         {lk ? <Note tone="green">The budget now: <strong>{lk.label}</strong> ({keyLabel(lk.start)} – {keyLabel(lk.end)}),
           locked by {lk.by} on {dayLabel(lk.at.slice(0, 10))}. Plan vs actual measures every month against it.</Note>
           : <Note>No budget is locked yet. Plan vs actual shows what was earned and spent; lock a plan to measure it.</Note>}
@@ -37,10 +40,10 @@ export default function Lock({ p, can, onSaved, pick, goto }) {
             {lk ? <Button disabled={state?.busy} onClick={() => go({ clear: true })}>Clear the budget</Button> : null}
             <SaveLine state={state} />
           </div>) : null}
-        <span style={{ fontSize: 12, color: L.ghost }}>Locking keeps the plan exactly as it stands now, month by month and
+        <span style={{ fontSize: 12, color: L.bodyDim }}>Locking keeps the plan exactly as it stands now, month by month and
           line by line. Changing the plan afterwards doesn&rsquo;t move the budget; lock again to replace it (the one before
           is kept).</span>
       </div>
-    </Sheet>
+    </PlanStep>
   );
 }

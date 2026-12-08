@@ -3,6 +3,7 @@ import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberFiel
          change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
 import { MonthSelect, Stat, TextField } from "./parts.jsx";
+import { NextLink, PlanStep } from "./controls.jsx";
 
 export default function Today({ p, can, set }) {
   const t = p.today_view;
@@ -15,10 +16,12 @@ export default function Today({ p, can, set }) {
   const qb = p.quickbooks;
   const share = p.settings.owner_share.value;
   return (
-    <Sheet title="Where we sit today" right={<span style={{ fontFamily: F.body, fontSize: 12, color: L.muted }}>
-      the average of {t.label}</span>}>
-      <div style={{ padding: "14px 18px", display: "grid", gap: 12 }}>
-        <div className="cp-tiles5">
+    <PlanStep n={1} title="Where we sit today"
+              hint="A normal month right now, taken from the books. Every plan starts from these numbers."
+              right={<span style={{ fontSize: 12, color: L.bodyDim, paddingTop: 5, textAlign: "right" }}>
+                The average of {t.label}</span>}>
+      <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(170px, 100%), 1fr))", gap: 12 }}>
           <Stat label="Members today" value={num(t.members)}
                 sub={t.left_out ? `${t.left_out} more on the records with no renewal date, not counted` : "on the records, paying"} />
           <Stat label="What a member pays a year" value={money(t.price)}
@@ -33,7 +36,7 @@ export default function Today({ p, can, set }) {
         <div style={{ display: "grid", gap: 6 }}>
           <span style={{ fontFamily: F.body, fontSize: 13, color: L.body }}>
             Which months are a normal month? Pick them; leave out one with a one-time cost, like a retreat.
-            {lb.set ? <span style={{ color: L.ghost }}> {stampOf(lb.stamp)}.</span> : <span style={{ color: L.ghost }}> To
+            {lb.set ? <span style={{ color: L.bodyDim }}> {stampOf(lb.stamp)}.</span> : <span style={{ color: L.bodyDim }}> To
               start: the last three full months.</span>}</span>
           <div style={{ ...row, gap: 6 }}>
             {p.history.months.map((h) => (
@@ -44,7 +47,7 @@ export default function Today({ p, can, set }) {
                 {keyLabel(h.key)}{h.source === "quickbooks" ? " · QB" : ""}{h.partial ? " · so far" : ""}</Chip>))}
             {can && lb.set ? <Button onClick={() => set("lookback", null)}>Reset</Button> : null}
           </div>
-          <span style={{ fontFamily: F.body, fontSize: 12, color: L.ghost }}>
+          <span style={{ fontFamily: F.body, fontSize: 12, color: L.bodyDim }}>
             {p.history.months.some((h) => h.source === "books") ? "Months from the cleanup are the corrected books. " : ""}
             {qb.connected ? `Months marked QB are ${qb.business || "this company"}'s QuickBooks, as booked${qb.as_of
               ? ` (pulled ${dayLabel(qb.as_of.slice(0, 10))})` : ""}.` : "QuickBooks isn't connected for this company, so only the cleanup's months are here."}
@@ -52,6 +55,7 @@ export default function Today({ p, can, set }) {
           </span>
         </div>
       </div>
-    </Sheet>
+      <NextLink to={2}>Next: what it has to make</NextLink>
+    </PlanStep>
   );
 }
