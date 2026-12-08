@@ -384,10 +384,11 @@ async def _workspace(s):
                row("1", D(2026, 4, 1), D(2026, 6, 30), 2400),
                # the file's own months are the corrected books, not QuickBooks
                row("1", D(2026, 3, 1), D(2026, 3, 31), 123456)])
-    people = {"owner": "owner", "admin": "admin", "keeper": "member"}
+    people = {"owner": "owner", "admin": "admin", "keeper": "member", "outsider": "member"}
+    tabs = lambda who, role: None if role != "member" else ["forum"] if who == "outsider" else ["cleanup"]
     users = {who: User(tenant_id=t.id, email=f"{who}@planco.test", name=who.title(), role=role,
                        password_hash=hash_pw("x" * 12), status="active",
-                       tab_access=["cleanup"] if role == "member" else None) for who, role in people.items()}
+                       tab_access=tabs(who, role)) for who, role in people.items()}
     s.add_all(users.values())
     await s.flush()
     await load_dataset(s, t.id, forwarded(), user_id=users["owner"].id)
@@ -486,6 +487,68 @@ async def test_a_save_says_what_each_path_held_before_so_the_page_can_undo(ctx, 
         # a save that is refused changes nothing and returns no `was`
         r = await put(c, [{"path": ["plan", CLUB, "owner_share"], "value": 150}])
         assert r.status_code == 400 and "percentage" in r.json()["detail"]
+
+
+async def test_a_preview_shows_what_a_change_would_do_and_writes_nothing(ctx, monkeypatch):
+    monkeypatch.setattr(live, "_today", lambda: NOW)
+    H, url = _H(ctx["owner"]), "/api/v1/cleanup/plan/preview"
+    at = lambda *rest: ["plan", CLUB, *rest]
+    async with _client() as c:
+        version = (await c.get("/api/v1/cleanup", headers=H)).json()["version"]
+        before = (await c.get("/api/v1/cleanup/plan", headers=H)).json()
+        price = before["settings"]["price"]["value"]
+        r = await c.post(url, headers=H, json={"company": CLUB, "changes": [{"path": at("price"), "value": price + 600}]})
+        assert r.status_code == 200, r.text
+        tried = r.json()
+        assert tried["preview"] is True and tried["settings"]["price"]["value"] == price + 600
+        # a dearer membership moves the Floor plan's take, by hand: 60% of $600 more from each of its 90 members
+        floor, floor_was = tried["plans"][0]["totals"], before["plans"][0]["totals"]
+        assert floor["take"] > floor_was["take"]
+        assert floor["revenue"] - floor_was["revenue"] == pytest.approx(
+            600 * before["plans"][0]["end_members"] * (1 - before["settings"]["refunds_pct"]["value"] / 100), abs=1)
+        # nothing was written: the plan reads as it did, no stamp, and the overview's version stands
+        after = (await c.get("/api/v1/cleanup/plan", headers=H)).json()
+        assert after["plans"][0]["totals"] == floor_was and "preview" not in after
+        assert after["settings"]["price"] == before["settings"]["price"] and after["settings"]["price"]["stamp"] is None
+        assert (await c.get("/api/v1/cleanup", headers=H)).json()["version"] == version
+        # several at once, as What if sends them: the price, the renewal rate and one plan's last milestone
+        goal = {"milestones": [{"key": "2027-01", "members": 90}, {"key": "2027-12", "members": 140}]}
+        r = await c.post(url, headers=H, json={"company": CLUB, "changes": [
+            {"path": at("price"), "value": price + 600}, {"path": at("renew_pct"), "value": 60},
+            {"path": at("plans", "goal"), "value": goal}]})
+        both = r.json()
+        assert both["plans"][1]["end_members"] == 140 and both["settings"]["renew_pct"]["value"] == 60
+        assert both["plans"][1]["totals"]["new"] > tried["plans"][1]["totals"]["new"]        # more leave, more to sign
+        assert (await c.get("/api/v1/cleanup/plan", headers=H)).json()["plans"][1]["end_members"] == before["plans"][1]["end_members"]
+        # no changes at all is the plan as saved
+        same = (await c.post(url, headers=H, json={"company": CLUB, "changes": []})).json()
+        assert same["plans"][0]["totals"] == floor_was
+        # it only reads, so someone who cannot decide may try one; someone without the tab is refused, as on the plan
+        r = await c.post(url, headers=_H(ctx["keeper"]), json={"company": CLUB, "changes": [{"path": at("price"), "value": 900}]})
+        assert r.status_code == 200 and r.json()["can_decide"] is False
+        body = {"company": CLUB, "changes": [{"path": at("price"), "value": 900}]}
+        assert (await c.post(url, headers=_H(ctx["outsider"]), json=body)).status_code == 403
+        assert (await c.get("/api/v1/cleanup/plan", headers=_H(ctx["outsider"]))).status_code == 403
+
+
+async def test_a_preview_refuses_what_a_save_would(ctx, monkeypatch):
+    monkeypatch.setattr(live, "_today", lambda: NOW)
+    H, url = _H(ctx["owner"]), "/api/v1/cleanup/plan/preview"
+    async with _client() as c:
+        version = (await c.get("/api/v1/cleanup", headers=H)).json()["version"]
+        post = lambda changes, company=CLUB: c.post(url, headers=H, json={"company": company, "changes": changes})
+        # the server's own sentence, as a save would give it
+        r = await post([{"path": ["plan", CLUB, "renew_pct"], "value": 140}])
+        assert r.status_code == 400 and r.json()["detail"] == "A percentage from 0 to 100."
+        saved = await c.put("/api/v1/cleanup/inputs", headers=H,
+                            json={"changes": [{"path": ["plan", CLUB, "renew_pct"], "value": 140}]})
+        assert saved.status_code == 400 and saved.json()["detail"] == r.json()["detail"]
+        # only the plan's own settings, only this company's, and at most twelve
+        assert (await post([{"path": ["forward", CLUB, "renew_pct"], "value": 50}])).status_code == 400
+        assert (await post([{"path": ["plan", "Somebody Else", "price"], "value": 50}])).status_code == 400
+        assert (await post([{"path": ["plan", CLUB, "price"], "value": 50}], "Somebody Else")).status_code == 404
+        assert (await post([{"path": ["plan", CLUB, "price"], "value": 1000 + i} for i in range(13)])).status_code == 422
+        assert (await c.get("/api/v1/cleanup", headers=H)).json()["version"] == version
 
 
 async def test_a_locked_budget_holds_and_plan_vs_actual_flags_a_line_over_it(ctx, monkeypatch):

@@ -1677,6 +1677,63 @@ while building.
 
 ### Phase 8
 
+- **Commit:** the squash of PR #66 on `main`.
+- **What changed:** `POST /cleanup/plan/preview` (§7.3) in `routers/books_cleanup.py`: each change is checked by
+  `cleanup_plan.validate` as a save checks it, laid over a deep copy of the saved plan settings inside
+  `_plan_inputs`, and built with the same extras as `GET /cleanup/plan`, plus `"preview": true`. It writes
+  nothing. On the page: `plan/WhatIf.jsx` (the gold panel and the `useWhatIf` hook), `plan/whatif.js` (pure, with
+  `whatif.test.js`: what the sliders start from, their ranges, the changes a trial makes, a result's words),
+  `previewPlan` in `useCleanup.js`, the What if toggle in step 3's header, and the chart's saved lines drawn
+  dashed behind a preview.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, at windows 1680, 1440 and 1280):
+  - Opening it presses "Owner's share" on the chart, hides the three cards and the five dots, and shows the
+    sliders at the saved figures ($20,000 from $10,000 to $35,000 in steps of $250; 80% from 40 to 100; 90
+    members from 0 to 200) with "no change" under each result. Keep and "Put them back" are disabled.
+  - Sixteen arrow presses on the price slider made one preview request (150 ms after the last). A slower run of
+    seven more movements made seven; never more than one in flight at once (counted as requests started less
+    requests finished). The three saved lines stay on the chart, dashed "5 4" at 60%, and the previewed lines
+    are solid.
+  - With $24,000, 74% and 104 members on the Floor plan the results read "Owner's share $1,180,800, +$417,600,
+    from $763,200", "New members to sign about 70, +22, from about 48" and "Members it takes to hit the target
+    92, −18, from 110", the pill reads "Gets there", and Side by side shows the previewed figures.
+  - `GET /cleanup` gave the same `version` before and after sliding, and no PUT was sent.
+  - Picking the Goal plan while it is open moves "Members by the end" to 120, that plan's last milestone.
+  - A refused preview (forced) shows "That can't be tried. A percentage from 0 to 100." in the panel and
+    disables Keep; the next good preview clears it.
+  - Close: the panel goes, the cards return, no PUT, the version stands. Reopened, the sliders are at the
+    saved figures.
+  - "Keep these numbers" with $21,000, 74% and 104: one PUT holding exactly `price`, `renew_pct` and
+    `plans/floor`, the panel closes, step 3 reads "Saved. Owner's share on the Floor plan: +$230,400. New
+    members to sign: 48 → 70. It is short $6,400." with Undo. One Undo sends one PUT that puts all three back
+    (each to unset, since none had been saved before) and the plan reads $763,200 again.
+  - Someone who only reads can open it and slide; there is no Keep button, the panel says "Only an owner or
+    admin can keep these numbers.", and no PUT is sent (D16).
+  - The preview took 38 to 47 ms on the sample workspace (eight calls), far under 300 ms, so no cache.
+  - `pytest tests/test_books_cleanup_plan.py`: 36 passed (two new: a preview moves the take and writes nothing,
+    with the version, the stamp and a following `GET` unchanged, a reader allowed and someone without the tab
+    refused; and a preview refuses what a save refuses, with the same sentence). 47 node tests pass (5 new).
+    C1, C2, C4, C5, C6: 0. C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase8-{1680,1440,1280}-whatif.png`, `phase8-1440-kept.png`,
+  `phase8-1440-reader-whatif.png`.
+- **Decided while building:**
+  - **One request at a time, and the newest waits.** A movement made while a preview is out replaces whatever
+    was waiting, and goes when the one in flight returns. A preview that returns after the trial was closed or
+    put back is dropped.
+  - **An empty preview is allowed** (`changes: []` returns the plan as saved), though the page never sends
+    one: with nothing different it shows the saved plan it already has.
+  - **A path outside `["plan", company]` is a 400**, a company that has no plan a 404, more than twelve
+    changes a 422 (the body's own limit).
+  - **The renewal slider starts lower than 40 when the saved rate already is**, so the saved figure is always
+    on the slider. The price range rounds to the slider's own step, not always to $250.
+  - **Keep is disabled while a preview is refused**: a save of the same values would be refused too.
+  - **"Members it takes to hit the target" reads "Out of reach"** when a trial leaves no member count that
+    gets there (`members_needed` is `None`).
+  - **Counts in the results compare the whole numbers shown**, as Side by side does (D9).
+  - **During a trial the sentence under the chart quotes the trial's renewal rate**, and the share hint adds
+    "The thin dashed lines are the plans as saved."
+  - **`usePlanSaver` did not change**: Keep is one `save` of several paths, and the Undo it already had puts
+    them all back.
+
 ### Phase 9
 
 ---

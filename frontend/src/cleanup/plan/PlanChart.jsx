@@ -12,7 +12,9 @@ import { Icon } from "./icons.jsx";
 const NUMS = { fontFamily: F.num, fontVariantNumeric: "tabular-nums" };
 const GRID = { display: "grid", gridTemplateColumns: "46px minmax(0, 1fr) 128px", columnGap: 8, paddingTop: 6 };
 
-export default function PlanChart({ p, can, pick, setPick, measure, onMove }) {
+/* `saved` is the plan as saved while `p` is a What if preview: its lines are drawn dashed behind the previewed ones.
+   `still` hides the dots (a trial is open, so nothing on the chart can be moved). */
+export default function PlanChart({ p, can, pick, setPick, measure, onMove, saved, still }) {
   const share = measure === "share";
   const [hover, setHover] = useState(null);
   // a dot being moved: { key, j, m, from, mode: "drag" | "keys" | "sent", scale? }. Nothing is saved until it lands.
@@ -34,7 +36,9 @@ export default function PlanChart({ p, can, pick, setPick, measure, onMove }) {
     x.grains.month.rows.map((r) => (share ? r.take_to_date : r.members))]));
   const target = plans[0].totals.target;
   const dragging = held && held.mode === "drag";
-  const all = plans.flatMap((x) => vals[x.key]);
+  const was = saved ? Object.fromEntries(saved.plans.map((x) => [x.key,
+    x.grains.month.rows.map((r) => (share ? r.take_to_date : r.members))])) : null;
+  const all = plans.flatMap((x) => vals[x.key].concat(was && was[x.key] && was[x.key].length === n ? was[x.key] : []));
   if (held && !share) all.push(held.m.members);
   const sc = (dragging && held.scale) || scale(all, { share, target });
   const X = (i) => xOf(i, n), Y = (v) => yOf(v, sc);
@@ -51,7 +55,7 @@ export default function PlanChart({ p, can, pick, setPick, measure, onMove }) {
   /* ── the dots ── */
   const thisMonth = String(today).slice(0, 7);
   const dots = [];
-  if (!share) {
+  if (!share && !still) {
     plans.forEach((x) => x.milestones.forEach((m, j) => {
       const mine = held && held.key === x.key && held.j === j;
       const at = mine ? held.m : m;
@@ -167,8 +171,12 @@ export default function PlanChart({ p, can, pick, setPick, measure, onMove }) {
                  p.period.label}: ${plans.map((x) => `${x.label} ends at ${say(vals[x.key][n - 1])}`).join("; ")}.`}
                style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", overflow: "visible" }}>
             <polygon points={band} style={{ fill: L.accent, opacity: 0.11, stroke: "none" }} />
+            {was ? plans.map((x) => (was[x.key] && was[x.key].length === n ? (
+              <polyline key={x.key} data-saved={x.key} points={series(was[x.key])} style={{ fill: "none",
+                stroke: PLAN_COLOR[x.key], strokeWidth: 1.5, strokeDasharray: "5 4", opacity: 0.6,
+                vectorEffect: "non-scaling-stroke" }} />) : null)) : null}
             {plans.map((x) => (
-              <polyline key={x.key} points={series(vals[x.key])} style={{ fill: "none", stroke: PLAN_COLOR[x.key],
+              <polyline key={x.key} data-line={x.key} points={series(vals[x.key])} style={{ fill: "none", stroke: PLAN_COLOR[x.key],
                 strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round", vectorEffect: "non-scaling-stroke" }} />))}
             {ghost ? <polyline data-ghost="1" points={ghost.points} style={{ fill: "none", stroke: ghost.color,
               strokeWidth: 2, strokeDasharray: "5 4", strokeLinejoin: "round", vectorEffect: "non-scaling-stroke" }} /> : null}
@@ -238,7 +246,7 @@ export default function PlanChart({ p, can, pick, setPick, measure, onMove }) {
       {share ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: L.body }}>
           <Icon name="info" style={{ flex: "none" }} />{owner}’s share added up month by month. A plan gets there when
-          its line ends on or above the dashed target.</div>
+          its line ends on or above the dashed target.{was ? " The thin dashed lines are the plans as saved." : ""}</div>
       ) : dots.length ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: L.body }}>
           <Icon name={can ? "move" : "info"} style={{ flex: "none" }} />
