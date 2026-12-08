@@ -1615,6 +1615,66 @@ while building.
 
 ### Phase 7
 
+- **Commit:** the squash of PR #65 on `main`.
+- **What changed:** Step 3 is §6.3 without What if. `plan/PlanChart.jsx` is rebuilt: y labels (46), a 240 high
+  plot and end labels (128), the lines as one stretched `svg` and everything else HTML placed by percent, the
+  soft band between Floor and Stretch, the Members and "{owner}'s share" measures, the dashed target line, and
+  one real button a milestone. `plan/chart.js` (pure, with `chart.test.js`) holds the scale, a dot's limits, the
+  pointer snap, the arrow keys and the wording against Floor. `plan/SideBySide.jsx` replaces the summary table.
+  `plan/Plans.jsx` is the toolbar, the chart or Side by side, and the three plan cards. `controls.jsx` gains
+  `Handle` (the dot's button, so C3 still lists one file). `usePlanSaver` now answers `true` or `false` so the
+  chart can let go of a dot whose save was refused. `plan/months.js` holds the month-key helpers so tests can
+  read them. Backend, additive: `plans[].grains.month.rows[].take_to_date` in `roll`.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, at windows 1680, 1440 and 1280):
+  - Dragging the Goal plan's last dot from 120 to 130: no PUT while it is held (the saved line stays at 120, a
+    dashed line and the tip "Goal: 130 members by Dec 2027" follow the pointer), one PUT on release holding
+    `["plan", company, "plans", "goal"] = { milestones: [90 by 2027-01, 130 by 2027-12] }`. When the payload
+    returns the line ends at 130 and step 3 reads "Saved. Owner's share on the Goal plan: +$60,000. New members
+    to sign: 80 → 91. It now gets there." with Undo. Pressing the dot picked the Goal plan (its card takes the
+    dark edge).
+  - Limits: dragged far left the dot stops at Feb 2027, the month after the plan's other milestone (Jan 2027);
+    dragged far right it stops at Dec 2027, the period's last month. Escape while holding drops the tip and
+    sends nothing. A press with no movement sends nothing.
+  - Arrow keys: Up, Up, Up, Left, Down on the focused dot show "Goal: 132 members by Nov 2027"; no PUT 500 ms
+    after the last key, one PUT by 1,100 ms, and it is the only one. Focus stays on the dot, whose label now
+    reads the new figures. Keys followed by Tab save at once (one PUT on blur).
+  - Share measure: a 2px dashed line labelled "Target $1,000,000"; the lines end at $763k, $943k and $1.12M, and
+    each plan's last `take_to_date` equals its `totals.take` (763,200, 943,200, 1,123,200). The tooltip reads
+    "Floor $445,200 so far". No dots in this measure.
+  - Side by side: Members at the end (90, 120 "+30 vs Floor", 150 "+60 vs Floor"), New members to sign (about
+    48, about 80 "+32 vs Floor", about 113 "+65 vs Floor"), Revenue ("+$300,000 vs Floor"), Costs ("same as
+    Floor"), Profit, Owner's share as the larger band, then "Against the $1,000,000 target" with the three
+    pills. Floor reads "the baseline".
+  - Someone who only reads: five markers (`span`, 18 and 13 across), no button on the chart, the milestones as
+    text, no Add, Remove or Reset.
+  - No sideways scroll at any of the three widths.
+  - `pytest tests/test_books_cleanup_plan.py`: 34 passed (new: the take added up month by month, worked by hand
+    for February and ending on the total). 42 node tests pass (10 new in `chart.test.js`). C1, C2, C4, C5, C6: 0.
+    C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase7-{1680,1440,1280}-step3.png`, `phase7-1440-dragging.png`,
+  `phase7-1440-after-drag.png`, `phase7-{1440,1280}-share.png`, `phase7-1440-side.png`,
+  `phase7-1440-reader-step3.png`.
+- **Decided while building:**
+  - **The dashed preview's neighbours.** On the left, the milestone before the dot, or where the saved line
+    starts when there is none in the period. On the right, the milestone after it, or level to the period's end
+    when the dot is the last milestone, because the last count holds. The arrow keys show the same preview and
+    tip, so a keyboard user sees what a pointer user sees.
+  - **A dot never moves to today's month or earlier**, the same rule that decides which milestones get a dot.
+  - **The scale is frozen only while a pointer holds a dot.** With the arrow keys the scale may grow, so a dot
+    walked past the top stays on the plot.
+  - **After release the dot waits where it was left** (dashed) until the payload returns. If the save is refused
+    it goes back, and the server's sentence shows at the top of step 3.
+  - **Counts against Floor compare the whole numbers shown.** "about 80" against "about 48" reads "+32 vs Floor",
+    never "+33" from the unrounded figures (D9).
+  - **Someone who only reads** gets the hint "Three ways the year could go." and, under the chart, the sentence
+    about milestones without "Drag a dot to move a target."
+  - **The share scale has smaller steps than the prototype's** ($1,000 up) so a small club's chart still has
+    grid lines; the larger steps are the prototype's.
+  - **The month select keeps today's options** (this month onward, five years), not the prototype's fixed two
+    years; "up to twelve milestones" is today's limit and the server's.
+  - **The What if toggle in the header waits for Phase 8**, with the panel it opens.
+  - **`plan/parts.jsx` stays**: Plan vs actual still borrows `Stat` from it.
+
 ### Phase 8
 
 ### Phase 9

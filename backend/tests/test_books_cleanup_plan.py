@@ -220,6 +220,23 @@ def test_each_line_summed_over_the_period_and_over_or_short():
     assert over["totals"]["over_short"] == pytest.approx(0.6 * 86_806.67 - 12_000, abs=0.01) and over["meets"]
 
 
+def test_the_take_added_up_month_by_month_ends_on_the_total():
+    s = cp.summarize(plan({**SAVED, "target": 60_000}), "floor", "Floor")
+    rows = s["grains"]["month"]["rows"]
+    # by hand: January's take is its own; February adds 0.6 x (9,000 - 1,105) = 4,737
+    assert rows[0]["take_to_date"] == rows[0]["take"]
+    assert rows[1]["take_to_date"] == pytest.approx(rows[0]["take"] + 0.6 * 7895, abs=0.01)
+    # it never skips a month, and the last month is the plan's total (52,084)
+    so_far = 0.0
+    for r in rows:
+        so_far += r["take"]
+        assert r["take_to_date"] == pytest.approx(so_far, abs=0.02 * len(rows))
+    assert rows[-1]["take_to_date"] == pytest.approx(s["totals"]["take"], abs=0.01)
+    assert rows[-1]["take_to_date"] == pytest.approx(0.6 * 86_806.67, abs=0.01)
+    # quarters and years are sums already: only the months carry it
+    assert all("take_to_date" not in r for g in ("quarter", "year") for r in s["grains"][g]["rows"])
+
+
 def test_what_the_floor_is_short_by_never_goes_below_zero():
     # 90 members make 0.6 x (1,130 x 90 - 6,960) = 56,844 in a year: 3,156 short of 60,000, and not short of 50,000
     assert plan({**SAVED, "target": 60_000}).floor(90)["short_at_floor"] == 3156.0

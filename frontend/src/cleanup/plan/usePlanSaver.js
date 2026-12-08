@@ -41,9 +41,11 @@ export function usePlanSaver({ p, pick, onSaved }) {
       waiting.current = { id, before, planKey, note: undoing ? "Put back the way it was." : said };
       setNote({ id, where, saved: true, text: "", canUndo: !!last.current });
       onSaved(res);
+      return true;
     } catch (e) {
       // refused: the server's sentence, where the change was made. Nothing was saved, so nothing new to undo.
       setNote({ id, where, error: reasonOf(e) });
+      return false;
     }
   };
 

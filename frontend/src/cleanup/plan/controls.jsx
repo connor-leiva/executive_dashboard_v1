@@ -131,6 +131,13 @@ export function Figure({ children, label, on, dark, onClick, style }) {
   );
 }
 
+/* A milestone on the chart: a dot that is a real button, so it can be dragged and reached by keyboard (§6.3). The
+   chart places it and hands it the pointer and key handlers. */
+export function Handle({ plan, label, size, left, top, z, ...on }) {
+  return <button type="button" className="pl-h" data-dot={plan} aria-label={label} {...on}
+                 style={{ left, top, width: size, height: size, background: PLAN_COLOR[plan], zIndex: z }} />;
+}
+
 /* The segmented control: a tray of 32 high cells. `options` is [[label, value, icon?]]. `cols` gives the cells fixed
    proportions (a grid), so they line up down a list. */
 export function Segs({ options, value, onChange, disabled, label, cols, style, cell }) {
