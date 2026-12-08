@@ -1,0 +1,1487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Books Cleanup Plan v1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFEAE0}
+*{box-sizing:border-box}
+a{color:#2F6A52}a:hover{color:#0E2B22}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid #0E2B22;outline-offset:2px}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.b{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border-radius:8px;border:1px solid #CFC4B1;background:#fff;color:#2E4439;font-weight:600;font-size:13px;white-space:nowrap;text-decoration:none}
+.b:hover{background:#FBF7F1;border-color:#82948A;color:#0E2B22}
+.b.p{background:#0E2B22;border-color:#0E2B22;color:#F3EFE6}.b.p:hover{background:#17402F;color:#fff}
+.b.q{border-color:transparent;background:transparent;color:#40564B}.b.q:hover{background:#F0E9DD}
+.b[aria-pressed=true],.b[aria-pressed=true]:hover{background:#0E2B22;border-color:#0E2B22;color:#F3EFE6}.b:disabled{opacity:.45;cursor:default}
+.f{height:36px;width:100%;border:1px solid #82948A;border-radius:8px;background:#fff;color:#0E2B22;font-family:Archivo,sans-serif;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;padding:0 26px 0 24px}
+.f:hover{border-color:#0E2B22}
+select.f,.f.t{text-align:left;padding:0 10px;font-family:Inter,sans-serif;font-size:13px}
+.u{position:absolute;top:0;height:36px;display:flex;align-items:center;color:#5C7367;font:13px Archivo,sans-serif;pointer-events:none}
+.x{border:0;background:none;padding:0 6px;min-height:33px;width:100%;text-align:right;cursor:help;border-radius:4px;white-space:nowrap}
+.x:hover{background:#EEF4F0;box-shadow:inset 0 0 0 1px #8FAE9F}
+.s{position:sticky;left:0;z-index:1}
+.h{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;padding:0;cursor:grab;touch-action:none;box-shadow:0 1px 3px rgba(14,43,34,.4)}
+.h:active{cursor:grabbing}
+input[type=range]{width:100%;height:24px;margin:0;accent-color:#0E2B22}
+.strip{display:none}.cols{--jump:14px}.cols [id]{scroll-margin-top:var(--jump)}@container plan (max-width:1347px){.rail{display:none !important}.strip{display:flex}.cols{--jump:66px}}@container plan (max-width:1099px){.strip .nm{display:none}}@container plan (max-width:939px){.cols{--jump:96px}}@container plan (min-width:1348px){.rail{position:sticky;top:14px}}
+@keyframes fl{from{background:#FBEFC9}to{background:transparent}}
+@media (prefers-reduced-motion:no-preference){.fl{animation:fl 2.4s ease-out}html{scroll-behavior:smooth}}
+</style>
+</helmet>
+<div style="background:#EFEAE0; padding:16px; font-family:Inter,'Helvetica Neue',Arial,sans-serif; font-size:13px; line-height:1.5; color:#40564B">
+<div style="container-type:inline-size; container-name:plan; max-width:1560px; margin:0 auto; border:1px solid #D8CDBC; border-radius:16px; background:#F7F2EA; box-shadow:0 16px 38px -26px rgba(14,43,34,.5)">
+
+<div style="background:#0E2B22; border-radius:15px 15px 0 0; padding:11px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap">
+<span style="font-family:Archivo,sans-serif; font-size:12px; color:#9DBDAE">Plan</span>
+<span style="display:inline-flex; align-items:center; height:28px; padding:0 13px; border-radius:999px; background:#FFFFFF; color:#0E2B22; font-weight:600">Club</span>
+<span style="font-size:12px; color:#9DBDAE">Invented sample numbers</span>
+<span style="flex:1"></span>
+<span style="font-family:Archivo,sans-serif; font-size:12px; color:#9DBDAE">Club, {{ periodLabel }}</span>
+</div>
+
+<div style="background:#FDFBF7; border-bottom:1px solid #E8E0D3; padding:10px 20px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:#2E4439">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color:#5C7367"><path d="M4 6h16v14H4zm0 4h16M8 3v4m8-4v4"></path></svg>
+<label for="p-from">Plan from</label>
+<select id="p-from" class="f" style="width:124px" value="{{ startVal }}" onChange="{{ onStart }}">
+<option value="2027-01">Jan 2027</option><option value="2027-02">Feb 2027</option><option value="2027-03">Mar 2027</option><option value="2027-04">Apr 2027</option><option value="2027-05">May 2027</option><option value="2027-06">Jun 2027</option><option value="2027-07">Jul 2027</option><option value="2027-08">Aug 2027</option><option value="2027-09">Sep 2027</option><option value="2027-10">Oct 2027</option><option value="2027-11">Nov 2027</option><option value="2027-12">Dec 2027</option>
+<option value="2028-01">Jan 2028</option><option value="2028-02">Feb 2028</option><option value="2028-03">Mar 2028</option><option value="2028-04">Apr 2028</option><option value="2028-05">May 2028</option><option value="2028-06">Jun 2028</option><option value="2028-07">Jul 2028</option><option value="2028-08">Aug 2028</option><option value="2028-09">Sep 2028</option><option value="2028-10">Oct 2028</option><option value="2028-11">Nov 2028</option><option value="2028-12">Dec 2028</option>
+</select>
+<label for="p-to">through</label>
+<select id="p-to" class="f" style="width:124px" value="{{ endVal }}" onChange="{{ onEnd }}">
+<option value="2027-01">Jan 2027</option><option value="2027-02">Feb 2027</option><option value="2027-03">Mar 2027</option><option value="2027-04">Apr 2027</option><option value="2027-05">May 2027</option><option value="2027-06">Jun 2027</option><option value="2027-07">Jul 2027</option><option value="2027-08">Aug 2027</option><option value="2027-09">Sep 2027</option><option value="2027-10">Oct 2027</option><option value="2027-11">Nov 2027</option><option value="2027-12">Dec 2027</option>
+<option value="2028-01">Jan 2028</option><option value="2028-02">Feb 2028</option><option value="2028-03">Mar 2028</option><option value="2028-04">Apr 2028</option><option value="2028-05">May 2028</option><option value="2028-06">Jun 2028</option><option value="2028-07">Jul 2028</option><option value="2028-08">Aug 2028</option><option value="2028-09">Sep 2028</option><option value="2028-10">Oct 2028</option><option value="2028-11">Nov 2028</option><option value="2028-12">Dec 2028</option>
+</select>
+<span style="color:#5C7367">{{ monthsText }}</span>
+</div>
+
+<div class="strip" style="position:sticky; top:0; z-index:5; align-items:center; gap:8px 16px; flex-wrap:wrap; padding:8px 18px; background:#F7F2EA; border-bottom:1px solid #E2D9CA">
+<nav aria-label="Steps of the plan" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap">
+<sc-for list="{{ rail.steps }}" as="st" hint-placeholder-count="6">
+<a href="{{ st.href }}" onClick="{{ st.go }}" aria-current="{{ st.cur }}" title="{{ st.name }}" style="display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 3px; border-radius:999px; text-decoration:none; border:1px solid {{ st.edge }}; background: {{ st.bg }}">
+<span style="flex:none; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:12.5px; font-weight:600; border:1px solid #0E2B22; background: {{ st.nbg }}; color: {{ st.nfg }}">{{ st.n }}</span>
+<sc-if value="{{ st.isCur }}" hint-placeholder-val="{{ false }}"><span class="nm" style="padding-right:8px; font-weight:600; color:#0E2B22; white-space:nowrap">{{ st.name }}</span></sc-if>
+</a>
+</sc-for>
+</nav>
+<span style="flex:1"></span>
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+<sc-for list="{{ picks }}" as="k" hint-placeholder-count="3"><button class="b" aria-pressed="{{ k.on }}" onClick="{{ k.pick }}" style="height:28px; padding:0 9px; border-radius:999px; font-size:12px; gap:5px"><span aria-hidden="true" style="width:8px; height:8px; border-radius:50%; background: {{ k.color }}"></span>{{ k.label }}</button></sc-for>
+<span style="font-size:12px; color:#40564B">Owner’s share</span>
+<strong style="font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; font-variant-numeric:tabular-nums">{{ rail.take }}</strong>
+<sc-if value="{{ rail.pill.ok }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; border:1px solid #CFE2D8; background:#EEF4F0; color:#1F4A39; font-size:12px; font-weight:600; white-space:nowrap">{{ rail.pill.text }}</span></sc-if>
+<sc-if value="{{ rail.pill.no }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; border:1px solid #E0C476; background:#FEFAEE; color:#5E5220; font-size:12px; font-weight:600; white-space:nowrap">{{ rail.pill.text }}</span></sc-if>
+</div>
+<div role="status" title="{{ saveText }}" style="display:flex; align-items:center; gap:6px; color:#2F6A52; font-weight:600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Saved<sc-if value="{{ rail.mv.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ rail.mv.undo }}" style="height:28px; padding:0 10px; font-size:12px">Undo</button></sc-if></div>
+</div>
+<div class="cols" style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:18px; padding:18px">
+
+<nav class="rail" aria-label="Steps of the plan" style="flex:1 1 220px; min-width:0; display:flex; flex-direction:column; gap:12px">
+<div style="border:1px solid #E2D9CA; border-radius:13px; background:#FBF7F1; padding:8px; display:flex; flex-direction:column; gap:2px">
+<div style="font-family:Archivo,sans-serif; font-size:12px; color:#5C7367; padding:4px 8px 6px">Six steps, top to bottom</div>
+<sc-for list="{{ rail.steps }}" as="st" hint-placeholder-count="6">
+<a href="{{ st.href }}" onClick="{{ st.go }}" aria-current="{{ st.cur }}" style="display:flex; gap:10px; align-items:flex-start; padding:8px; border-radius:9px; text-decoration:none; border:1px solid {{ st.edge }}; background: {{ st.bg }}">
+<span style="flex:none; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:12.5px; font-weight:600; border:1px solid #0E2B22; background: {{ st.nbg }}; color: {{ st.nfg }}">{{ st.n }}</span>
+<span style="display:flex; flex-direction:column; min-width:0; line-height:1.35">
+<span style="font-weight:600; color:#0E2B22">{{ st.name }}</span>
+<span style="font-size:12px; color:#5C7367">{{ st.sum }}</span>
+</span>
+</a>
+</sc-for>
+</div>
+
+<div style="border-radius:13px; background:#0E2B22; color:#F3EFE6; padding:14px; display:flex; flex-direction:column; gap:9px">
+<div style="display:flex; align-items:center; gap:7px; font-family:Archivo,sans-serif; font-size:12px; color:#9DBDAE"><span aria-hidden="true" style="flex:none; width:9px; height:9px; border-radius:50%; background: {{ rail.color }}"></span>Owner’s share on the {{ rail.name }} plan</div>
+<div style="font-family:Archivo,sans-serif; font-size:27px; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.1">{{ rail.take }}</div>
+<div aria-hidden="true" style="height:6px; border-radius:3px; background:rgba(255,255,255,.18)"><div style="height:6px; border-radius:3px; background: {{ rail.color }}; width: {{ rail.meter }}"></div></div>
+<div style="font-size:12px; color:#C9DAD1">{{ rail.of }}</div>
+<sc-if value="{{ rail.pill.ok }}" hint-placeholder-val="{{ false }}"><span style="align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; background:#DDEFE6; color:#1F4A39; font-size:12px; font-weight:600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px; height:14px"><path d="M5 12l5 5 9-10"></path></svg>{{ rail.pill.text }}</span></sc-if>
+<sc-if value="{{ rail.pill.no }}" hint-placeholder-val="{{ true }}"><span style="align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; background:#FBF3DE; color:#5E5220; font-size:12px; font-weight:600">{{ rail.pill.text }}</span></sc-if>
+<div style="display:flex; gap:4px; flex-wrap:wrap; padding-top:2px">
+<sc-for list="{{ picks }}" as="k" hint-placeholder-count="3">
+<button onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 8px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid {{ k.dedge }}; background: {{ k.dbg }}; color: {{ k.dfg }}"><span aria-hidden="true" style="width:8px; height:8px; border-radius:50%; background: {{ k.color }}"></span>{{ k.label }}</button>
+</sc-for>
+</div>
+</div>
+
+<div role="status" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF; padding:12px; display:flex; flex-direction:column; gap:8px">
+<div style="display:flex; align-items:center; gap:7px; color:#2F6A52; font-weight:600"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{ saveText }}</div>
+<sc-if value="{{ rail.mv.show }}" hint-placeholder-val="{{ false }}"><div style="font-size:12.5px; color:#2E4439">{{ rail.mv.text }}</div></sc-if>
+<sc-if value="{{ rail.mv.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ rail.mv.undo }}" style="align-self:flex-start; height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if>
+<sc-if value="{{ rail.quiet }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px; color:#5C7367">Every change saves by itself and tells you what moved.</div></sc-if>
+</div>
+</nav>
+
+<main style="flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:16px">
+
+<section id="s1" onMouseEnter="{{ at1 }}" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF">
+<header style="display:flex; gap:12px; align-items:flex-start; padding:15px 20px 13px; border-bottom:1px solid #E8E0D3; background:#FBF7F1; border-radius:13px 13px 0 0">
+<span style="flex:none; width:28px; height:28px; border-radius:50%; background:#0E2B22; color:#F3EFE6; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:14px; font-weight:600">1</span>
+<div style="flex:1; min-width:0">
+<h2 style="margin:0; font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; line-height:1.3">Where we sit today</h2>
+<p style="margin:2px 0 0; font-size:13.5px; color:#40564B; max-width:70ch">A normal month right now, taken from the books. Every plan starts from these numbers.</p>
+</div>
+<span style="font-size:12px; color:#5C7367; padding-top:5px; text-align:right">{{ lookLabel }}</span>
+</header>
+<div style="padding:16px 20px 18px; display:flex; flex-direction:column; gap:16px">
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap:12px">
+<div style="display:flex; align-items:flex-start; gap:12px; border:1px solid #E2D9CA; border-radius:12px; padding:11px 10px 11px 14px">
+<span aria-hidden="true" style="flex:none; width:38px; height:38px; border-radius:50%; background:#EEF4F0; color:#3F7A63; display:flex; align-items:center; justify-content:center"><svg class="i" viewBox="0 0 24 24" style="width:19px; height:19px"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c0-2.8 2.5-5 5.5-5s5.5 2.2 5.5 5M16 11a2.6 2.6 0 1 0 0-5.2M17 14.2c2.1.5 3.5 2.3 3.5 4.3"></path></svg></span>
+<div style="flex:1; min-width:0">
+<div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap"><span style="font-family:Archivo,sans-serif; font-size:25px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2; color:#0E2B22">{{ s1.members.value }}</span><span style="font-weight:600; color:#0E2B22">members today</span></div>
+<div style="font-size:12px; color:#40564B">on the records, paying</div>
+<sc-if value="{{ s1.members.open }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px; font-size:12.5px; border-radius:8px; padding:8px 10px; line-height:1.5; color:#1F4A39; background:#EEF4F0">{{ s1.members.why }}</div></sc-if>
+</div>
+<button class="b q" onClick="{{ s1.members.toggle }}" aria-expanded="{{ s1.members.open }}" aria-label="How this number is worked out" title="How this number is worked out" style="height:26px; width:26px; padding:0; justify-content:center; border-radius:50%"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg></button>
+</div>
+<div style="display:flex; align-items:flex-start; gap:12px; border:1px solid #E2D9CA; border-radius:12px; padding:11px 10px 11px 14px">
+<span aria-hidden="true" style="flex:none; width:38px; height:38px; border-radius:50%; background:#EEF4F0; color:#3F7A63; display:flex; align-items:center; justify-content:center"><svg class="i" viewBox="0 0 24 24" style="width:19px; height:19px"><path d="M4 11.5V4.5h7l9 9-7 7-9-9zM8 8.2v.6"></path></svg></span>
+<div style="flex:1; min-width:0">
+<div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap"><span style="font-family:Archivo,sans-serif; font-size:25px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2; color:#0E2B22">{{ s1.price.value }}</span><span style="font-weight:600; color:#0E2B22">is what a member pays a year</span></div>
+<div style="font-size:12px; color:#40564B">{{ s1.price.sub }}</div>
+<sc-if value="{{ s1.price.open }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px; font-size:12.5px; border-radius:8px; padding:8px 10px; line-height:1.5; color:#1F4A39; background:#EEF4F0">{{ s1.price.why }}</div></sc-if>
+</div>
+<button class="b q" onClick="{{ s1.price.toggle }}" aria-expanded="{{ s1.price.open }}" aria-label="How this number is worked out" title="How this number is worked out" style="height:26px; width:26px; padding:0; justify-content:center; border-radius:50%"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg></button>
+</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:8px">
+<h3 style="margin:0; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">A normal month, as a sum</h3>
+<div style="display:flex; flex-wrap:wrap; align-items:stretch; gap:10px">
+<div style="flex:1 1 190px; min-width:0; border:1px solid #CFE2D8; background:#EAF4EE; border-radius:12px; padding:10px 10px 12px 14px; display:flex; flex-direction:column; gap:2px">
+<div style="display:flex; align-items:center; gap:7px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color:#3F7A63"><path d="M12 4v10m-4-4 4 4 4-4M5 19h14"></path></svg><span style="flex:1; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; color:#1F4A39">Money in</span><button class="b q" onClick="{{ s1.inn.toggle }}" aria-expanded="{{ s1.inn.open }}" aria-label="How this number is worked out" title="How this number is worked out" style="height:26px; width:26px; padding:0; justify-content:center; border-radius:50%"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg></button></div>
+<div style="font-family:Archivo,sans-serif; font-size:25px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2; color:#0E2B22">{{ s1.inn.value }}</div>
+<div style="font-size:12px; color:#40564B">revenue a month</div>
+<div aria-hidden="true" style="margin-top:7px; height:6px; border-radius:3px; background:rgba(14,43,34,.10)"><div style="height:6px; border-radius:3px; background:#3F7A63; width: {{ s1.inn.bar }}"></div></div>
+<sc-if value="{{ s1.inn.open }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px; font-size:12.5px; border-radius:8px; padding:8px 10px; line-height:1.5; color:#1F4A39; background:rgba(255,255,255,.7)">{{ s1.inn.why }}</div></sc-if>
+</div>
+<span aria-hidden="true" style="flex:none; align-self:center; width:16px; text-align:center; font-family:Archivo,sans-serif; font-size:24px; color:#40564B">&minus;</span>
+<div style="flex:1 1 190px; min-width:0; border:1px solid #DDD3C2; background:#F1EBE0; border-radius:12px; padding:10px 10px 12px 14px; display:flex; flex-direction:column; gap:2px">
+<div style="display:flex; align-items:center; gap:7px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color:#5F5646"><path d="M12 14V4m-4 4 4-4 4 4M5 19h14"></path></svg><span style="flex:1; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; color:#3D372B">Money out</span><button class="b q" onClick="{{ s1.out.toggle }}" aria-expanded="{{ s1.out.open }}" aria-label="How this number is worked out" title="How this number is worked out" style="height:26px; width:26px; padding:0; justify-content:center; border-radius:50%"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg></button></div>
+<div style="font-family:Archivo,sans-serif; font-size:25px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2; color:#0E2B22">{{ s1.out.value }}</div>
+<div style="font-size:12px; color:#40564B">costs a month, {{ s1.out.sub }}</div>
+<div aria-hidden="true" style="margin-top:7px; height:6px; border-radius:3px; background:rgba(14,43,34,.10)"><div style="height:6px; border-radius:3px; background:#8A7F6C; width: {{ s1.out.bar }}"></div></div>
+<sc-if value="{{ s1.out.open }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px; font-size:12.5px; border-radius:8px; padding:8px 10px; line-height:1.5; color:#1F4A39; background:rgba(255,255,255,.7)">{{ s1.out.why }}</div></sc-if>
+</div>
+<span aria-hidden="true" style="flex:none; align-self:center; width:16px; text-align:center; font-family:Archivo,sans-serif; font-size:24px; color:#40564B">=</span>
+<div style="flex:1 1 190px; min-width:0; border-radius:12px; padding:10px 10px 12px 14px; display:flex; flex-direction:column; gap:2px; border:1px solid {{ s1.left.edge }}; background: {{ s1.left.bg }}">
+<div style="display:flex; align-items:center; gap:7px"><span style="flex:1; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; color:#0E2B22">What’s left</span><button class="b q" onClick="{{ s1.left.toggle }}" aria-expanded="{{ s1.left.open }}" aria-label="How this number is worked out" title="How this number is worked out" style="height:26px; width:26px; padding:0; justify-content:center; border-radius:50%"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg></button></div>
+<div style="display:flex; align-items:baseline; gap:6px; font-family:Archivo,sans-serif; font-size:25px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2; color: {{ s1.left.color }}">{{ s1.left.value }}<sc-if value="{{ s1.left.loss }}" hint-placeholder-val="{{ false }}"><span style="font-family:Inter,sans-serif; font-size:12px; font-weight:600; letter-spacing:0">loss</span></sc-if></div>
+<div style="font-size:12px; color:#40564B">profit a month</div>
+<sc-if value="{{ s1.left.open }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px; font-size:12.5px; border-radius:8px; padding:8px 10px; line-height:1.5; color:#1F4A39; background:rgba(255,255,255,.7)">{{ s1.left.why }}</div></sc-if>
+</div>
+<span aria-hidden="true" style="flex:none; align-self:center; display:flex; color:#40564B"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></span>
+<div style="flex:1 1 210px; min-width:0; background:#0E2B22; border-radius:12px; padding:10px 10px 12px 14px; display:flex; flex-direction:column; gap:2px">
+<div style="display:flex; align-items:center; gap:7px"><span style="flex:1; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; color:#C9DAD1">Owner’s share, over a year</span><button class="b q" onClick="{{ s1.take.toggle }}" aria-expanded="{{ s1.take.open }}" aria-label="How this number is worked out" title="How this number is worked out" style="height:26px; width:26px; padding:0; justify-content:center; border-radius:50%; color:#C9DAD1; background:transparent"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg></button></div>
+<div style="display:flex; align-items:baseline; gap:6px; font-family:Archivo,sans-serif; font-size:25px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2; color: {{ s1.take.color }}">{{ s1.take.value }}<sc-if value="{{ s1.take.loss }}" hint-placeholder-val="{{ false }}"><span style="font-family:Inter,sans-serif; font-size:12px; font-weight:600; letter-spacing:0">loss</span></sc-if></div>
+<div style="font-size:12px; color:#C9DAD1">{{ s1.take.sub }}</div>
+<sc-if value="{{ s1.take.open }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px; font-size:12.5px; border-radius:8px; padding:8px 10px; line-height:1.5; color:#F3EFE6; background:rgba(255,255,255,.12)">{{ s1.take.why }}</div></sc-if>
+</div>
+</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:8px">
+<div style="color:#2E4439"><strong style="color:#0E2B22">Which months are a normal month?</strong> Pick them. Leave out a month with a one-time cost, like a retreat.</div>
+<div style="display:flex; flex-wrap:wrap; gap:6px">
+<sc-for list="{{ look }}" as="m" hint-placeholder-count="12">
+<button class="b" aria-pressed="{{ m.on }}" onClick="{{ m.toggle }}" style="height:30px; border-radius:999px; font-weight:500; padding:0 12px; gap:5px"><sc-if value="{{ m.on }}" hint-placeholder-val="{{ false }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px; height:14px"><path d="M5 12l5 5 9-10"></path></svg></sc-if>{{ m.label }}<sc-if value="{{ m.hasTag }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px; font-weight:400">({{ m.tag }})</span></sc-if></button>
+</sc-for>
+</div>
+<div style="font-size:12px; color:#5C7367">Months from the cleanup are the corrected books. Months marked QuickBooks are as booked, pulled Dec 7.</div>
+</div>
+<a class="b q" href="#s2" onClick="{{ go2 }}" style="align-self:flex-start; height:32px; margin-left:-8px">Next: what it has to make<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"></path></svg></a>
+</div>
+</section>
+
+<section id="s2" onMouseEnter="{{ at2 }}" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF">
+<header style="display:flex; gap:12px; align-items:flex-start; padding:15px 20px 13px; border-bottom:1px solid #E8E0D3; background:#FBF7F1; border-radius:13px 13px 0 0">
+<span style="flex:none; width:28px; height:28px; border-radius:50%; background:#0E2B22; color:#F3EFE6; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:14px; font-weight:600">2</span>
+<div style="flex:1; min-width:0">
+<h2 style="margin:0; font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; line-height:1.3">What it has to make</h2>
+<p style="margin:2px 0 0; font-size:13.5px; color:#40564B; max-width:70ch">Type what Owner needs to take home. The page works out how many members that takes.</p>
+</div>
+</header>
+<div style="padding:16px 20px 18px; display:flex; flex-direction:column; gap:16px">
+<sc-if value="{{ mv2.show }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:8px 12px; color:#1F4A39">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+<span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ mv2.text }}</span>
+<sc-if value="{{ mv2.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ mv2.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if>
+</div>
+</sc-if>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; font-size:15px; color:#2E4439">
+<span>Owner needs</span>
+<span style="position:relative; display:block; width:150px"><span class="u" style="left:10px">$</span><input class="f" inputmode="decimal" aria-label="{{ f2.target.label }}" value="{{ f2.target.val }}" onChange="{{ f2.target.onChange }}" onBlur="{{ f2.target.onBlur }}" onKeyDown="{{ f2.target.onKey }}" onFocus="{{ f2.target.onFocus }}"></span>
+<span>a year before taxes, as</span>
+<span style="position:relative; display:block; width:96px"><input class="f" inputmode="decimal" aria-label="{{ f2.share.label }}" value="{{ f2.share.val }}" onChange="{{ f2.share.onChange }}" onBlur="{{ f2.share.onBlur }}" onKeyDown="{{ f2.share.onKey }}" onFocus="{{ f2.share.onFocus }}"><span class="u" style="right:10px">%</span></span>
+<span>of the profit.</span>
+</div>
+<div style="background:#FBF8F2; border:1px solid #E2D9CA; border-radius:12px; padding:18px 20px 16px; display:flex; flex-direction:column; gap:6px">
+<sc-if value="{{ n2.has }}" hint-placeholder-val="{{ true }}">
+<div style="color:#2E4439">So Club has to make <strong style="color:#0E2B22">{{ n2.profit }}</strong> of profit a year. That takes</div>
+<div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap">
+<span style="font-family:Archivo,sans-serif; font-size:38px; font-weight:600; letter-spacing:-.025em; color:#0E2B22; line-height:1.1; font-variant-numeric:tabular-nums">{{ n2.members }} members</span>
+<span style="color:#40564B">at {{ n2.price }} a year each, with today’s costs, held for a year.</span>
+</div>
+<div style="margin-top:8px; display:flex; flex-direction:column; gap:7px">
+<div aria-hidden="true" style="position:relative; height:19px"><span style="position:absolute; bottom:0; white-space:nowrap; font-size:12px; font-weight:600; color:#0E2B22; left: {{ bar2.needAt }}; transform: {{ bar2.needShift }}">It takes {{ n2.members }}</span></div>
+<div role="img" aria-label="{{ bar2.aria }}" style="position:relative; display:flex; gap:2px; height:30px">
+<sc-if value="{{ bar2.now.on }}" hint-placeholder-val="{{ true }}"><div style="flex: {{ bar2.now.g }} 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; border-radius:8px 3px 3px 8px; background:#3F7A63; color:#FFFFFF">{{ bar2.now.n }}</div></sc-if>
+<sc-if value="{{ bar2.gain.on }}" hint-placeholder-val="{{ true }}"><div style="flex: {{ bar2.gain.g }} 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; border-radius:3px; background:#8EBEF2; color:#0E2B22">{{ bar2.gain.n }}</div></sc-if>
+<sc-if value="{{ bar2.gap.on }}" hint-placeholder-val="{{ true }}"><div style="flex: {{ bar2.gap.g }} 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; border-radius:3px 8px 8px 3px; color:#3D3510; background-color:#F6E3A1; background-image:repeating-linear-gradient(135deg, rgba(94,82,32,.32) 0 2px, transparent 2px 8px); box-shadow:inset 0 0 0 1px #D4B45F">{{ bar2.gap.n }}</div></sc-if>
+<sc-if value="{{ bar2.spare.on }}" hint-placeholder-val="{{ false }}"><div style="flex: {{ bar2.spare.g }} 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:13px; font-weight:600; border-radius:3px 8px 8px 3px; background:#D6E8FB; box-shadow:inset 0 0 0 1px #8EBEF2; color:#0E2B22">{{ bar2.spare.n }}</div></sc-if>
+<span aria-hidden="true" style="position:absolute; top:-5px; bottom:-5px; width:2px; margin-left:-1px; border-radius:1px; background:#0E2B22; left: {{ bar2.needAt }}"></span>
+</div>
+<div style="display:flex; flex-wrap:wrap; gap:6px 18px; font-size:12.5px; color:#2E4439">
+<sc-if value="{{ bar2.now.on }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="flex:none; width:12px; height:12px; border-radius:3px; background:#3F7A63"></span>{{ bar2.now.leg }}</span></sc-if>
+<sc-if value="{{ bar2.gain.on }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="flex:none; width:12px; height:12px; border-radius:3px; background:#8EBEF2"></span>{{ bar2.gain.leg }}</span></sc-if>
+<sc-if value="{{ bar2.gap.on }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="flex:none; width:12px; height:12px; border-radius:3px; background-color:#F6E3A1; background-image:repeating-linear-gradient(135deg, rgba(94,82,32,.32) 0 2px, transparent 2px 8px); box-shadow:inset 0 0 0 1px #D4B45F"></span>{{ bar2.gap.leg }}</span></sc-if>
+<sc-if value="{{ bar2.spare.on }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="flex:none; width:12px; height:12px; border-radius:3px; background:#D6E8FB; box-shadow:inset 0 0 0 1px #8EBEF2"></span>{{ bar2.spare.leg }}</span></sc-if>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ n2.none }}" hint-placeholder-val="{{ false }}">
+<div style="font-size:15px; color:#0E2B22">No number of members gets there at these prices and costs. Each member adds {{ n2.per }} to a year’s profit.</div>
+</sc-if>
+</div>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap:12px">
+<div style="display:flex; flex-direction:column; gap:2px; padding:11px 14px; border-radius:10px; background:#E8F2FD">
+<div style="display:flex; align-items:center; gap:7px; font-size:12px; color:#2E4439"><span aria-hidden="true" style="width:9px; height:9px; border-radius:50%; background:#257DE0"></span>At {{ n2.floorN }} members, the Floor plan</div>
+<div style="font-family:Archivo,sans-serif; font-size:19px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ n2.floorTake }} a year</div>
+<sc-if value="{{ n2.floorShort }}" hint-placeholder-val="{{ true }}"><div style="font-size:12.5px; color:#40564B">That is {{ n2.floorGap }} short. For {{ n2.floorN }} members to get there, each would pay {{ n2.priceNeeded }} a year.</div></sc-if>
+<sc-if value="{{ n2.floorOk }}" hint-placeholder-val="{{ false }}"><div style="font-size:12.5px; color:#1F4A39">That gets Owner to the number.</div></sc-if>
+</div>
+<div style="display:flex; flex-direction:column; gap:2px; padding:11px 14px; border-radius:10px; background:#EAF4EE">
+<div style="display:flex; align-items:center; gap:7px; font-size:12px; color:#2E4439"><span aria-hidden="true" style="width:9px; height:9px; border-radius:50%; background:#3F7A63"></span>Today, at {{ n2.nowN }} members</div>
+<div style="font-family:Archivo,sans-serif; font-size:19px; font-variant-numeric:tabular-nums; color: {{ n2.nowFg }}">{{ n2.nowTake }} a year</div>
+<div style="font-size:12.5px; color:#40564B">What Owner would take home if nothing changed, at the plan’s price.</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:2px; padding:11px 14px; border-radius:10px; background:#F6F1E8">
+<div style="font-size:12px; color:#2E4439">Each member adds</div>
+<div style="font-family:Archivo,sans-serif; font-size:19px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ n2.per }} to a year’s profit</div>
+<div style="font-size:12.5px; color:#40564B">After serving them and replacing the ones who leave. The year costs {{ n2.base }} before the first member.</div>
+</div>
+</div>
+<div style="display:flex; gap:9px; align-items:flex-start; background:#FBF8F2; border:1px solid #E2D9CA; border-radius:10px; padding:10px 13px; color:#40564B">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5"></path></svg>
+<span>The books also give Pat 20% of this company’s profit (see Decisions). With Owner at {{ n2.share }}, that is {{ n2.both }} spoken for.<sc-if value="{{ n2.over }}" hint-placeholder-val="{{ false }}"><strong style="color:#93413A"> That is more than all of it. Check the two agree.</strong></sc-if></span>
+</div>
+<a class="b q" href="#s3" onClick="{{ go3 }}" style="align-self:flex-start; height:32px; margin-left:-8px">Next: three plans<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"></path></svg></a>
+</div>
+</section>
+
+<section id="s3" onMouseEnter="{{ at3 }}" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF">
+<header style="display:flex; gap:12px; align-items:flex-start; padding:15px 20px 13px; border-bottom:1px solid #E8E0D3; background:#FBF7F1; border-radius:13px 13px 0 0">
+<span style="flex:none; width:28px; height:28px; border-radius:50%; background:#0E2B22; color:#F3EFE6; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:14px; font-weight:600">3</span>
+<div style="flex:1; min-width:0">
+<h2 style="margin:0; font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; line-height:1.3">Three plans</h2>
+<p style="margin:2px 0 0; font-size:13.5px; color:#40564B; max-width:70ch">Three ways the year could go. Drag a dot on the chart, or type the numbers underneath.</p>
+</div>
+<button class="b" onClick="{{ wif.toggle }}" aria-pressed="{{ wif.open }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9.5m4 0H20M4 17h3.5m4 0H20M17.5 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11.5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"></path></svg>What if</button>
+</header>
+<div style="padding:14px 20px 18px; display:flex; flex-direction:column; gap:14px">
+<sc-if value="{{ mv3.show }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:8px 12px; color:#1F4A39">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+<span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ mv3.text }}</span>
+<sc-if value="{{ mv3.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ mv3.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ wif.open }}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid #E0C476; background:#FEFAEE; border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:12px">
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:#5E5220">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9.5m4 0H20M4 17h3.5m4 0H20M17.5 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11.5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"></path></svg>
+<strong style="color:#3D3510">Trying it out on the {{ wif.plan }} plan.</strong>
+<span>Nothing is saved until you keep it.</span>
+<span style="flex:1"></span>
+<button class="b q" onClick="{{ wif.toggle }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Close</button>
+</div>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap:14px 28px">
+<label style="display:flex; flex-direction:column; gap:2px">
+<span style="display:flex; justify-content:space-between; gap:8px; color:#2E4439">What a member pays a year<strong style="font-family:Archivo,sans-serif; font-size:14px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ wif.priceText }}</strong></span>
+<input type="range" min="{{ wif.pMin }}" max="{{ wif.pMax }}" step="{{ wif.pStep }}" value="{{ wif.price }}" onChange="{{ wif.onPrice }}">
+</label>
+<label style="display:flex; flex-direction:column; gap:2px">
+<span style="display:flex; justify-content:space-between; gap:8px; color:#2E4439">Members who renew<strong style="font-family:Archivo,sans-serif; font-size:14px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ wif.renewText }}</strong></span>
+<input type="range" min="40" max="100" step="1" value="{{ wif.renew }}" onChange="{{ wif.onRenew }}">
+</label>
+<label style="display:flex; flex-direction:column; gap:2px">
+<span style="display:flex; justify-content:space-between; gap:8px; color:#2E4439">Members by the end<strong style="font-family:Archivo,sans-serif; font-size:14px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ wif.endText }}</strong></span>
+<input type="range" min="0" max="{{ wif.eMax }}" step="1" value="{{ wif.end }}" onChange="{{ wif.onEnd }}">
+</label>
+</div>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap:10px 28px; border-top:1px solid #EBDDAE; padding-top:12px">
+<sc-for list="{{ wif.res }}" as="r" hint-placeholder-count="3">
+<div style="display:flex; flex-direction:column; gap:1px">
+<span style="font-size:12px; color:#5E5220">{{ r.label }}</span>
+<span style="font-family:Archivo,sans-serif; font-size:19px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ r.now }}</span>
+<sc-if value="{{ r.diff }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px; color:#2E4439">{{ r.delta }}, from {{ r.was }}</span></sc-if>
+<sc-if value="{{ r.same }}" hint-placeholder-val="{{ true }}"><span style="font-size:12.5px; color:#5E5220">no change</span></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+<button class="b p" onClick="{{ wif.keep }}" disabled="{{ wif.same }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Keep these numbers</button>
+<button class="b" onClick="{{ wif.reset }}" disabled="{{ wif.same }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Put them back</button>
+<span style="flex:1"></span>
+<sc-if value="{{ wif.pill.ok }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; border:1px solid #CFE2D8; background:#EEF4F0; color:#1F4A39; font-size:12px; font-weight:600; white-space:nowrap"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px; height:13px"><path d="M5 12l5 5 9-10"></path></svg>{{ wif.pill.text }}</span></sc-if>
+<sc-if value="{{ wif.pill.no }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; border:1px solid #E0C476; background:#FFFFFF; color:#5E5220; font-size:12px; font-weight:600; white-space:nowrap">{{ wif.pill.text }}</span></sc-if>
+</div>
+</div>
+</sc-if>
+
+<div style="display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap">
+<div role="group" aria-label="How to look at the plans" style="display:inline-flex; gap:3px; background:#EFE8DC; border-radius:10px; padding:3px">
+<button class="b q" aria-pressed="{{ v3.isChart }}" onClick="{{ v3.onChart }}" style="height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4-5 4 3 6-8"></path></svg>Chart</button>
+<button class="b q" aria-pressed="{{ v3.isCompare }}" onClick="{{ v3.onCompare }}" style="height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4.5v14H4zM9.75 5h4.5v14h-4.5zM15.5 5H20v14h-4.5z"></path></svg>Side by side</button>
+</div>
+<sc-if value="{{ v3.isChart }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="What the chart shows" style="display:inline-flex; gap:3px; background:#EFE8DC; border-radius:10px; padding:3px">
+<button class="b q" aria-pressed="{{ chart.isMembers }}" onClick="{{ chart.onMembers }}" style="height:32px">Members</button>
+<button class="b q" aria-pressed="{{ chart.isShare }}" onClick="{{ chart.onShare }}" style="height:32px">Owner’s share</button>
+</div>
+</sc-if>
+<span style="flex:1"></span>
+<div style="display:flex; align-items:center; gap:14px; font-size:12px; color:#40564B">
+<span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:16px; height:3px; border-radius:2px; background:#257DE0"></span>Floor</span>
+<span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:16px; height:3px; border-radius:2px; background:#F47230"></span>Goal</span>
+<span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:16px; height:3px; border-radius:2px; background:#00B894"></span>Stretch</span>
+</div>
+</div>
+
+<sc-if value="{{ v3.isChart }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex; flex-direction:column; gap:8px">
+<div style="font-size:12px; color:#5C7367">{{ chart.title }}</div>
+<div style="display:grid; grid-template-columns:46px minmax(0, 1fr) 128px; column-gap:8px; padding-top:6px">
+<div aria-hidden="true" style="position:relative; height:240px">
+<sc-for list="{{ chart.ticks }}" as="t" hint-placeholder-count="5"><span style="position:absolute; right:0; transform:translateY(-50%); font-family:Archivo,sans-serif; font-size:11.5px; color:#5C7367; font-variant-numeric:tabular-nums; top: {{ t.top }}">{{ t.label }}</span></sc-for>
+</div>
+<div data-plot="1" onMouseMove="{{ chart.onMove }}" onMouseLeave="{{ chart.onLeave }}" style="position:relative; height:240px">
+<sc-for list="{{ chart.ticks }}" as="t" hint-placeholder-count="5"><div style="position:absolute; left:0; right:0; height:1px; background: {{ t.color }}; top: {{ t.top }}"></div></sc-for>
+<sc-if value="{{ chart.isShare }}" hint-placeholder-val="{{ false }}"><div style="position:absolute; left:0; right:0; border-top:2px dashed #0E2B22; top: {{ chart.tgtTop }}"><span style="position:absolute; left:8px; bottom:4px; font-size:11.5px; font-weight:600; color:#0E2B22; background:#FFFFFF; padding:0 5px; border-radius:3px">{{ chart.tgtText }}</span></div></sc-if>
+<svg viewBox="0 0 1000 240" preserveAspectRatio="none" role="img" aria-label="{{ chart.aria }}" style="position:absolute; left:0; top:0; width:100%; height:100%; overflow:visible">
+<polygon points="{{ chart.band }}" style="fill:#5F9C82; opacity:.11; stroke:none"></polygon>
+<polyline points="{{ chart.g1 }}" style="fill:none; stroke:#257DE0; stroke-width:1.5; stroke-dasharray:5 4; opacity:.6; vector-effect:non-scaling-stroke"></polyline>
+<polyline points="{{ chart.g2 }}" style="fill:none; stroke:#F47230; stroke-width:1.5; stroke-dasharray:5 4; opacity:.6; vector-effect:non-scaling-stroke"></polyline>
+<polyline points="{{ chart.g3 }}" style="fill:none; stroke:#00B894; stroke-width:1.5; stroke-dasharray:5 4; opacity:.6; vector-effect:non-scaling-stroke"></polyline>
+<polyline points="{{ chart.l1 }}" style="fill:none; stroke:#257DE0; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke"></polyline>
+<polyline points="{{ chart.l2 }}" style="fill:none; stroke:#F47230; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke"></polyline>
+<polyline points="{{ chart.l3 }}" style="fill:none; stroke:#00B894; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke"></polyline>
+</svg>
+<sc-for list="{{ chart.ends }}" as="e" hint-placeholder-count="3"><span aria-hidden="true" style="position:absolute; left:100%; width:10px; height:10px; border-radius:50%; border:2px solid #FFFFFF; transform:translate(-50%, -50%); pointer-events:none; background: {{ e.color }}; top: {{ e.dot }}"></span></sc-for>
+<sc-if value="{{ chart.hov.show }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position:absolute; top:0; bottom:0; width:1px; background:#7C8F85; pointer-events:none; left: {{ chart.hov.left }}"></div></sc-if>
+<sc-for list="{{ chart.hov.dots }}" as="d" hint-placeholder-count="0"><span aria-hidden="true" style="position:absolute; width:11px; height:11px; border-radius:50%; border:2px solid #FFFFFF; transform:translate(-50%, -50%); pointer-events:none; background: {{ d.color }}; left: {{ chart.hov.left }}; top: {{ d.top }}"></span></sc-for>
+<sc-for list="{{ chart.handles }}" as="h" hint-placeholder-count="5"><button class="h" aria-label="{{ h.aria }}" onPointerDown="{{ h.down }}" onMouseDown="{{ h.down }}" onKeyDown="{{ h.key }}" style="left: {{ h.left }}; top: {{ h.top }}; width: {{ h.size }}; height: {{ h.size }}; background: {{ h.color }}; z-index: {{ h.z }}"></button></sc-for>
+<sc-if value="{{ chart.hov.show }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute; top:6px; z-index:5; pointer-events:none; white-space:nowrap; background:#FFFFFF; border:1px solid #E2D9CA; border-radius:10px; padding:8px 10px; box-shadow:0 10px 24px -14px rgba(14,43,34,.55); font-size:12px; color:#40564B; left: {{ chart.hov.left }}; transform: {{ chart.hov.shift }}">
+<div style="font-weight:600; color:#0E2B22; margin-bottom:4px">{{ chart.hov.title }}</div>
+<sc-for list="{{ chart.hov.rows }}" as="r" hint-placeholder-count="3"><div style="display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:12px; height:3px; border-radius:2px; background: {{ r.color }}"></span><span>{{ r.name }}</span><span style="font-family:Archivo,sans-serif; color:#0E2B22; font-variant-numeric:tabular-nums">{{ r.val }}</span><span style="color:#5C7367">{{ r.extra }}</span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ chart.dragTip.show }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position:absolute; z-index:6; pointer-events:none; white-space:nowrap; background:#0E2B22; color:#F3EFE6; border-radius:8px; padding:6px 10px; font-size:12.5px; font-weight:600; left: {{ chart.dragTip.left }}; top: {{ chart.dragTip.top }}; transform: {{ chart.dragTip.shift }}">{{ chart.dragTip.text }}</div>
+</sc-if>
+</div>
+<div aria-hidden="true" style="position:relative; height:240px">
+<sc-for list="{{ chart.ends }}" as="e" hint-placeholder-count="3"><span style="position:absolute; left:10px; transform:translateY(-50%); white-space:nowrap; font-size:12px; color:#40564B; top: {{ e.top }}">{{ e.name }} <strong style="font-family:Archivo,sans-serif; font-weight:600; color:#0E2B22">{{ e.val }}</strong></span></sc-for>
+</div>
+<div></div>
+<div aria-hidden="true" style="position:relative; height:24px">
+<sc-for list="{{ chart.xl }}" as="x" hint-placeholder-count="12"><span style="position:absolute; top:7px; transform:translateX(-50%); font-family:Archivo,sans-serif; font-size:11.5px; color:#5C7367; left: {{ x.left }}">{{ x.label }}</span></sc-for>
+</div>
+<div></div>
+</div>
+<sc-if value="{{ chart.hintM }}" hint-placeholder-val="{{ true }}"><div style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:#40564B"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"></path></svg>Drag a dot to move a target. Each dot is a milestone: a member count by a month. The line runs straight between them.</div></sc-if>
+<sc-if value="{{ chart.hintS }}" hint-placeholder-val="{{ false }}"><div style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:#40564B"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5"></path></svg>Owner’s share added up month by month. A plan gets there when its line ends on or above the dashed target.</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ v3.isCompare }}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid #E2D9CA; border-radius:12px; overflow-x:auto">
+<div style="min-width:640px">
+<div style="display:grid; grid-template-columns:minmax(180px, 1fr) repeat(3, minmax(140px, 1fr)); background:#FBF7F1; border-bottom:1px solid #E8E0D3; border-radius:12px 12px 0 0">
+<div style="padding:10px 14px; font-size:12px; color:#5C7367">{{ periodLabel }}</div>
+<sc-for list="{{ cmp.heads }}" as="h" hint-placeholder-count="3"><div style="padding:10px 14px; display:flex; align-items:center; justify-content:flex-end; gap:8px; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22; background: {{ h.tint }}"><span aria-hidden="true" style="width:10px; height:10px; border-radius:50%; background: {{ h.color }}"></span>{{ h.name }}</div></sc-for>
+</div>
+<sc-for list="{{ cmp.rows }}" as="r" hint-placeholder-count="6">
+<div style="display:grid; grid-template-columns:minmax(180px, 1fr) repeat(3, minmax(140px, 1fr)); border-bottom:1px solid #F4EDE2; background: {{ r.bg }}">
+<div style="padding:10px 14px; align-self:center; color:#0E2B22; font-weight: {{ r.strong }}">{{ r.label }}</div>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="3"><div style="padding:8px 14px; text-align:right"><div style="font-family:Archivo,sans-serif; font-variant-numeric:tabular-nums; color:#0E2B22; font-weight: {{ r.strong }}; font-size: {{ r.size }}">{{ c.val }}</div><div style="font-size:12px; color: {{ c.subFg }}">{{ c.sub }}</div></div></sc-for>
+</div>
+</sc-for>
+<div style="display:grid; grid-template-columns:minmax(180px, 1fr) repeat(3, minmax(140px, 1fr))">
+<div style="padding:12px 14px; color:#0E2B22; font-weight:600">Against the {{ cmp.target }} target</div>
+<sc-for list="{{ cmp.pills }}" as="pl" hint-placeholder-count="3"><div style="padding:11px 14px; display:flex; justify-content:flex-end">
+<sc-if value="{{ pl.ok }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; border:1px solid #CFE2D8; background:#EEF4F0; color:#1F4A39; font-size:12px; font-weight:600; white-space:nowrap"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px; height:13px"><path d="M5 12l5 5 9-10"></path></svg>{{ pl.text }}</span></sc-if>
+<sc-if value="{{ pl.no }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; border:1px solid #E0C476; background:#FEFAEE; color:#5E5220; font-size:12px; font-weight:600; white-space:nowrap">{{ pl.text }}</span></sc-if>
+</div></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ wif.closed }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap:12px">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="3">
+<div style="border:1px solid {{ c.edge }}; box-shadow: {{ c.ring }}; border-radius:12px; padding:0 0 12px; overflow:hidden; display:flex; flex-direction:column; gap:10px; min-width:0">
+<div style="display:flex; align-items:center; gap:8px; padding:10px 14px; background: {{ c.tint }}">
+<span aria-hidden="true" style="flex:none; width:10px; height:10px; border-radius:50%; background: {{ c.color }}"></span>
+<h3 style="margin:0; flex:1; font-family:Archivo,sans-serif; font-size:15px; font-weight:600; color:#0E2B22">{{ c.name }}</h3>
+<sc-if value="{{ c.pill.ok }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; border:1px solid #CFE2D8; background:#EEF4F0; color:#1F4A39; font-size:12px; font-weight:600; white-space:nowrap"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px; height:13px"><path d="M5 12l5 5 9-10"></path></svg>{{ c.pill.text }}</span></sc-if>
+<sc-if value="{{ c.pill.no }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; border:1px solid #E0C476; background:#FEFAEE; color:#5E5220; font-size:12px; font-weight:600; white-space:nowrap">{{ c.pill.text }}</span></sc-if>
+</div>
+<div style="padding:0 14px">
+<div style="font-family:Archivo,sans-serif; font-size:23px; color:#0E2B22; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.2">{{ c.take }}</div>
+<div style="font-size:12px; color:#5C7367">Owner’s share over the plan. {{ c.range }}, {{ c.nw }}.</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:6px; margin:0 14px; border-top:1px solid #F0E9DD; padding-top:10px">
+<div style="font-size:12px; color:#5C7367">Milestones: members, by month</div>
+<sc-for list="{{ c.ms }}" as="m" hint-placeholder-count="2">
+<div style="display:grid; grid-template-columns:72px auto minmax(96px, 1fr) 36px; gap:8px; align-items:center">
+<input class="f" style="padding:0 10px" inputmode="numeric" aria-label="{{ m.f.label }}" value="{{ m.f.val }}" onChange="{{ m.f.onChange }}" onBlur="{{ m.f.onBlur }}" onKeyDown="{{ m.f.onKey }}" onFocus="{{ m.f.onFocus }}">
+<span>by</span>
+<select class="f" aria-label="{{ m.mAria }}" value="{{ m.m }}" onChange="{{ m.onMonth }}">
+<option value="2027-01">Jan 2027</option><option value="2027-02">Feb 2027</option><option value="2027-03">Mar 2027</option><option value="2027-04">Apr 2027</option><option value="2027-05">May 2027</option><option value="2027-06">Jun 2027</option><option value="2027-07">Jul 2027</option><option value="2027-08">Aug 2027</option><option value="2027-09">Sep 2027</option><option value="2027-10">Oct 2027</option><option value="2027-11">Nov 2027</option><option value="2027-12">Dec 2027</option>
+<option value="2028-01">Jan 2028</option><option value="2028-02">Feb 2028</option><option value="2028-03">Mar 2028</option><option value="2028-04">Apr 2028</option><option value="2028-05">May 2028</option><option value="2028-06">Jun 2028</option><option value="2028-07">Jul 2028</option><option value="2028-08">Aug 2028</option><option value="2028-09">Sep 2028</option><option value="2028-10">Oct 2028</option><option value="2028-11">Nov 2028</option><option value="2028-12">Dec 2028</option>
+</select>
+<button class="b q" onClick="{{ m.remove }}" aria-label="Remove this milestone" title="Remove this milestone" style="width:36px; padding:0; justify-content:center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3m-7 0 1 13h8l1-13"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ c.none }}" hint-placeholder-val="{{ false }}"><div style="font-size:12.5px; color:#5C7367">No milestones, so today’s count holds the whole way.</div></sc-if>
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-top:2px">
+<sc-if value="{{ c.canAdd }}" hint-placeholder-val="{{ true }}"><button class="b" onClick="{{ c.add }}" style="height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a milestone</button></sc-if>
+<span style="flex:1"></span>
+<sc-if value="{{ c.isSet }}" hint-placeholder-val="{{ false }}"><button class="b q" onClick="{{ c.reset }}" title="Back to the starting numbers" style="height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Reset</button></sc-if>
+</div>
+<div style="font-size:12px; color:#5C7367">{{ c.stamp }}</div>
+</div>
+<a class="b q" href="#s4" onClick="{{ c.go }}" style="align-self:flex-start; height:32px; margin:0 0 0 6px">See it line by line<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"></path></svg></a>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</section>
+
+<section id="s4" onMouseEnter="{{ at4 }}" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF">
+<header style="display:flex; gap:12px; align-items:flex-start; padding:15px 20px 13px; border-bottom:1px solid #E8E0D3; background:#FBF7F1; border-radius:13px 13px 0 0">
+<span style="flex:none; width:28px; height:28px; border-radius:50%; background:#0E2B22; color:#F3EFE6; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:14px; font-weight:600">4</span>
+<div style="flex:1; min-width:0">
+<h2 style="margin:0; font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; line-height:1.3"><span aria-hidden="true" style="display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background: {{ tbl.color }}"></span>{{ tbl.title }}</h2>
+<p style="margin:2px 0 0; font-size:13.5px; color:#40564B; max-width:70ch">Every month of the plan, in dollars. Close a group or a quarter to see just its total. Click any number to see how it was worked out.</p>
+</div>
+<div role="group" aria-label="Which plan to show" style="display:inline-flex; gap:4px; flex-wrap:wrap">
+<sc-for list="{{ picks }}" as="k" hint-placeholder-count="3"><button class="b" aria-pressed="{{ k.on }}" onClick="{{ k.pick }}" style="height:32px; border-radius:999px"><span aria-hidden="true" style="width:8px; height:8px; border-radius:50%; background: {{ k.color }}"></span>{{ k.label }}</button></sc-for>
+</div>
+</header>
+<div style="padding:14px 20px 16px; border-bottom:1px solid #E8E0D3; display:flex; flex-direction:column; gap:10px">
+<div style="display:flex; align-items:baseline; gap:6px 14px; flex-wrap:wrap">
+<h3 style="margin:0; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">Where each dollar goes</h3>
+<sc-if value="{{ split.ok }}" hint-placeholder-val="{{ true }}"><span style="color:#2E4439">Of every dollar of revenue, <strong style="color:#0E2B22">{{ split.cOut }}</strong> goes to costs, <strong style="color:#0E2B22">{{ split.cTake }}</strong> is Owner’s and <strong style="color:#0E2B22">{{ split.cRest }}</strong> is the rest of the profit.</span></sc-if>
+<sc-if value="{{ split.loss }}" hint-placeholder-val="{{ false }}"><span style="color:#93413A; font-weight:600">{{ split.lossText }}</span></sc-if>
+</div>
+<div role="img" aria-label="{{ split.aria }}" style="display:flex; gap:2px; height:46px">
+<sc-for list="{{ split.segs }}" as="g" hint-placeholder-count="6"><div title="{{ g.tip }}" style="flex: {{ g.g }} 1 0%; min-width:0; overflow:hidden; border-radius:5px; padding:0 {{ g.px }}; display:flex; flex-direction:column; justify-content:center; line-height:1.3; background: {{ g.bg }}; color: {{ g.fg }}; box-shadow: {{ g.edge }}"><span style="font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{ g.top }}</span><span style="font-family:Archivo,sans-serif; font-size:13px; font-weight:600; white-space:nowrap">{{ g.val }}</span></div></sc-for>
+</div>
+<div style="display:flex; flex-wrap:wrap; gap:6px 18px; font-size:12.5px; color:#2E4439">
+<sc-for list="{{ split.legend }}" as="g" hint-placeholder-count="6"><span style="display:inline-flex; align-items:center; gap:6px"><span aria-hidden="true" style="flex:none; width:12px; height:12px; border-radius:3px; background: {{ g.bg }}; box-shadow: {{ g.edge }}"></span>{{ g.label }}<strong style="font-family:Archivo,sans-serif; font-weight:600; color:#0E2B22">{{ g.val }}</strong><span style="color:#40564B">{{ g.cents }}</span></span></sc-for>
+</div>
+</div>
+<div style="display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; padding:10px 20px; border-bottom:1px solid #E8E0D3; color:#2E4439">
+<span>Show</span>
+<div role="group" aria-label="How much time each column covers" style="display:inline-flex; gap:3px; background:#EFE8DC; border-radius:10px; padding:3px">
+<button class="b q" aria-pressed="{{ tbl.isM }}" onClick="{{ tbl.onM }}" style="height:32px">Months</button>
+<button class="b q" aria-pressed="{{ tbl.isQ }}" onClick="{{ tbl.onQ }}" style="height:32px">Quarters</button>
+<button class="b q" aria-pressed="{{ tbl.isY }}" onClick="{{ tbl.onY }}" style="height:32px">Year</button>
+</div>
+<span style="flex:1"></span>
+<sc-if value="{{ tbl.someOpen }}" hint-placeholder-val="{{ true }}"><button class="b" onClick="{{ tbl.closeAll }}" style="height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M9 5l3 3 3-3M9 19l3-3 3 3"></path></svg>Close all groups</button></sc-if>
+<sc-if value="{{ tbl.allShut }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ tbl.openAll }}" style="height:32px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M9 6l3-3 3 3M9 18l3 3 3-3"></path></svg>Open all groups</button></sc-if>
+</div>
+<div style="overflow-x:auto">
+<div role="table" aria-label="{{ tbl.title }}" style="min-width: {{ tbl.minW }}">
+<div aria-hidden="true" style="display:grid; grid-template-columns: {{ tbl.cols }}; background:#FBF7F1">
+<div class="s" style="background:#FBF7F1; padding:8px 14px 0; font-size:12px; line-height:1.45; color:#40564B">Each bar is a month’s revenue.<br><span style="display:inline-block; width:9px; height:9px; border-radius:2px; background:#CFC4B1; margin-right:5px"></span>costs<span style="display:inline-block; width:9px; height:9px; border-radius:2px; background:#6FBF9D; margin:0 5px 0 12px"></span>what’s left</div>
+<sc-for list="{{ tbl.spark }}" as="b" hint-placeholder-count="13"><div title="{{ b.tip }}" style="display:flex; flex-direction:column-reverse; align-items:center; height:46px; padding-top:8px; border-left:1px solid {{ b.edge }}; background: {{ b.bg }}"><span style="flex:none; width:58%; background:#CFC4B1; height: {{ b.c }}"></span><span style="flex:none; width:58%; background:#6FBF9D; border-radius:3px 3px 0 0; height: {{ b.p }}"></span><span style="flex:none; width:58%; background:#D98A80; border-radius:3px 3px 0 0; height: {{ b.l }}"></span></div></sc-for>
+</div>
+<sc-if value="{{ tbl.hasHead1 }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid; grid-template-columns: {{ tbl.cols }}; background:#FBF7F1">
+<div class="s" style="background:#FBF7F1; padding:9px 14px 0; font-size:12px; color:#5C7367">Close a quarter into one total</div>
+<sc-for list="{{ tbl.head1 }}" as="q" hint-placeholder-count="4">
+<div style="grid-column: {{ q.span }}; padding:5px 3px 0; border-left:1px solid #E8E0D3">
+<button class="b" onClick="{{ q.toggle }}" aria-expanded="{{ q.open }}" title="{{ q.tip }}" style="width:100%; height:26px; justify-content:center; gap:4px; font-size:12px; padding:0 4px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px; height:13px; transform: rotate({{ q.rot }})"><path d="M9 6l6 6-6 6"></path></svg>{{ q.label }}</button>
+</div>
+</sc-for>
+<div style="border-left:1px solid #E8E0D3; background:#F6F1E8"></div>
+</div>
+</sc-if>
+<div role="row" style="display:grid; grid-template-columns: {{ tbl.cols }}; background:#FBF7F1; border-bottom:1px solid #E8E0D3">
+<div class="s" role="columnheader" style="background:#FBF7F1; padding:8px 14px; font-family:Archivo,sans-serif; font-size:12px; color:#40564B">Line</div>
+<sc-for list="{{ tbl.head2 }}" as="c" hint-placeholder-count="13"><div role="columnheader" style="padding:8px 6px; text-align:right; white-space:nowrap; font-family:Archivo,sans-serif; font-size:12px; color:#40564B; border-left:1px solid {{ c.edge }}; background: {{ c.bg }}">{{ c.label }}</div></sc-for>
+</div>
+<sc-for list="{{ tbl.rows }}" as="r" hint-placeholder-count="14">
+<div role="row" style="display:grid; grid-template-columns: {{ tbl.cols }}; min-height: {{ r.h }}; border-top:1px solid {{ r.rule }}; background: {{ r.bg }}">
+<div class="s" role="rowheader" style="display:flex; align-items:center; gap:7px; min-width:0; padding:0 6px 0 {{ r.pad }}; border-right:1px solid {{ r.edgeR }}; background: {{ r.bg }}; box-shadow: {{ r.guide }}">
+<sc-if value="{{ r.isGroup }}" hint-placeholder-val="{{ false }}"><button class="b q" onClick="{{ r.toggle }}" aria-expanded="{{ r.open }}" style="height:30px; padding:0 8px 0 4px; gap:6px; font-weight:600; color:#0E2B22"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="transform: rotate({{ r.rot }})"><path d="M9 6l6 6-6 6"></path></svg><span aria-hidden="true" style="flex:none; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; background: {{ r.chipBg }}; color: {{ r.chipFg }}"><svg class="i" viewBox="0 0 24 24" style="width:13px; height:13px"><path d="{{ r.icon }}"></path></svg></span>{{ r.label }}<span style="font-weight:400; font-size:12px; color:#40564B">{{ r.hint }}</span></button></sc-if>
+<sc-if value="{{ r.isLink }}" hint-placeholder-val="{{ true }}"><a href="{{ r.href }}" onClick="{{ r.jump }}" title="{{ r.tip }}" style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; color:#2E4439; text-decoration:underline; text-decoration-color:#CFC4B1; text-underline-offset:3px">{{ r.label }}</a></sc-if>
+<sc-if value="{{ r.isPlain }}" hint-placeholder-val="{{ false }}"><span style="white-space:nowrap; font-weight: {{ r.w }}; color: {{ r.fg }}">{{ r.label }}</span><span style="white-space:nowrap; font-size:12px; color: {{ r.hintFg }}">{{ r.hint }}</span></sc-if>
+</div>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="13"><div role="cell" style="position:relative; display:flex; border-left:1px solid {{ c.edge }}; background: {{ c.bg }}"><sc-if value="{{ c.hasBar }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute; right:0; top:7px; bottom:7px; border-radius:3px 0 0 3px; width: {{ c.bar }}; background: {{ c.barBg }}"></span></sc-if><button class="x" onClick="{{ c.show }}" aria-label="{{ c.aria }}" aria-expanded="{{ c.sel }}" style="position:relative; font-family:Archivo,sans-serif; font-size:12px; font-variant-numeric:tabular-nums; color: {{ c.fg }}; font-weight: {{ c.w }}; background: {{ c.btnBg }}; box-shadow: {{ c.ring }}">{{ c.text }}</button></div></sc-for>
+</div>
+<sc-if value="{{ r.explaining }}" hint-placeholder-val="{{ false }}">
+<div style="border-top:1px solid #CFE2D8; background:#EEF4F0">
+<div class="s" role="status" style="display:flex; gap:12px; align-items:flex-start; padding:12px 16px; max-width:820px">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="color:#2F6A52; margin-top:3px"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"></path></svg>
+<div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:3px">
+<div style="font-family:Archivo,sans-serif; font-size:14px; color:#0E2B22"><strong style="font-weight:600">{{ r.ex.title }}:</strong> {{ r.ex.value }}</div>
+<div style="color:#1F4A39">{{ r.ex.body }}</div>
+<sc-if value="{{ r.ex.hasLink }}" hint-placeholder-val="{{ true }}"><a class="b" href="{{ r.ex.href }}" onClick="{{ r.ex.jump }}" style="align-self:flex-start; height:30px; margin-top:5px">{{ r.ex.link }}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></a></sc-if>
+</div>
+<button class="b q" onClick="{{ r.ex.close }}" aria-label="Close this explanation" style="width:30px; height:30px; padding:0; justify-content:center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</div>
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 20px 12px; border-top:1px solid #E8E0D3">
+<span style="flex:1; min-width:240px; font-size:12.5px; color:#40564B">Click a line’s name to jump to the assumption behind it.</span>
+<a class="b q" href="#s5" onClick="{{ go5 }}" style="height:32px">Next: what the plan assumes<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"></path></svg></a>
+</div>
+</section>
+
+<section id="s5" onMouseEnter="{{ at5 }}" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF">
+<header style="display:flex; gap:12px; align-items:flex-start; padding:15px 20px 13px; border-bottom:1px solid #E8E0D3; background:#FBF7F1; border-radius:13px 13px 0 0">
+<span style="flex:none; width:28px; height:28px; border-radius:50%; background:#0E2B22; color:#F3EFE6; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:14px; font-weight:600">5</span>
+<div style="flex:1; min-width:0">
+<h2 style="margin:0; font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; line-height:1.3">What the plan assumes</h2>
+<p style="margin:2px 0 0; font-size:13.5px; color:#40564B; max-width:70ch">Every number above comes from these. Change one and the page tells you what moved.</p>
+</div>
+</header>
+<div style="padding:14px 12px 18px; display:flex; flex-direction:column; gap:22px">
+
+<div style="display:flex; flex-direction:column">
+<h3 style="margin:0 8px 6px; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">The basics</h3>
+<div aria-hidden="true" style="display:grid; grid-template-columns:minmax(200px, 1.1fr) 150px minmax(180px, 1.5fr) 96px; gap:6px 16px; padding:6px 8px; border-bottom:1px solid #E8E0D3; font-family:Archivo,sans-serif; font-size:12px; color:#5C7367">
+<span>Assumption</span><span style="text-align:right; padding-right:26px">Value</span><span>Where it comes from</span><span></span>
+</div>
+<sc-for list="{{ basics }}" as="b" hint-placeholder-count="3">
+<div id="{{ b.id }}" class="{{ b.cls }}" style="display:grid; grid-template-columns:minmax(200px, 1.1fr) 150px minmax(180px, 1.5fr) 96px; gap:6px 16px; align-items:center; padding:9px 8px; border-bottom:1px solid #F4EDE2; border-radius:8px; scroll-margin-top:80px">
+<div style="min-width:0"><div style="color:#0E2B22; font-weight:500">{{ b.label }}</div><div style="font-size:12px; color:#5C7367">{{ b.help }}</div></div>
+<span style="position:relative; display:block"><span class="u" style="left:10px">{{ b.f.pre }}</span><input class="f" inputmode="decimal" aria-label="{{ b.f.label }}" value="{{ b.f.val }}" onChange="{{ b.f.onChange }}" onBlur="{{ b.f.onBlur }}" onKeyDown="{{ b.f.onKey }}" onFocus="{{ b.f.onFocus }}"><span class="u" style="right:10px">{{ b.f.suf }}</span></span>
+<div style="font-size:12px; color: {{ b.fromFg }}">{{ b.from }}</div>
+<div style="display:flex; justify-content:flex-end"><sc-if value="{{ b.isSet }}" hint-placeholder-val="{{ false }}"><button class="b q" onClick="{{ b.reset }}" title="Back to where it started" style="height:32px; padding:0 9px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Reset</button></sc-if></div>
+<sc-if value="{{ b.mv }}" hint-placeholder-val="{{ false }}"><div role="status" style="grid-column:1 / -1; display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:7px 12px; color:#1F4A39"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ b.mvText }}</span><sc-if value="{{ b.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ b.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if></div></sc-if>
+</div>
+</sc-for>
+<div style="display:grid; grid-template-columns:minmax(200px, 1.1fr) 150px minmax(180px, 1.5fr) 96px; gap:6px 16px; align-items:center; padding:9px 8px; border-bottom:1px solid #F4EDE2">
+<div style="color:#0E2B22; font-weight:500">What Owner needs a year, before taxes</div>
+<div style="text-align:right; padding-right:26px; font-family:Archivo,sans-serif; font-size:14px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ a5.target }}</div>
+<div style="font-size:12px; color:#5C7367">Set in step 2</div>
+<div style="display:flex; justify-content:flex-end"><a class="b q" href="#s2" onClick="{{ go2 }}" style="height:32px; padding:0 9px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"></path></svg>Change</a></div>
+</div>
+<div style="display:grid; grid-template-columns:minmax(200px, 1.1fr) 150px minmax(180px, 1.5fr) 96px; gap:6px 16px; align-items:center; padding:9px 8px; border-bottom:1px solid #F4EDE2">
+<div style="color:#0E2B22; font-weight:500">Owner’s share of the profit</div>
+<div style="text-align:right; padding-right:26px; font-family:Archivo,sans-serif; font-size:14px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ a5.share }}</div>
+<div style="font-size:12px; color:#5C7367">Set in step 2</div>
+<div style="display:flex; justify-content:flex-end"><a class="b q" href="#s2" onClick="{{ go2 }}" style="height:32px; padding:0 9px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"></path></svg>Change</a></div>
+</div>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:10px">
+<div style="margin:0 8px">
+<h3 style="margin:0; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">How each line grows</h3>
+<p style="margin:2px 0 0; color:#40564B; max-width:78ch">Every line starts as fixed, the same each month at today’s pace, which is how the books spend today. Move the ones that grow with members.</p>
+</div>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap:10px; margin:0 8px">
+<div style="display:flex; gap:10px; align-items:flex-start; border:1px solid #E2D9CA; border-radius:10px; padding:10px 12px"><span aria-hidden="true" style="flex:none; width:30px; height:30px; border-radius:50%; background:#EEF4F0; color:#3F7A63; display:flex; align-items:center; justify-content:center"><svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"></path></svg></span><div><strong style="color:#0E2B22">Fixed</strong><div style="font-size:12.5px; color:#40564B">The same every month, however many members. Salaries, software, the office.</div></div></div>
+<div style="display:flex; gap:10px; align-items:flex-start; border:1px solid #E2D9CA; border-radius:10px; padding:10px 12px"><span aria-hidden="true" style="flex:none; width:30px; height:30px; border-radius:50%; background:#EEF4F0; color:#3F7A63; display:flex; align-items:center; justify-content:center"><svg class="i" viewBox="0 0 24 24"><path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-3.3 3.1-6 7-6s7 2.7 7 6"></path></svg></span><div><strong style="color:#0E2B22">A member</strong><div style="font-size:12.5px; color:#40564B">That much a month for every member. Card fees, gifts, seats.</div></div></div>
+<div style="display:flex; gap:10px; align-items:flex-start; border:1px solid #E2D9CA; border-radius:10px; padding:10px 12px"><span aria-hidden="true" style="flex:none; width:30px; height:30px; border-radius:50%; background:#EEF4F0; color:#3F7A63; display:flex; align-items:center; justify-content:center"><svg class="i" viewBox="0 0 24 24"><path d="M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 3.1-6 7-6 1.5 0 2.9.4 4 1M18 13v6m-3-3h6"></path></svg></span><div><strong style="color:#0E2B22">A new member</strong><div style="font-size:12.5px; color:#40564B">That much once, when each one joins. Commissions, onboarding.</div></div></div>
+</div>
+<div style="overflow-x:auto">
+<div style="min-width:898px">
+<div aria-hidden="true" style="display:grid; grid-template-columns:minmax(150px, 1.1fr) 96px 272px 150px minmax(130px, 1fr) 40px; gap:6px 12px; padding:6px 8px; border-bottom:1px solid #E8E0D3; font-family:Archivo,sans-serif; font-size:12px; color:#5C7367">
+<span>Line</span><span style="text-align:right">Today, a month</span><span>How it grows</span><span style="text-align:right; padding-right:26px">Amount</span><span>What that means</span><span></span>
+</div>
+<sc-for list="{{ lineRows }}" as="l" hint-placeholder-count="12">
+<sc-if value="{{ l.revHead }}" hint-placeholder-val="{{ false }}"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding:7px 10px; border-radius:8px; background:#E3F1EA; color:#1F4A39; font-weight:600"><span aria-hidden="true" style="flex:none; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#C6E2D3; color:#1F4A39"><svg class="i" viewBox="0 0 24 24" style="width:14px; height:14px"><path d="M12 4v10m-4-4 4 4 4-4M5 19h14"></path></svg></span>Money in<span style="font-weight:400; color:#40564B">other revenue, on top of membership dues</span></div></sc-if>
+<sc-if value="{{ l.costHead }}" hint-placeholder-val="{{ false }}"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; padding:7px 10px; border-radius:8px; background:#EDE6DA; color:#3D372B; font-weight:600"><span aria-hidden="true" style="flex:none; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#DDD3C2; color:#4A4335"><svg class="i" viewBox="0 0 24 24" style="width:14px; height:14px"><path d="M12 14V4m-4 4 4-4 4 4M5 19h14"></path></svg></span>Money out<span style="font-weight:400; color:#40564B">the cost lines from the books. The bar under each amount is its share of today’s costs.</span></div></sc-if>
+<div id="{{ l.id }}" class="{{ l.cls }}" style="display:grid; grid-template-columns:minmax(150px, 1.1fr) 96px 272px 150px minmax(130px, 1fr) 40px; gap:6px 12px; align-items:center; padding:8px; border-bottom:1px solid #F4EDE2; border-radius:8px; scroll-margin-top:80px">
+<div style="min-width:0"><div style="color:#0E2B22; font-weight:500">{{ l.name }}</div><div style="font-size:12px; color:#5C7367">{{ l.sub }}</div></div>
+<div><div style="text-align:right; font-family:Archivo,sans-serif; font-variant-numeric:tabular-nums; color:#2E4439">{{ l.avg }}</div><sc-if value="{{ l.hasBar }}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="display:flex; justify-content:flex-end; margin-top:4px; height:5px; border-radius:3px; background:#F0E9DD"><div style="height:5px; border-radius:3px; background:#8A7F6C; width: {{ l.bar }}"></div></div></sc-if></div>
+<div role="group" aria-label="How it grows" style="display:grid; grid-template-columns:0.75fr 1fr 1.3fr; gap:3px; background:#EFE8DC; border-radius:10px; padding:3px">
+<sc-for list="{{ l.segs }}" as="g" hint-placeholder-count="3"><sc-if value="{{ g.show }}" hint-placeholder-val="{{ true }}"><button class="b q" aria-pressed="{{ g.on }}" onClick="{{ g.pick }}" style="height:30px; padding:0 6px; justify-content:center; font-size:12.5px">{{ g.label }}</button></sc-if></sc-for>
+</div>
+<span style="position:relative; display:block"><span class="u" style="left:10px">$</span><input class="f" inputmode="decimal" aria-label="{{ l.f.label }}" value="{{ l.f.val }}" onChange="{{ l.f.onChange }}" onBlur="{{ l.f.onBlur }}" onKeyDown="{{ l.f.onKey }}" onFocus="{{ l.f.onFocus }}"></span>
+<div style="min-width:0"><div style="color:#2E4439">{{ l.unit }}</div><div style="font-size:12px; color: {{ l.fromFg }}">{{ l.from }}</div></div>
+<div style="display:flex; justify-content:flex-end"><sc-if value="{{ l.isSet }}" hint-placeholder-val="{{ false }}"><button class="b q" onClick="{{ l.reset }}" aria-label="Reset this line" title="Reset: back to fixed, at today’s pace" style="width:36px; padding:0; justify-content:center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg></button></sc-if></div>
+<sc-if value="{{ l.mv }}" hint-placeholder-val="{{ false }}"><div role="status" style="grid-column:1 / -1; display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:7px 12px; color:#1F4A39"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ l.mvText }}</span><sc-if value="{{ l.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ l.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if></div></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:8px; margin:0 8px">
+<div>
+<h3 style="margin:0; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">Costs that start as members grow</h3>
+<p style="margin:2px 0 0; color:#40564B; max-width:78ch">A cost that begins once a plan reaches a member count. A second hire at 120 members, say: it costs nothing until the plan gets there.</p>
+</div>
+<sc-if value="{{ lists.mvSteps.mv }}" hint-placeholder-val="{{ false }}"><div role="status" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:7px 12px; color:#1F4A39"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ lists.mvSteps.mvText }}</span><sc-if value="{{ lists.mvSteps.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ lists.mvSteps.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if></div></sc-if>
+<sc-for list="{{ lists.steps }}" as="x" hint-placeholder-count="0">
+<div style="display:grid; grid-template-columns:22px minmax(140px, 1.2fr) minmax(170px, 1fr) 150px auto 84px auto 36px; gap:10px; align-items:center">
+<input type="checkbox" checked="{{ x.on }}" onChange="{{ x.onOn }}" aria-label="Count this cost in the plan" style="width:18px; height:18px; margin:0; accent-color:#0E2B22">
+<input class="f t" aria-label="{{ x.name.label }}" placeholder="{{ x.name.ph }}" value="{{ x.name.val }}" onChange="{{ x.name.onChange }}" onBlur="{{ x.name.onBlur }}" onKeyDown="{{ x.name.onKey }}">
+<select class="f" aria-label="Which cost line it sits on" value="{{ x.line }}" onChange="{{ x.onLine }}"><option value="events">Event costs</option><option value="ads">Advertising and marketing</option><option value="staff">Staff and contractors</option><option value="software">Software and subscriptions</option><option value="fees">Payment processing</option></select>
+<span style="position:relative; display:block"><span class="u" style="left:10px">$</span><input class="f" inputmode="decimal" aria-label="{{ x.amt.label }}" value="{{ x.amt.val }}" onChange="{{ x.amt.onChange }}" onBlur="{{ x.amt.onBlur }}" onKeyDown="{{ x.amt.onKey }}" onFocus="{{ x.amt.onFocus }}"></span>
+<span>a month, from</span>
+<input class="f" style="padding:0 10px" inputmode="numeric" aria-label="{{ x.at.label }}" value="{{ x.at.val }}" onChange="{{ x.at.onChange }}" onBlur="{{ x.at.onBlur }}" onKeyDown="{{ x.at.onKey }}" onFocus="{{ x.at.onFocus }}">
+<span>members</span>
+<button class="b q" onClick="{{ x.remove }}" aria-label="Remove this cost" title="Remove this cost" style="width:36px; padding:0; justify-content:center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3m-7 0 1 13h8l1-13"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ lists.noSteps }}" hint-placeholder-val="{{ true }}"><div style="font-size:12.5px; color:#5C7367">None yet.</div></sc-if>
+<button class="b" onClick="{{ lists.addStep }}" style="align-self:flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a cost that starts later</button>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:8px; margin:0 8px">
+<div>
+<h3 style="margin:0; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">One-time costs</h3>
+<p style="margin:2px 0 0; color:#40564B; max-width:78ch">A cost that lands on one month. A retreat, a launch, a new website.</p>
+</div>
+<sc-if value="{{ lists.mvOnce.mv }}" hint-placeholder-val="{{ false }}"><div role="status" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:7px 12px; color:#1F4A39"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ lists.mvOnce.mvText }}</span><sc-if value="{{ lists.mvOnce.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ lists.mvOnce.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if></div></sc-if>
+<sc-for list="{{ lists.once }}" as="x" hint-placeholder-count="0">
+<div style="display:grid; grid-template-columns:22px minmax(140px, 1.2fr) minmax(170px, 1fr) 150px auto 130px 36px; gap:10px; align-items:center">
+<input type="checkbox" checked="{{ x.on }}" onChange="{{ x.onOn }}" aria-label="Count this cost in the plan" style="width:18px; height:18px; margin:0; accent-color:#0E2B22">
+<input class="f t" aria-label="{{ x.name.label }}" placeholder="{{ x.name.ph }}" value="{{ x.name.val }}" onChange="{{ x.name.onChange }}" onBlur="{{ x.name.onBlur }}" onKeyDown="{{ x.name.onKey }}">
+<select class="f" aria-label="Which cost line it sits on" value="{{ x.line }}" onChange="{{ x.onLine }}"><option value="events">Event costs</option><option value="ads">Advertising and marketing</option><option value="staff">Staff and contractors</option><option value="software">Software and subscriptions</option><option value="fees">Payment processing</option></select>
+<span style="position:relative; display:block"><span class="u" style="left:10px">$</span><input class="f" inputmode="decimal" aria-label="{{ x.amt.label }}" value="{{ x.amt.val }}" onChange="{{ x.amt.onChange }}" onBlur="{{ x.amt.onBlur }}" onKeyDown="{{ x.amt.onKey }}" onFocus="{{ x.amt.onFocus }}"></span>
+<span>in</span>
+<select class="f" aria-label="Which month" value="{{ x.m }}" onChange="{{ x.onMonth }}">
+<option value="2027-01">Jan 2027</option><option value="2027-02">Feb 2027</option><option value="2027-03">Mar 2027</option><option value="2027-04">Apr 2027</option><option value="2027-05">May 2027</option><option value="2027-06">Jun 2027</option><option value="2027-07">Jul 2027</option><option value="2027-08">Aug 2027</option><option value="2027-09">Sep 2027</option><option value="2027-10">Oct 2027</option><option value="2027-11">Nov 2027</option><option value="2027-12">Dec 2027</option>
+<option value="2028-01">Jan 2028</option><option value="2028-02">Feb 2028</option><option value="2028-03">Mar 2028</option><option value="2028-04">Apr 2028</option><option value="2028-05">May 2028</option><option value="2028-06">Jun 2028</option><option value="2028-07">Jul 2028</option><option value="2028-08">Aug 2028</option><option value="2028-09">Sep 2028</option><option value="2028-10">Oct 2028</option><option value="2028-11">Nov 2028</option><option value="2028-12">Dec 2028</option>
+</select>
+<button class="b q" onClick="{{ x.remove }}" aria-label="Remove this cost" title="Remove this cost" style="width:36px; padding:0; justify-content:center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3m-7 0 1 13h8l1-13"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ lists.noOnce }}" hint-placeholder-val="{{ true }}"><div style="font-size:12.5px; color:#5C7367">None yet.</div></sc-if>
+<button class="b" onClick="{{ lists.addOnce }}" style="align-self:flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a one-time cost</button>
+</div>
+
+<div style="display:flex; flex-direction:column">
+<div style="margin:0 8px 6px">
+<h3 style="margin:0; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22">When Plan vs actual raises a flag</h3>
+<p style="margin:2px 0 0; color:#40564B; max-width:78ch">These two do not change the plan. They decide how far off a line has to be before it gets marked.</p>
+</div>
+<sc-for list="{{ flags }}" as="b" hint-placeholder-count="2">
+<div id="{{ b.id }}" class="{{ b.cls }}" style="display:grid; grid-template-columns:minmax(200px, 1.1fr) 150px minmax(180px, 1.5fr) 96px; gap:6px 16px; align-items:center; padding:9px 8px; border-top:1px solid #F4EDE2; border-radius:8px">
+<div style="min-width:0"><div style="color:#0E2B22; font-weight:500">{{ b.label }}</div><div style="font-size:12px; color:#5C7367">{{ b.help }}</div></div>
+<span style="position:relative; display:block"><span class="u" style="left:10px">{{ b.f.pre }}</span><input class="f" inputmode="decimal" aria-label="{{ b.f.label }}" value="{{ b.f.val }}" onChange="{{ b.f.onChange }}" onBlur="{{ b.f.onBlur }}" onKeyDown="{{ b.f.onKey }}" onFocus="{{ b.f.onFocus }}"><span class="u" style="right:10px">{{ b.f.suf }}</span></span>
+<div style="font-size:12px; color: {{ b.fromFg }}">{{ b.from }}</div>
+<div style="display:flex; justify-content:flex-end"><sc-if value="{{ b.isSet }}" hint-placeholder-val="{{ false }}"><button class="b q" onClick="{{ b.reset }}" title="Back to where it started" style="height:32px; padding:0 9px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Reset</button></sc-if></div>
+<sc-if value="{{ b.mv }}" hint-placeholder-val="{{ false }}"><div role="status" style="grid-column:1 / -1; display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:7px 12px; color:#1F4A39"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span style="flex:1; min-width:200px"><strong>Saved.</strong> {{ b.mvText }}</span><sc-if value="{{ b.canUndo }}" hint-placeholder-val="{{ false }}"><button class="b" onClick="{{ b.undo }}" style="height:30px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11.5a4.5 4.5 0 0 1 0 9H10"></path></svg>Undo</button></sc-if></div></sc-if>
+</div>
+</sc-for>
+</div>
+<a class="b q" href="#s6" onClick="{{ go6 }}" style="align-self:flex-start; height:32px">Next: lock it as the budget<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"></path></svg></a>
+</div>
+</section>
+
+<section id="s6" onMouseEnter="{{ at6 }}" style="border:1px solid #E2D9CA; border-radius:13px; background:#FFFFFF">
+<header style="display:flex; gap:12px; align-items:flex-start; padding:15px 20px 13px; border-bottom:1px solid #E8E0D3; background:#FBF7F1; border-radius:13px 13px 0 0">
+<span style="flex:none; width:28px; height:28px; border-radius:50%; background:#0E2B22; color:#F3EFE6; display:flex; align-items:center; justify-content:center; font-family:Archivo,sans-serif; font-size:14px; font-weight:600">6</span>
+<div style="flex:1; min-width:0">
+<h2 style="margin:0; font-family:Archivo,sans-serif; font-size:17px; font-weight:600; color:#0E2B22; line-height:1.3">Lock it as the budget</h2>
+<p style="margin:2px 0 0; font-size:13.5px; color:#40564B; max-width:70ch">When a plan looks right, lock it. Plan vs actual then measures every month against it.</p>
+</div>
+</header>
+<div style="padding:16px 20px 20px; display:flex; flex-direction:column; gap:16px">
+<sc-if value="{{ lock.has }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#EEF4F0; border:1px solid #CFE2D8; border-radius:10px; padding:10px 13px; color:#1F4A39">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z"></path></svg>
+<span style="flex:1; min-width:240px"><strong>The budget now: {{ lock.label }}.</strong> Locked by you just now. Plan vs actual measures every month against it.</span>
+<button class="b" onClick="{{ lock.clear }}" style="height:32px">Clear the budget</button>
+</div>
+</sc-if>
+<sc-if value="{{ lock.none }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex; align-items:center; gap:10px; background:#FBF8F2; border:1px solid #E2D9CA; border-radius:10px; padding:10px 13px; color:#40564B">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 7.6-1.7M7 11h10v8H7z"></path></svg>
+<span>No budget is locked yet. Until one is, Plan vs actual only shows what was earned and spent.</span>
+</div>
+</sc-if>
+<div style="display:flex; flex-direction:column; gap:8px">
+<div style="color:#0E2B22; font-weight:600">Which plan becomes the budget?</div>
+<div role="group" aria-label="Which plan becomes the budget" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap:10px">
+<sc-for list="{{ lock.opts }}" as="o" hint-placeholder-count="3">
+<button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="display:flex; align-items:center; gap:12px; text-align:left; padding:12px 14px; border-radius:12px; background: {{ o.bg }}; border:1px solid {{ o.edge }}; box-shadow: {{ o.ring }}">
+<span aria-hidden="true" style="flex:none; width:18px; height:18px; border-radius:50%; border:1.5px solid #0E2B22; display:flex; align-items:center; justify-content:center"><span style="width:9px; height:9px; border-radius:50%; background: {{ o.dot }}"></span></span>
+<span style="flex:1; min-width:0; display:flex; flex-direction:column">
+<span style="display:flex; align-items:center; gap:7px; font-family:Archivo,sans-serif; font-size:14px; font-weight:600; color:#0E2B22"><span style="width:9px; height:9px; border-radius:50%; background: {{ o.color }}"></span>{{ o.name }}</span>
+<span style="font-family:Archivo,sans-serif; font-size:17px; color:#0E2B22; font-variant-numeric:tabular-nums">{{ o.take }}</span>
+</span>
+<sc-if value="{{ o.pill.ok }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; border:1px solid #CFE2D8; background:#EEF4F0; color:#1F4A39; font-size:12px; font-weight:600; white-space:nowrap"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px; height:13px"><path d="M5 12l5 5 9-10"></path></svg>{{ o.pill.text }}</span></sc-if>
+<sc-if value="{{ o.pill.no }}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; border:1px solid #E0C476; background:#FEFAEE; color:#5E5220; font-size:12px; font-weight:600; white-space:nowrap">{{ o.pill.text }}</span></sc-if>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap">
+<label style="display:flex; flex-direction:column; gap:4px; flex:1 1 280px; max-width:440px"><span style="color:#0E2B22; font-weight:600">What to call it</span><input class="f t" placeholder="{{ lock.name.ph }}" value="{{ lock.name.val }}" onChange="{{ lock.name.onChange }}" onBlur="{{ lock.name.onBlur }}" onKeyDown="{{ lock.name.onKey }}"></label>
+<sc-if value="{{ lock.idle }}" hint-placeholder-val="{{ true }}"><button class="b p" onClick="{{ lock.ask }}" style="height:40px; padding:0 16px; font-size:14px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z"></path></svg>{{ lock.btn }}</button></sc-if>
+</div>
+<sc-if value="{{ lock.asking }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Confirm the lock" style="border:1px solid #0E2B22; border-radius:12px; background:#FBF8F2; padding:14px 16px; display:flex; flex-direction:column; gap:12px">
+<div style="display:flex; gap:10px; align-items:flex-start">
+<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:3px; color:#0E2B22"><path d="M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z"></path></svg>
+<div style="display:flex; flex-direction:column; gap:2px">
+<strong style="font-size:14px; color:#0E2B22">{{ lock.btn }} as the budget?</strong>
+<span style="color:#40564B">{{ lock.sum }}</span>
+<sc-if value="{{ lock.has }}" hint-placeholder-val="{{ false }}"><span style="color:#40564B">It replaces the budget locked now. The one before is kept.</span></sc-if>
+</div>
+</div>
+<div style="display:flex; gap:8px; flex-wrap:wrap">
+<button class="b p" onClick="{{ lock.go }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z"></path></svg>Yes, lock it</button>
+<button class="b" onClick="{{ lock.cancel }}">Not yet</button>
+</div>
+</div>
+</sc-if>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap:10px 24px; border-top:1px solid #F0E9DD; padding-top:14px; font-size:12.5px; color:#40564B">
+<div style="display:flex; gap:9px; align-items:flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px"><path d="M8 11V8a4 4 0 0 1 8 0v3m-9 0h10v8H7z"></path></svg><span>Locking keeps the plan exactly as it stands now, month by month and line by line.</span></div>
+<div style="display:flex; gap:9px; align-items:flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px"><path d="M4 20l4.2-.8L18.5 9a1.8 1.8 0 0 0 0-2.5L17.5 5.5a1.8 1.8 0 0 0-2.5 0L4.8 15.8 4 20z"></path></svg><span>Changing the plan afterwards does not move the budget.</span></div>
+<div style="display:flex; gap:9px; align-items:flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px"><path d="M12 7v5l3 2M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4 5v4h4"></path></svg><span>Lock again to replace it. The one before is kept.</span></div>
+</div>
+</div>
+</section>
+
+</main>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tableStart":{"editor":"enum","options":["months","quarters","year"],"default":"months","section":"Line by line"},"$preview":{"width":1440,"height":6000}}'>
+class Component extends DCLogic {
+  seed() {
+    const L = (key, name, side, amount) => ({ key: key, name: name, side: side, bucket: 'fixed', amount: amount, avg: amount, set: false });
+    return {
+      plan: {
+        start: '2027-01', end: '2027-12', today: '2026-12', membersNow: 60,
+        price: 20000, renew: 80, refunds: 0, share: 60, target: 1000000, overPct: 10, overMin: 100,
+        set: {}, stamp: {},
+        lines: [
+          L('tickets', 'Events and tickets', 'revenue', 0),
+          L('events', 'Event costs', 'cost', 14000),
+          L('ads', 'Advertising and marketing', 'cost', 5000),
+          L('staff', 'Staff and contractors', 'cost', 21000),
+          L('software', 'Software and subscriptions', 'cost', 1600),
+          L('fees', 'Payment processing', 'cost', 2400),
+        ],
+        plans: {
+          floor: [{ m: '2027-01', n: 90 }],
+          goal: [{ m: '2027-01', n: 90 }, { m: '2027-12', n: 120 }],
+          stretch: [{ m: '2027-01', n: 90 }, { m: '2027-12', n: 150 }],
+        },
+        steps: [], once: [],
+      },
+      pick: 'floor', view: 'chart', measure: 'members', whatIf: null, cols: null, closedG: {}, explain: null,
+      tile: null, look: ['2026-09', '2026-10', '2026-11'], drafts: {}, last: null, flash: null, step: 1,
+      hover: null, dragging: null, scale: null, locked: null, lockWhich: null, lockName: '', confirm: false,
+    };
+  }
+  def() {
+    return { price: 20000, renew: 80, refunds: 0, share: 60, target: 1000000, overPct: 10, overMin: 100,
+      plans: { floor: [{ m: '2027-01', n: 90 }], goal: [{ m: '2027-01', n: 90 }, { m: '2027-12', n: 120 }], stretch: [{ m: '2027-01', n: 90 }, { m: '2027-12', n: 150 }] } };
+  }
+  S() { if (!this._seed) this._seed = this.seed(); return Object.assign({}, this._seed, this.state || {}); }
+  names() { return { floor: 'Floor', goal: 'Goal', stretch: 'Stretch' }; }
+  clone(p) { return JSON.parse(JSON.stringify(p)); }
+
+  /* ---------- words and numbers ---------- */
+  money(n) { const v = Math.round(Math.abs(Number(n) || 0)); return (Number(n) < 0 && v !== 0 ? '−$' : '$') + v.toLocaleString('en-US'); }
+  num(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+  one(n) { return (Math.round((Number(n) || 0) * 10) / 10).toLocaleString('en-US'); }
+  grp(n, dp) { return (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: dp || 0 }); }
+  signed(n) { return (n < 0 ? '−' : '+') + this.money(Math.abs(n)); }
+  short(n) {
+    const a = Math.abs(n), sg = n < 0 ? '−' : '';
+    if (a >= 1e6) return sg + '$' + (Math.round(a / 1e4) / 100).toLocaleString('en-US') + 'M';
+    if (a >= 1e3) return sg + '$' + Math.round(a / 1e3) + 'k';
+    return sg + '$' + Math.round(a);
+  }
+  list(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  addM(k, n) { const y = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)) - 1 + n; return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); }
+  gap(a, b) { return (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)); }
+  range(a, b) { const out = []; for (let k = a; k <= b && out.length < 36; k = this.addM(k, 1)) out.push(k); return out; }
+  mon(k) { return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(k.slice(5, 7)) - 1]; }
+  ml(k) { return this.mon(k) + ' ' + k.slice(0, 4); }
+
+  /* ---------- the model: one plan, month by month ---------- */
+  compute(p, key) {
+    const months = this.range(p.start, p.end);
+    const now = p.today, ms = p.plans[key].slice().sort((a, b) => (a.m < b.m ? -1 : 1)), past = ms.filter((x) => x.m <= now);
+    const pts = [{ m: now, n: past.length ? past[past.length - 1].n : p.membersNow }].concat(ms.filter((x) => x.m > now));
+    const at = (k) => {
+      if (k <= pts[0].m) return pts[0].n;
+      for (let i = 1; i < pts.length; i++) {
+        if (k <= pts[i].m) { const t0 = this.gap(now, pts[i - 1].m), t1 = this.gap(now, pts[i].m); return Math.round(pts[i - 1].n + (pts[i].n - pts[i - 1].n) * (this.gap(now, k) - t0) / (t1 - t0)); }
+      }
+      return pts[pts.length - 1].n;
+    };
+    const startN = at(this.addM(p.start, -1));
+    let before = startN;
+    const tot = { nw: 0, leaving: 0, revenue: 0, costs: 0, profit: 0, take: 0, target: 0 };
+    const rows = months.map((k) => {
+      const members = at(k);
+      const leaving = before * (1 - p.renew / 100) / 12;
+      const nw = Math.max(0, members - before + leaving);
+      const lines = { dues: members * p.price / 12 * (1 - p.refunds / 100) };
+      let revenue = lines.dues, costs = 0;
+      p.lines.forEach((l) => {
+        let v = l.bucket === 'fixed' ? l.amount : l.bucket === 'member' ? l.amount * members : l.amount * nw;
+        if (l.side === 'cost') {
+          p.steps.forEach((x) => { if (x.on && x.line === l.key && members >= x.at) v += Number(x.amount) || 0; });
+          p.once.forEach((x) => { if (x.on && x.line === l.key && x.m === k) v += Number(x.amount) || 0; });
+          costs += v;
+        } else revenue += v;
+        lines[l.key] = v;
+      });
+      const profit = revenue - costs, take = profit * p.share / 100, target = p.target / 12;
+      before = members;
+      tot.nw += nw; tot.leaving += leaving; tot.revenue += revenue; tot.costs += costs; tot.profit += profit; tot.take += take; tot.target += target;
+      return { k: k, members: members, nw: nw, leaving: leaving, lines: lines, revenue: revenue, costs: costs, profit: profit, take: take, target: target };
+    });
+    const need = p.target * months.length / 12;
+    return { rows: rows, tot: tot, start: startN, first: rows[0].members, end: rows[rows.length - 1].members, need: need, meets: tot.take >= need - 0.5, shortBy: need - tot.take };
+  }
+  need(p) {
+    const sh = p.share / 100, rf = 1 - p.refunds / 100, lv = 1 - p.renew / 100;
+    let fc = 0, mc = 0, nc = 0, fr = 0, mr = 0;
+    p.lines.forEach((l) => {
+      if (l.side === 'cost') { if (l.bucket === 'fixed') fc += l.amount; else if (l.bucket === 'member') mc += l.amount; else nc += l.amount; }
+      else if (l.bucket === 'fixed') fr += l.amount; else mr += l.amount;
+    });
+    const per = p.price * rf + mr * 12 - mc * 12 - nc * lv, base = fc * 12 - fr * 12;
+    const profit = sh > 0 ? p.target / sh : null;
+    const members = profit != null && per > 0 ? Math.ceil((profit + base) / per - 1e-9) : null;
+    const priceFor = (m) => (m > 0 && profit != null && rf > 0 ? ((profit + base) / m + mc * 12 + nc * lv - mr * 12) / rf : null);
+    return { per: per, base: base, profit: profit, members: members, priceFor: priceFor };
+  }
+  lastN(p, k) { const l = p.plans[k]; return l.length ? l[l.length - 1].n : p.membersNow; }
+
+  /* ---------- saving: every change says what moved, and can be undone ---------- */
+  movedText(prev, next, k) {
+    const a = this.compute(prev, k), b = this.compute(next, k), name = this.names()[k], out = [];
+    const d = b.tot.take - a.tot.take;
+    if (Math.abs(d) >= 0.5) out.push('Owner’s share on the ' + name + ' plan: ' + this.signed(d) + '.');
+    if (Math.round(b.tot.nw) !== Math.round(a.tot.nw)) out.push('New members to sign: ' + this.num(a.tot.nw) + ' → ' + this.num(b.tot.nw) + '.');
+    if (!out.length && Math.abs(b.need - a.need) < 0.5) return 'Nothing in the ' + name + ' plan moved.';
+    const it = out.length ? 'It ' : 'The ' + name + ' plan ';
+    out.push(it + (b.meets ? (a.meets ? 'still gets there.' : 'now gets there.') : (a.meets ? 'is now short ' : 'is short ') + this.money(b.shortBy) + '.'));
+    return out.join(' ');
+  }
+  commitFrom(prev, next, info, extra) {
+    info = info || {};
+    const k = info.planKey || this.S().pick;
+    const up = { plan: next, drafts: {}, last: { text: info.note || this.movedText(prev, next, k), prev: prev, row: info.row || '', sec: info.sec || '' } };
+    this.setState(Object.assign(up, extra || {}));
+  }
+  commit(next, info, extra) { this.commitFrom(this.S().plan, next, info, extra); }
+  undo() {
+    const s = this.S(); if (!s.last || !s.last.prev) return;
+    this.setState({ plan: s.last.prev, drafts: {}, last: { text: 'Put back the way it was.', prev: null, row: s.last.row, sec: s.last.sec } });
+  }
+  setK(k, v, sec, note) { const q = this.clone(this.S().plan); q[k] = v; q.set[k] = true; q.stamp[k] = 'Set by you, just now'; this.commit(q, { sec: sec, row: 'a-' + k, note: note }); }
+  resetK(k, sec) { const q = this.clone(this.S().plan); q[k] = this.def()[k]; q.set[k] = false; this.commit(q, { sec: sec, row: 'a-' + k }); }
+  setPeriod(start, end) {
+    const p = this.S().plan, q = this.clone(p);
+    if (end < start) end = start;
+    if (this.gap(start, end) > 23) end = this.addM(start, 23);
+    q.start = start; q.end = end;
+    this.commitFrom(p, q, { sec: 'top', note: 'The plan now runs ' + this.ml(start) + ' to ' + this.ml(end) + '.' }, { explain: null, hover: null });
+  }
+  setPick(k) {
+    const s = this.S(), up = { pick: k };
+    if (s.whatIf) up.whatIf = { price: s.whatIf.price, renew: s.whatIf.renew, end: this.lastN(s.plan, k) };
+    this.setState(up);
+  }
+
+  /* ---------- milestones ---------- */
+  withMs(p, k, list) {
+    const q = this.clone(p);
+    q.plans[k] = list.slice().sort((a, b) => (a.m < b.m ? -1 : a.m > b.m ? 1 : 0));
+    q.set[k] = true; q.stamp[k] = 'Set by you, just now';
+    return q;
+  }
+  setMs(k, j, patch) {
+    const p = this.S().plan, list = p.plans[k].slice();
+    if (patch.m && list.some((x, i) => i !== j && x.m === patch.m)) { this.setState({ drafts: {} }); return; }
+    list[j] = Object.assign({}, list[j], patch);
+    this.commit(this.withMs(p, k, list), { sec: 's3', planKey: k });
+  }
+  addMs(k) {
+    const p = this.S().plan, list = p.plans[k].slice(), last = list[list.length - 1];
+    const m = last ? this.addM(last.m, 1) : p.start;
+    if (m > '2028-12') return;
+    list.push({ m: m, n: last ? last.n : 90 });
+    this.commit(this.withMs(p, k, list), { sec: 's3', planKey: k, note: 'Added a milestone to the ' + this.names()[k] + ' plan. Set its members and month.' });
+  }
+  rmMs(k, j) { const p = this.S().plan, list = p.plans[k].slice(); list.splice(j, 1); this.commit(this.withMs(p, k, list), { sec: 's3', planKey: k }); }
+  resetMs(k) { const p = this.S().plan, q = this.clone(p); q.plans[k] = this.def().plans[k]; q.set[k] = false; this.commit(q, { sec: 's3', planKey: k }); }
+  nudge(k, j, e) {
+    const dn = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0, dm = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dn && !dm) return;
+    e.preventDefault();
+    const p = this.S().plan, list = p.plans[k].slice(), cur = list[j];
+    let m = cur.m;
+    if (dm) {
+      const c = this.addM(m, dm), lo = j > 0 ? this.addM(list[j - 1].m, 1) : p.start, hi = j < list.length - 1 ? this.addM(list[j + 1].m, -1) : p.end;
+      if (c >= lo && c <= hi) m = c;
+    }
+    const nx = { m: m, n: Math.max(0, cur.n + dn) };
+    if (nx.m === cur.m && nx.n === cur.n) return;
+    list[j] = nx;
+    this.commit(this.withMs(p, k, list), { sec: 's3', planKey: k });
+  }
+  startDrag(k, j, e) {
+    if (this._drag) return;
+    if (e && e.preventDefault) e.preventDefault();
+    const el = e.currentTarget.closest('[data-plot]');
+    if (!el || !this._chart) return;
+    this._drag = { k: k, j: j, el: el, prev: this.S().plan, top: this._chart.top, bot: this._chart.bot };
+    const move = (ev) => this.dragMove(ev);
+    const up = () => {
+      ['pointermove', 'mousemove'].forEach((t) => window.removeEventListener(t, move));
+      ['pointerup', 'pointercancel', 'mouseup'].forEach((t) => window.removeEventListener(t, up));
+      this.dragEnd();
+    };
+    ['pointermove', 'mousemove'].forEach((t) => window.addEventListener(t, move));
+    ['pointerup', 'pointercancel', 'mouseup'].forEach((t) => window.addEventListener(t, up));
+    this.setState({ pick: k, dragging: { k: k, j: j }, hover: null, scale: { top: this._chart.top, bot: this._chart.bot } });
+  }
+  dragMove(ev) {
+    const d = this._drag; if (!d) return;
+    const r = d.el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const fx = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), fy = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    const p = this.S().plan, months = this.range(p.start, p.end), n = months.length, list = p.plans[d.k].slice();
+    if (!list[d.j]) return;
+    const v = Math.max(0, Math.round(d.top - fy * (d.top - d.bot)));
+    const lo = d.j > 0 ? this.addM(list[d.j - 1].m, 1) : months[0], hi = d.j < list.length - 1 ? this.addM(list[d.j + 1].m, -1) : months[n - 1];
+    let m = months[n === 1 ? 0 : Math.round(fx * (n - 1))];
+    if (m > hi) m = hi;
+    if (m < lo) m = lo;
+    if (list[d.j].m === m && list[d.j].n === v) return;
+    list[d.j] = { m: m, n: v };
+    this.setState({ plan: this.withMs(p, d.k, list) });
+  }
+  dragEnd() {
+    const d = this._drag; this._drag = null; if (!d) return;
+    const cur = this.S().plan, a = JSON.stringify(d.prev.plans[d.k]), b = JSON.stringify(cur.plans[d.k]);
+    if (a === b) this.setState({ plan: d.prev, dragging: null, scale: null });
+    else this.commitFrom(d.prev, cur, { sec: 's3', planKey: d.k }, { dragging: null, scale: null });
+  }
+
+  /* ---------- what if ---------- */
+  applyWi(p, wi, k) {
+    const q = this.clone(p); q.price = wi.price; q.renew = wi.renew;
+    const l = q.plans[k];
+    if (l.length) l[l.length - 1].n = wi.end; else l.push({ m: q.end, n: wi.end });
+    return q;
+  }
+  freshWi() { const s = this.S(); return { price: s.plan.price, renew: s.plan.renew, end: this.lastN(s.plan, s.pick) }; }
+  toggleWi() { if (this.S().whatIf) this.setState({ whatIf: null }); else this.setState({ whatIf: this.freshWi(), measure: 'share', view: 'chart', hover: null }); }
+  setWi(patch) { const s = this.S(); if (s.whatIf) this.setState({ whatIf: Object.assign({}, s.whatIf, patch) }); }
+  keepWi() {
+    const s = this.S(), p = s.plan, wi = s.whatIf; if (!wi) return;
+    const q = this.applyWi(p, wi, s.pick);
+    const mark = (k) => { q.set[k] = true; q.stamp[k] = 'Set by you, just now'; };
+    if (wi.price !== p.price) mark('price');
+    if (wi.renew !== p.renew) mark('renew');
+    if (wi.end !== this.lastN(p, s.pick)) mark(s.pick);
+    this.commitFrom(p, q, { sec: 's3' }, { whatIf: null });
+  }
+
+  /* ---------- how each line grows, and the costs people add ---------- */
+  setLine(key, patch) {
+    const q = this.clone(this.S().plan), l = q.lines.find((x) => x.key === key); if (!l) return;
+    if (patch.bucket && patch.bucket !== l.bucket) {
+      l.bucket = patch.bucket;
+      l.amount = Math.round((patch.bucket === 'fixed' ? l.avg : patch.bucket === 'member' ? l.avg / q.membersNow : l.avg / 2) * 100) / 100;
+    }
+    if (patch.amount != null) l.amount = patch.amount;
+    l.set = !(l.bucket === 'fixed' && Math.abs(l.amount - l.avg) < 0.005);
+    this.commit(q, { sec: 's5', row: 'a-l-' + key });
+  }
+  resetLine(key) { const q = this.clone(this.S().plan), l = q.lines.find((x) => x.key === key); l.bucket = 'fixed'; l.amount = l.avg; l.set = false; this.commit(q, { sec: 's5', row: 'a-l-' + key }); }
+  setList(name, i, patch) { const q = this.clone(this.S().plan); Object.assign(q[name][i], patch); this.commit(q, { sec: 's5', row: name }); }
+  rmList(name, i) { const q = this.clone(this.S().plan); q[name].splice(i, 1); this.commit(q, { sec: 's5', row: name }); }
+  addList(name) {
+    const q = this.clone(this.S().plan);
+    if (name === 'steps') q.steps.push({ label: '', line: 'staff', amount: 0, at: 120, on: true });
+    else q.once.push({ label: '', line: 'events', amount: 0, m: q.start, on: true });
+    this.commit(q, { sec: 's5', row: name, note: 'Added. Give it a name and an amount.' });
+  }
+
+  /* ---------- the table: groups, quarters, and explaining a number ---------- */
+  colsNow() { return this.S().cols || { mode: (this.props && this.props.tableStart) || 'months', closed: {} }; }
+  setCols(mode) { this.setState({ cols: { mode: mode, closed: {} }, explain: null }); }
+  toggleQ(id, closed) { const c = this.colsNow(), cl = Object.assign({}, c.closed); cl[id] = closed; this.setState({ cols: { mode: c.mode === 'year' ? 'months' : c.mode, closed: cl }, explain: null }); }
+  toggleG(g) { const c = Object.assign({}, this.S().closedG); c[g] = !c[g]; this.setState({ closedG: c, explain: null }); }
+  allG(closed) { this.setState({ closedG: { members: closed, revenue: closed, costs: closed }, explain: null }); }
+  toggleExplain(row, ci) { const e = this.S().explain; this.setState({ explain: e && e.row === row && e.col === ci ? null : { row: row, col: ci } }); }
+  jump(id, step) {
+    clearTimeout(this._ft);
+    this._ft = setTimeout(() => this.setState({ flash: null }), 2600);
+    this.setState({ flash: id, step: step });
+    this.scrollTo(id || 's' + step);
+  }
+  scrollTo(id) {
+    if (typeof document === 'undefined') return;
+    setTimeout(() => { const el = document.getElementById(id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 0);
+  }
+  componentWillUnmount() { clearTimeout(this._ft); }
+  why(d, c, text, x) {
+    const p = x.p, R = x.R, M = c.kind === 'm', i = c.idx[0], r = R[i], bef = i > 0 ? R[i - 1].members : x.start;
+    const o = { title: d.label + ', ' + c.name, value: text, body: '', link: '', href: '', step: 5, flash: '' };
+    const sum = c.kind === 'q' ? 'The ' + c.idx.length + ' months of this quarter, added up. ' : 'Every month of the plan, added up. ';
+    const L = d.line;
+    if (d.key === 'members') {
+      o.body = M ? 'The ' + x.plan + ' plan has ' + this.num(r.members) + ' members at the end of ' + c.name + '. It moves in a straight line between the milestones you set, starting from ' + this.num(p.membersNow) + ' today.' : 'The member count at the end of the last month shown here. Members are a count, so they are not added up.';
+      o.link = 'Change the milestones'; o.href = '#s3'; o.step = 3;
+    } else if (d.key === 'nw') {
+      o.body = M ? (Math.abs(r.nw - r.leaving) < 0.05 ? 'About ' + this.one(r.nw) + ' people to sign, all to replace members who leave. The count holds at ' + this.num(r.members) + '.' : 'About ' + this.one(r.nw) + ' people to sign: ' + this.one(r.nw - r.leaving) + ' to move the count from ' + this.num(bef) + ' to ' + this.num(r.members) + ', plus ' + this.one(r.leaving) + ' to replace members who leave.') : sum + 'Each month is the growth in members plus the ones needed to replace members who leave.';
+      o.link = 'Change how many renew'; o.href = '#a-renew'; o.flash = 'a-renew';
+    } else if (d.key === 'leaving') {
+      o.body = M ? 'With ' + p.renew + '% renewing, ' + (100 - p.renew) + '% of members leave over a year. Spread evenly, that is about ' + this.one(r.leaving) + ' of the ' + this.num(bef) + ' members from the month before.' : sum + 'With ' + p.renew + '% renewing, ' + (100 - p.renew) + '% of members leave over a year, spread evenly across the months.';
+      o.link = 'Change how many renew'; o.href = '#a-renew'; o.flash = 'a-renew';
+    } else if (d.key === 'dues') {
+      o.body = (M ? this.num(r.members) + ' members × ' + this.money(p.price) + ' a year ÷ 12 months' : sum + 'Each month is members × ' + this.money(p.price) + ' a year ÷ 12') + (p.refunds ? ', less ' + p.refunds + '% refunds.' : '.');
+      o.link = 'Change what a member pays'; o.href = '#a-price'; o.flash = 'a-price';
+    } else if (L) {
+      const base = L.bucket === 'fixed' ? L.amount : L.bucket === 'member' ? L.amount * (M ? r.members : 0) : L.amount * (M ? r.nw : 0);
+      const how = L.bucket === 'fixed' ? 'Fixed: the same ' + this.money(L.amount) + ' every month, whatever the member count.'
+        : L.bucket === 'member' ? (M ? this.money(L.amount) + ' a member a month × ' + this.num(r.members) + ' members.' : this.money(L.amount) + ' a member a month, times the members in each month.')
+        : (M ? this.money(L.amount) + ' for each new member × ' + this.one(r.nw) + ' new members.' : this.money(L.amount) + ' for each new member, times the new members in each month.');
+      const extra = M ? r.lines[L.key] - base : 0;
+      o.body = (M ? '' : sum) + how + (extra > 0.5 ? ' Plus ' + this.money(extra) + ' from a cost you added for this month.' : '');
+      o.link = 'Change this line'; o.href = '#a-l-' + L.key; o.flash = 'a-l-' + L.key;
+    } else if (d.key === 'revenue') {
+      o.body = (M ? '' : sum) + 'Everything coming in: membership dues plus any other revenue lines. Open Revenue to see each one.';
+    } else if (d.key === 'costs') {
+      o.body = (M ? '' : sum) + 'All ' + x.costCount + ' cost lines added up. Open Costs to see each one.';
+    } else if (d.key === 'profit') {
+      o.body = M ? 'Revenue of ' + this.money(r.revenue) + ' minus costs of ' + this.money(r.costs) + '.' : sum + 'Each month is revenue minus costs.';
+    } else if (d.key === 'take') {
+      o.body = M ? p.share + '% of the profit: ' + p.share + '% × ' + this.money(r.profit) + '.' : sum + 'Each month is ' + p.share + '% of that month’s profit.';
+      o.link = 'Change Owner’s share'; o.href = '#s2'; o.step = 2;
+    } else if (d.key === 'target') {
+      o.body = M ? this.money(p.target) + ' a year ÷ 12 months.' : this.money(p.target) + ' a year, for the ' + c.idx.length + ' months shown here.';
+      o.link = 'Change the target'; o.href = '#s2'; o.step = 2;
+    } else if (d.key === 'diff') {
+      o.body = M ? 'Owner’s share of ' + this.money(r.take) + ' minus the target of ' + this.money(r.target) + '.' : sum + 'Each month is Owner’s share minus the monthly target.';
+    }
+    return o;
+  }
+
+  /* ---------- typing into a field: saved when you leave it, or press Enter ---------- */
+  fld(id, value, save, o) {
+    o = o || {};
+    const dr = this._s.drafts, has = Object.prototype.hasOwnProperty.call(dr, id);
+    return {
+      val: has ? dr[id] : this.grp(value, o.dp), pre: o.pre || '', suf: o.suf || '', label: o.label || '',
+      onFocus: (e) => { const t = e.target; if (t && t.select) t.select(); },
+      onChange: (e) => { const x = {}; x[id] = e.target.value; this.setState({ drafts: Object.assign({}, this.S().drafts, x) }); },
+      onBlur: () => {
+        const st = this.S(), raw = st.drafts[id];
+        if (raw == null) return;
+        const v = Number(String(raw).replace(/[^0-9.\-]/g, ''));
+        if (String(raw).trim() !== '' && !isNaN(v) && v !== Number(value)) save(v);
+        else { const d = Object.assign({}, st.drafts); delete d[id]; this.setState({ drafts: d }); }
+      },
+      onKey: (e) => { if (e.key === 'Enter') e.currentTarget.blur(); },
+    };
+  }
+  fldT(id, value, save, label, ph) {
+    const dr = this._s.drafts, has = Object.prototype.hasOwnProperty.call(dr, id);
+    return {
+      val: has ? dr[id] : (value || ''), label: label || '', ph: ph || '',
+      onChange: (e) => { const x = {}; x[id] = e.target.value; this.setState({ drafts: Object.assign({}, this.S().drafts, x) }); },
+      onBlur: () => {
+        const st = this.S(), raw = st.drafts[id];
+        if (raw == null) return;
+        if (raw.trim() !== (value || '')) save(raw.trim());
+        else { const d = Object.assign({}, st.drafts); delete d[id]; this.setState({ drafts: d }); }
+      },
+      onKey: (e) => { if (e.key === 'Enter') e.currentTarget.blur(); },
+    };
+  }
+
+  renderVals() {
+    const s = this._s = this.S();
+    const p = s.plan, names = this.names(), keys = ['floor', 'goal', 'stretch'];
+    const colors = { floor: '#257DE0', goal: '#F47230', stretch: '#00B894' }, tints = { floor: '#E8F2FD', goal: '#FEEFE6', stretch: '#DFF6EF' };
+    const months = this.range(p.start, p.end), n = months.length;
+    const sameYear = months[0].slice(0, 4) === months[n - 1].slice(0, 4);
+    const periodLabel = n === 1 ? this.ml(months[0]) : (sameYear ? this.mon(months[0]) : this.ml(months[0])) + ' – ' + this.ml(months[n - 1]);
+    const calc = {}; keys.forEach((k) => { calc[k] = this.compute(p, k); });
+    const pk = calc[s.pick], nd = this.need(p);
+    const pill = (c) => ({ ok: c.meets, no: !c.meets, text: c.meets ? 'Gets there' : 'Short ' + this.money(c.shortBy) });
+    const mv = (sec) => { const l = s.last, on = !!l && l.sec === sec; return { show: on, text: on ? l.text : '', canUndo: on && !!l.prev, undo: () => this.undo() }; };
+    const at = (i) => () => { if (this.S().step !== i) this.setState({ step: i }); };
+    const go = (i) => () => { if (this.S().step !== i) this.setState({ step: i }); this.scrollTo('s' + i); };
+    const lineCount = p.lines.length + 1;
+    const costLines = p.lines.filter((l) => l.side === 'cost');
+
+    /* the rail */
+    const nSet = Object.keys(p.set).filter((k) => p.set[k]).length + p.lines.filter((l) => l.set).length;
+    const sums = [
+      this.num(p.membersNow) + ' members today',
+      this.money(p.target) + ' a year for Owner',
+      this.list(keys.map((k) => this.num(calc[k].end))) + ' members',
+      names[s.pick] + ' plan, month by month',
+      nSet ? nSet + ' changed from the start' : 'All at the starting numbers',
+      s.locked ? 'Locked: ' + s.locked.label : 'Not locked yet',
+    ];
+    const stepNames = ['Where we sit today', 'What it has to make', 'Three plans', 'Line by line', 'What the plan assumes', 'Lock it as the budget'];
+    const share = pk.need > 0 ? pk.tot.take / pk.need * 100 : 0;
+    const rail = {
+      steps: stepNames.map((name, i) => { const cur = s.step === i + 1; return { n: i + 1, name: name, sum: sums[i], href: '#s' + (i + 1), go: go(i + 1), isCur: cur, cur: cur ? 'step' : 'false', bg: cur ? '#FFFFFF' : 'transparent', edge: cur ? '#D8CDBC' : 'transparent', nbg: cur ? '#0E2B22' : '#FFFFFF', nfg: cur ? '#F3EFE6' : '#0E2B22' }; }),
+      name: names[s.pick], color: colors[s.pick], take: this.money(pk.tot.take), pill: pill(pk),
+      meter: Math.max(0, Math.min(100, share)).toFixed(1) + '%', of: Math.round(share) + '% of the ' + this.money(pk.need) + ' target',
+      mv: { show: !!s.last, text: s.last ? s.last.text : '', canUndo: !!(s.last && s.last.prev), undo: () => this.undo() }, quiet: !s.last,
+    };
+    const picks = keys.map((k) => { const on = s.pick === k; return { label: names[k], on: on, pick: () => this.setPick(k), color: colors[k], dbg: on ? '#F3EFE6' : 'transparent', dfg: on ? '#0E2B22' : '#C9DAD1', dedge: on ? '#F3EFE6' : '#3E6455' }; });
+
+    /* step 1 */
+    const costsNow = costLines.reduce((a, l) => a + l.avg, 0), revNow = 96000, profitNow = revNow - costsNow, takeNow = profitNow * 12 * p.share / 100;
+    const tile = (i, value, sub, why, neg) => ({ value: value, sub: sub, why: why, loss: !!neg, color: neg ? '#93413A' : '#0E2B22', open: s.tile === i, toggle: () => this.setState({ tile: this.S().tile === i ? null : i }) });
+    const bigNow = Math.max(revNow, costsNow, 1), lossNow = profitNow < -0.5, tLoss = takeNow < -0.5;
+    const s1 = {
+      members: tile(0, this.num(p.membersNow), '', 'People on the member records who are paying and have a renewal date.'),
+      price: tile(1, this.money(20000), 'the books earned ' + this.money(revNow * 12 / p.membersNow) + ' a member over these months', 'The average of what members on record pay for a year. The books show less because some members joined partway through these months.'),
+      inn: Object.assign(tile(5, this.money(revNow), '', 'What the books earned in a normal month: the average of the months picked below.'), { bar: (revNow / bigNow * 100).toFixed(1) + '%' }),
+      out: Object.assign(tile(2, this.money(costsNow), this.money(costsNow / p.membersNow) + ' a member', 'The ' + costLines.length + ' cost lines in a normal month, added up. The bar is on the same scale as money in.'), { bar: (costsNow / bigNow * 100).toFixed(1) + '%' }),
+      left: Object.assign(tile(3, this.money(profitNow), '', 'Money in of ' + this.money(revNow) + ' minus money out of ' + this.money(costsNow) + '.', lossNow), { bg: lossNow ? '#F7EDEB' : '#D5EADF', edge: lossNow ? '#E8C9C4' : '#B9D9C8' }),
+      take: Object.assign(tile(4, this.money(takeNow), p.share + '% of a year’s profit, before taxes', 'Twelve months at ' + this.money(profitNow) + ', times the ' + p.share + '% share.', tLoss), { color: tLoss ? '#F2B8AE' : '#F3EFE6' }),
+    };
+    const tags = { '2026-12': 'QuickBooks, so far' };
+    const look = this.range('2026-01', '2026-12').map((k) => ({
+      label: this.ml(k), tag: tags[k] || '', hasTag: !!tags[k], on: s.look.indexOf(k) >= 0,
+      toggle: () => { const cur = this.S().look, nx = cur.indexOf(k) >= 0 ? cur.filter((x) => x !== k) : cur.concat([k]).sort(); if (nx.length) this.setState({ look: nx }); },
+    }));
+    const lookTxt = this.list(s.look.map((k) => this.mon(k))) + ' 2026';
+    const lookLabel = 'The average of ' + (s.look.length === 1 ? 'one month: ' : s.look.length + ' months: ') + lookTxt;
+
+    /* step 2 */
+    const f2 = {
+      target: this.fld('target', p.target, (v) => this.setK('target', Math.max(0, v), 's2'), { pre: '$', label: 'What Owner needs a year, before taxes' }),
+      share: this.fld('share', p.share, (v) => this.setK('share', Math.min(100, Math.max(0, v)), 's2'), { suf: '%', label: 'Owner’s share of the profit' }),
+    };
+    const floorN = calc.floor.end, tk = (m) => (m * nd.per - nd.base) * p.share / 100;
+    const mMax = Math.max(nd.members || 0, floorN, p.membersNow, 10) * 1.12, pc = (v) => (v / mMax * 100).toFixed(1) + '%';
+    const pf = nd.priceFor(floorN);
+    const n2 = {
+      has: nd.members != null, none: nd.members == null, profit: nd.profit != null ? this.money(nd.profit) : '', members: nd.members != null ? this.num(nd.members) : '',
+      price: this.money(p.price), per: this.money(nd.per), base: this.money(nd.base),
+      floorN: this.num(floorN), floorTake: this.money(tk(floorN)), floorShort: tk(floorN) < p.target - 0.5, floorOk: tk(floorN) >= p.target - 0.5,
+      floorGap: this.money(p.target - tk(floorN)), priceNeeded: pf != null ? this.money(pf) : '',
+      nowN: this.num(p.membersNow), nowTake: this.money(tk(p.membersNow)), nowFg: tk(p.membersNow) < -0.5 ? '#93413A' : '#0E2B22',
+      pNow: pc(p.membersNow), pFloor: pc(floorN), pNeed: nd.members != null ? pc(nd.members) : '0%',
+      share: p.share + '%', both: (20 + p.share) + '%', over: 20 + p.share > 100,
+    };
+
+    const needN = nd.members, endN = Math.max(needN || 0, floorN, p.membersNow, 1), sg = (v) => Math.max(0, v) / endN * 100;
+    const gainN = Math.max(0, Math.min(floorN, needN != null ? needN : floorN) - p.membersNow);
+    const gapN = needN != null ? Math.max(0, needN - Math.max(floorN, p.membersNow)) : 0, spareN = needN != null ? Math.max(0, floorN - Math.max(needN, p.membersNow)) : 0;
+    const seg2 = (v, text, leg) => ({ on: v > 0.5, g: Math.max(0.01, v).toFixed(2), n: sg(v) >= 5 ? text : '', leg: leg });
+    const bar2 = {
+      now: seg2(p.membersNow, this.num(p.membersNow), this.num(p.membersNow) + ' members today'),
+      gain: seg2(gainN, '+' + this.num(gainN), '+' + this.num(gainN) + ' on the Floor plan'),
+      gap: seg2(gapN, this.num(gapN), this.num(gapN) + ' still to find'),
+      spare: seg2(spareN, '+' + this.num(spareN), this.num(spareN) + ' to spare on the Floor plan'),
+      needAt: needN != null ? sg(needN).toFixed(2) + '%' : '0%', needShift: needN != null && sg(needN) > 90 ? 'translateX(-100%)' : 'translateX(-50%)',
+      aria: this.num(p.membersNow) + ' members today. The Floor plan reaches ' + this.num(floorN) + '. It takes ' + (needN != null ? this.num(needN) : 'more than any number') + '.',
+    };
+
+    /* step 3: the chart, the what-if, the three plans, side by side */
+    const wi = s.whatIf, eff = wi ? this.applyWi(p, wi, s.pick) : p;
+    const ec = {}; keys.forEach((k) => { ec[k] = wi ? this.compute(eff, k) : calc[k]; });
+    const wiCh = !!wi && (wi.price !== p.price || wi.renew !== p.renew || wi.end !== this.lastN(p, s.pick));
+    const isShare = s.measure === 'share';
+    const ser = (c) => { if (!isShare) return c.rows.map((r) => r.members); let a = 0; return c.rows.map((r) => (a += r.take)); };
+    const vals = {}, gh = {}; keys.forEach((k) => { vals[k] = ser(ec[k]); gh[k] = wiCh ? ser(calc[k]) : null; });
+    const tgt = eff.target * n / 12;
+    let lo = 0, hi = isShare ? tgt : 1;
+    keys.forEach((k) => { vals[k].concat(gh[k] || []).forEach((v) => { if (v < lo) lo = v; if (v > hi) hi = v; }); });
+    const grid = isShare ? [25e3, 5e4, 1e5, 2e5, 25e4, 5e5, 1e6, 2e6, 25e5, 5e6, 1e7, 2e7, 5e7] : [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+    const stp = grid.find((g) => (hi - lo) / g <= 5) || grid[grid.length - 1];
+    let top = Math.ceil((isShare ? hi : hi + stp * 0.5) / stp) * stp, bot = Math.floor(lo / stp) * stp;
+    if (top === bot) top = bot + stp;
+    if (s.scale) { top = s.scale.top; bot = s.scale.bot; }
+    this._chart = { top: top, bot: bot };
+    const H = 240, X = (i) => (n === 1 ? 50 : i / (n - 1) * 100), Y = (v) => (top - v) / (top - bot) * H;
+    const line = (arr) => (arr ? arr.map((v, i) => (X(i) * 10).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') : '');
+    const ticks = []; for (let v = bot; v <= top + 1e-6; v += stp) ticks.push({ top: Y(v).toFixed(1) + 'px', label: isShare ? this.short(v) : this.num(v), color: Math.abs(v) < 1e-6 ? '#CFC4B1' : '#EFE8DC' });
+    const every = n > 24 ? 6 : n > 12 ? 3 : 1;
+    const xl = []; months.forEach((k, i) => { if (i % every === 0) xl.push({ left: X(i).toFixed(2) + '%', label: n > 12 ? this.mon(k) + ' ’' + k.slice(2, 4) : this.mon(k) }); });
+    const ends = keys.map((k) => ({ y: Y(vals[k][n - 1]), name: names[k], val: isShare ? this.short(vals[k][n - 1]) : this.num(vals[k][n - 1]), color: colors[k] })).sort((a, b) => a.y - b.y);
+    ends.forEach((e, i) => { e.ly = i ? Math.max(e.y, ends[i - 1].ly + 18) : e.y; e.top = e.ly.toFixed(1) + 'px'; e.dot = e.y.toFixed(1) + 'px'; });
+    const handles = [];
+    if (!isShare && !wi) keys.forEach((k) => { p.plans[k].forEach((m, j) => {
+      const i = months.indexOf(m.m); if (i < 0) return;
+      const on = s.pick === k;
+      handles.push({ left: X(i).toFixed(2) + '%', top: Y(m.n).toFixed(1) + 'px', size: on ? '18px' : '13px', color: colors[k], z: on ? 3 : 2, aria: names[k] + ' plan: ' + this.num(m.n) + ' members by ' + this.ml(m.m) + '. Drag to move it, or use the arrow keys.', down: (e) => this.startDrag(k, j, e), key: (e) => this.nudge(k, j, e) });
+    }); });
+    const hvI = s.hover != null && !s.dragging && s.hover < n ? s.hover : null;
+    const hov = {
+      show: hvI != null, left: hvI != null ? X(hvI).toFixed(2) + '%' : '0%', shift: hvI != null && X(hvI) > 55 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)', title: hvI != null ? this.ml(months[hvI]) : '',
+      rows: hvI != null ? keys.map((k) => ({ color: colors[k], name: names[k], val: isShare ? this.money(vals[k][hvI]) + ' so far' : this.num(vals[k][hvI]) + ' members', extra: isShare ? '' : 'Owner ' + this.money(ec[k].rows[hvI].take) })) : [],
+      dots: hvI != null ? keys.map((k) => ({ top: Y(vals[k][hvI]).toFixed(1) + 'px', color: colors[k] })) : [],
+    };
+    let dragTip = { show: false, left: '0%', top: '0px', text: '', shift: 'translate(16px, -50%)' };
+    if (s.dragging) {
+      const m = p.plans[s.dragging.k][s.dragging.j];
+      if (m) { const i = Math.max(0, months.indexOf(m.m)); dragTip = { show: true, left: X(i).toFixed(2) + '%', top: Y(m.n).toFixed(1) + 'px', text: names[s.dragging.k] + ': ' + this.num(m.n) + ' members by ' + this.ml(m.m), shift: X(i) > 55 ? 'translate(calc(-100% - 16px), -50%)' : 'translate(16px, -50%)' }; }
+    }
+    const chart = {
+      isMembers: !isShare, isShare: isShare, onMembers: () => this.setState({ measure: 'members', hover: null }), onShare: () => this.setState({ measure: 'share', hover: null }),
+      title: isShare ? 'Owner’s share, added up month by month' : 'Members at the end of each month',
+      ticks: ticks, xl: xl, ends: ends, handles: handles, hov: hov, dragTip: dragTip, hintM: !isShare && handles.length > 0, hintS: isShare,
+      band: line(vals.floor) + ' ' + vals.stretch.map((v, i) => (X(i) * 10).toFixed(1) + ',' + Y(v).toFixed(1)).reverse().join(' '),
+      l1: line(vals.floor), l2: line(vals.goal), l3: line(vals.stretch), g1: line(gh.floor), g2: line(gh.goal), g3: line(gh.stretch),
+      tgtTop: Y(tgt).toFixed(1) + 'px', tgtText: 'Target ' + this.money(tgt),
+      onMove: (e) => { if (this._drag) return; const r = e.currentTarget.getBoundingClientRect(); if (!r.width) return; const i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1)))); if (this.S().hover !== i) this.setState({ hover: i }); },
+      onLeave: () => { if (this.S().hover != null) this.setState({ hover: null }); },
+      aria: (isShare ? 'Owner’s share added up by month' : 'Members by month') + ' for each plan, ' + periodLabel + ': ' + keys.map((k) => names[k] + ' ends at ' + (isShare ? this.money(vals[k][n - 1]) : this.num(vals[k][n - 1]))).join('; ') + '.',
+    };
+    const v3 = { isChart: s.view === 'chart', isCompare: s.view === 'compare', onChart: () => this.setState({ view: 'chart' }), onCompare: () => this.setState({ view: 'compare', hover: null }) };
+    const cards = keys.map((k) => {
+      const c = calc[k], list = p.plans[k], on = s.pick === k, last = list[list.length - 1];
+      return {
+        name: names[k], color: colors[k], tint: tints[k], on: on, edge: on ? '#0E2B22' : '#E2D9CA', ring: on ? '0 0 0 1px #0E2B22' : 'none',
+        go: () => { this.setPick(k); this.setState({ step: 4 }); this.scrollTo('s4'); },
+        take: this.money(c.tot.take), pill: pill(c), range: this.num(c.first) + ' to ' + this.num(c.end) + ' members', nw: 'about ' + this.num(c.tot.nw) + ' new members to sign',
+        ms: list.map((m, j) => ({ f: this.fld('ms-' + k + '-' + j, m.n, (v) => this.setMs(k, j, { n: Math.max(0, Math.round(v)) }), { label: names[k] + ' plan, members' }), m: m.m, onMonth: (e) => this.setMs(k, j, { m: e.target.value }), remove: () => this.rmMs(k, j), mAria: names[k] + ' plan, by which month' })),
+        none: !list.length, add: () => this.addMs(k), canAdd: list.length < 6 && (!last || last.m < '2028-12'),
+        isSet: !!p.set[k], stamp: p.set[k] ? p.stamp[k] : 'Starting numbers', reset: () => this.resetMs(k),
+      };
+    });
+    const cmpDef = [
+      ['Members at the end', (c) => c.end, (v) => this.num(v), 0],
+      ['New members to sign', (c) => c.tot.nw, (v) => 'about ' + this.num(v), 0],
+      ['Revenue', (c) => c.tot.revenue, (v) => this.money(v), 1],
+      ['Costs', (c) => c.tot.costs, (v) => this.money(v), 1],
+      ['Profit', (c) => c.tot.profit, (v) => this.money(v), 1],
+      ['Owner’s share', (c) => c.tot.take, (v) => this.money(v), 1],
+    ];
+    const cmp = {
+      heads: keys.map((k) => ({ name: names[k], color: colors[k], tint: tints[k] })), pills: keys.map((k) => pill(ec[k])), target: this.money(tgt),
+      rows: cmpDef.map((d, ri) => ({
+        label: d[0], strong: ri === 5 ? 600 : 400, bg: ri === 5 ? '#FBF8F2' : '#FFFFFF', size: ri === 5 ? '17px' : '14px',
+        cells: keys.map((k, j) => { const v = d[1](ec[k]), df = v - d[1](ec.floor), same = Math.abs(df) < 0.5; return { val: d[2](v), sub: j === 0 ? 'the baseline' : same ? 'same as Floor' : (d[3] ? this.signed(df) : (df > 0 ? '+' : '−') + this.num(Math.abs(df))) + ' vs Floor', subFg: j === 0 || same ? '#5C7367' : '#2E4439' }; }),
+      })),
+    };
+    const wv = wi || { price: p.price, renew: p.renew, end: this.lastN(p, s.pick) }, nd2 = wi ? this.need(eff) : nd;
+    const res = (label, a, b, f, mny) => ({ label: label, was: f(a), now: f(b), diff: Math.abs(b - a) >= 0.5, same: Math.abs(b - a) < 0.5, delta: mny ? this.signed(b - a) : (b > a ? '+' : '−') + this.num(Math.abs(b - a)) });
+    const wif = {
+      open: !!wi, closed: !wi, toggle: () => this.toggleWi(), plan: names[s.pick],
+      price: wv.price, renew: wv.renew, end: wv.end, priceText: this.money(wv.price), renewText: wv.renew + '%', endText: this.num(wv.end) + ' members',
+      pStep: p.price >= 10000 ? 250 : p.price >= 2000 ? 100 : 25, pMin: Math.floor(p.price * 0.5 / 250) * 250, pMax: Math.ceil(p.price * 1.75 / 250) * 250, eMax: Math.max(200, Math.ceil(this.lastN(p, s.pick) * 2 / 10) * 10),
+      onPrice: (e) => this.setWi({ price: Number(e.target.value) }), onRenew: (e) => this.setWi({ renew: Number(e.target.value) }), onEnd: (e) => this.setWi({ end: Number(e.target.value) }),
+      res: [
+        res('Owner’s share', calc[s.pick].tot.take, ec[s.pick].tot.take, (v) => this.money(v), true),
+        res('New members to sign', calc[s.pick].tot.nw, ec[s.pick].tot.nw, (v) => 'about ' + this.num(v), false),
+        res('Members it takes to hit the target', nd.members || 0, nd2.members || 0, (v) => this.num(v), false),
+      ],
+      pill: pill(ec[s.pick]), changed: wiCh, same: !wiCh, keep: () => this.keepWi(), reset: () => this.setState({ whatIf: this.freshWi() }),
+    };
+
+    /* step 4: the table. Rows close by group, months close into quarters. */
+    const cm = this.colsNow(), yearOnly = cm.mode === 'year';
+    const qs = [];
+    months.forEach((k, i) => {
+      const id = k.slice(0, 4) + '-Q' + (Math.floor((Number(k.slice(5, 7)) - 1) / 3) + 1);
+      let g = qs[qs.length - 1];
+      if (!g || g.id !== id) { g = { id: id, label: 'Q' + id.slice(-1) + (sameYear ? '' : ' ’' + id.slice(2, 4)), idx: [] }; qs.push(g); }
+      g.idx.push(i);
+    });
+    const colsV = [], head1 = [];
+    let qOpen = 0, qShut = 0;
+    if (!yearOnly) qs.forEach((g) => {
+      const closed = cm.closed[g.id] != null ? cm.closed[g.id] : cm.mode === 'quarters';
+      const a = months[g.idx[0]], b = months[g.idx[g.idx.length - 1]], full = 'Q' + g.id.slice(-1) + ' ' + a.slice(0, 4);
+      if (closed) { qShut++; colsV.push({ kind: 'q', label: g.idx.length > 1 ? this.mon(a) + '–' + this.mon(b) : this.mon(a), idx: g.idx, name: full }); }
+      else { qOpen++; g.idx.forEach((i) => colsV.push({ kind: 'm', label: this.mon(months[i]), idx: [i], name: this.ml(months[i]) })); }
+      head1.push({ label: g.label, span: 'span ' + (closed ? 1 : g.idx.length), open: !closed, rot: closed ? '0deg' : '90deg', toggle: () => this.toggleQ(g.id, !closed), tip: closed ? 'Open ' + full + ' to see its months' : 'Close ' + full + ' into one total' });
+    });
+    const wholeYear = n === 12 && sameYear;
+    colsV.push({ kind: 't', label: wholeYear ? 'The year' : 'Total', idx: months.map((_, i) => i), name: wholeYear ? 'the year' : 'the whole plan' });
+    const gridCols = ['212px'].concat(colsV.map((c) => (c.kind === 'm' ? 'minmax(64px, 1fr)' : 'minmax(88px, 1.3fr)'))).join(' ');
+    const minW = 212 + colsV.reduce((a, c) => a + (c.kind === 'm' ? 64 : 88), 0);
+    const R = pk.rows, cg = s.closedG, defs = [], T = pk.tot;
+    const add = (key, label, vs, o) => { defs.push(Object.assign({ key: key, label: label, vals: vs }, o || {})); };
+    const revLines = p.lines.filter((l) => l.side === 'revenue');
+    const IC = { mem: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c0-2.8 2.5-5 5.5-5s5.5 2.2 5.5 5M16 11a2.6 2.6 0 1 0 0-5.2M17 14.2c2.1.5 3.5 2.3 3.5 4.3', inn: 'M12 4v10m-4-4 4 4 4-4M5 19h14', out: 'M12 14V4m-4 4 4-4 4 4M5 19h14' };
+    const TN = {
+      mem: { band: '#F3EEE4', guide: '#D8CDBC', chipBg: '#E2D9CA', chipFg: '#40564B', bar: 'transparent' },
+      inn: { band: '#E3F1EA', guide: '#8CC3A9', chipBg: '#C6E2D3', chipFg: '#1F4A39', bar: '#CBE5D8' },
+      out: { band: '#EDE6DA', guide: '#CFC4B1', chipBg: '#DDD3C2', chipFg: '#4A4335', bar: '#E4DACA' },
+    };
+    add('members', 'Members', R.map((r) => r.members), { group: 'members', tone: 'mem', fmt: 'people', end: true, hint: 'at month end' });
+    if (!cg.members) {
+      add('nw', 'New members to sign', R.map((r) => r.nw), { child: true, tone: 'mem', fmt: 'one', href: '#a-renew', flash: 'a-renew' });
+      add('leaving', 'Members who leave', R.map((r) => r.leaving), { child: true, tone: 'mem', fmt: 'one', href: '#a-renew', flash: 'a-renew' });
+    }
+    add('revenue', 'Revenue', R.map((r) => r.revenue), { group: 'revenue', tone: 'inn', hint: 'money in' });
+    if (!cg.revenue) {
+      add('dues', 'Membership dues', R.map((r) => r.lines.dues), { child: true, tone: 'inn', share: T.revenue, href: '#a-price', flash: 'a-price' });
+      revLines.forEach((l) => add('l-' + l.key, l.name, R.map((r) => r.lines[l.key]), { child: true, tone: 'inn', share: T.revenue, line: l, href: '#a-l-' + l.key, flash: 'a-l-' + l.key }));
+    }
+    add('costs', 'Costs', R.map((r) => r.costs), { group: 'costs', tone: 'out', hint: 'money out' });
+    if (!cg.costs) costLines.forEach((l) => add('l-' + l.key, l.name, R.map((r) => r.lines[l.key]), { child: true, tone: 'out', share: T.costs, line: l, href: '#a-l-' + l.key, flash: 'a-l-' + l.key }));
+    add('profit', 'Profit', R.map((r) => r.profit), { strong: true, loss: true, kind: 'profit', hint: 'what’s left' });
+    add('take', 'Owner’s share', R.map((r) => r.take), { strong: true, loss: true, kind: 'take', hint: p.share + '% of the profit' });
+    add('target', 'Target', R.map((r) => r.target), { dim: true });
+    add('diff', 'Over or short', R.map((r) => r.take - r.target), { diff: true });
+    const fm = (d, v) => (d.fmt === 'people' ? this.num(v) : d.fmt === 'one' ? this.one(v) : d.diff ? (Math.abs(v) < 0.5 ? '$0' : this.signed(v)) : this.money(v));
+    const ex = s.explain;
+    const trows = defs.map((d) => {
+      const isG = !!d.group, open = isG && !cg[d.group], band = isG || !!d.strong, tn = d.tone ? TN[d.tone] : null, dark = d.kind === 'take';
+      const bg = isG ? tn.band : dark ? '#0E2B22' : d.kind === 'profit' ? (T.profit < -0.5 ? '#F7EDEB' : '#D5EADF') : '#FFFFFF';
+      let exo = null;
+      const cells = colsV.map((c, ci) => {
+        const v = d.end ? d.vals[c.idx[c.idx.length - 1]] : c.idx.reduce((a, i) => a + d.vals[i], 0);
+        const text = fm(d, v), sel = !!ex && ex.row === d.key && ex.col === ci;
+        if (sel) exo = this.why(d, c, text, { p: p, R: R, start: pk.start, plan: names[s.pick], costCount: costLines.length });
+        let fg = dark ? '#F3EFE6' : '#0E2B22', cbg = c.kind === 't' ? (dark ? 'rgba(255,255,255,.10)' : 'rgba(14,43,34,.045)') : 'transparent';
+        if (d.diff) { fg = v < -0.5 ? '#5E5220' : v > 0.5 ? '#1F4A39' : '#5C7367'; cbg = v < -0.5 ? '#FBF1D0' : v > 0.5 ? '#DDEFE6' : cbg; }
+        else if (d.loss && v < -0.5) fg = dark ? '#F2B8AE' : '#93413A';
+        else if (!dark && (d.dim || Math.abs(v) < 0.05)) fg = '#5C7367';
+        const share = c.kind === 't' && d.child && d.share > 0 && v > 0 ? v / d.share * 100 : 0;
+        return {
+          text: text, fg: fg, w: band || c.kind === 't' || d.diff ? 600 : 400, bg: cbg, edge: c.kind === 'm' ? 'transparent' : dark ? 'rgba(255,255,255,.2)' : '#E8E0D3',
+          ring: sel ? 'inset 0 0 0 2px ' + (dark ? '#F3EFE6' : '#0E2B22') : '', btnBg: dark ? 'transparent' : '', sel: sel, show: () => this.toggleExplain(d.key, ci),
+          aria: d.label + ', ' + c.name + ': ' + text + '. How it was worked out.', hasBar: share > 0.5, bar: Math.min(100, share).toFixed(1) + '%', barBg: tn ? tn.bar : 'transparent',
+        };
+      });
+      const exv = exo ? Object.assign(exo, { hasLink: !!exo.link, jump: () => this.jump(exo.flash, exo.step), close: () => this.setState({ explain: null }) }) : { title: '', value: '', body: '', link: '', href: '#s5', hasLink: false, jump: () => {}, close: () => {} };
+      return {
+        label: d.label, hint: d.hint || '', isGroup: isG, isLink: !!d.child, isPlain: !isG && !d.child, open: open, rot: open ? '90deg' : '0deg', toggle: () => this.toggleG(d.group),
+        href: d.href || '#s5', jump: () => this.jump(d.flash || '', 5), tip: 'See what drives ' + d.label.toLowerCase(), bg: bg, pad: d.child ? '34px' : isG ? '6px' : '14px', h: band ? '38px' : '34px',
+        guide: d.child && tn ? 'inset 3px 0 0 ' + tn.guide : 'none', icon: isG ? IC[d.tone] : '', chipBg: isG ? tn.chipBg : 'transparent', chipFg: isG ? tn.chipFg : '#0E2B22',
+        rule: dark ? '#0E2B22' : '#F4EDE2', edgeR: dark ? '#0E2B22' : band ? 'transparent' : '#F0E9DD', w: d.strong ? 600 : 400, fg: dark ? '#F3EFE6' : d.dim ? '#5C7367' : '#0E2B22', hintFg: dark ? '#9DBDAE' : '#40564B',
+        cells: cells, explaining: !!exo, ex: exv,
+      };
+    });
+    const mxv = Math.max.apply(null, R.map((r) => Math.max(r.revenue, r.costs)).concat([1])), HH = 36;
+    const spark = colsV.map((c) => {
+      const k = c.idx.length, rv = c.idx.reduce((a, i) => a + R[i].revenue, 0) / k, cs = c.idx.reduce((a, i) => a + R[i].costs, 0) / k;
+      return { c: (Math.min(cs, rv) / mxv * HH).toFixed(1) + 'px', p: (Math.max(0, rv - cs) / mxv * HH).toFixed(1) + 'px', l: (Math.max(0, cs - rv) / mxv * HH).toFixed(1) + 'px', bg: c.kind === 't' ? '#F6F1E8' : 'transparent', edge: c.kind === 'm' ? 'transparent' : '#E8E0D3', tip: c.name + ': revenue ' + this.money(rv * k) + ', costs ' + this.money(cs * k) };
+    });
+    const allShut = !!(cg.members && cg.revenue && cg.costs);
+    const tbl = {
+      title: 'The ' + names[s.pick] + ' plan, line by line', color: colors[s.pick], cols: gridCols, minW: minW + 'px', hasHead1: !yearOnly, head1: head1, rows: trows, spark: spark,
+      head2: colsV.map((c) => ({ label: c.label, bg: c.kind === 't' ? '#F6F1E8' : 'transparent', edge: c.kind === 'm' ? 'transparent' : '#E8E0D3' })),
+      isM: !yearOnly && qShut === 0, isQ: !yearOnly && qOpen === 0, isY: yearOnly, onM: () => this.setCols('months'), onQ: () => this.setCols('quarters'), onY: () => this.setCols('year'),
+      allShut: allShut, someOpen: !allShut, closeAll: () => this.allG(true), openAll: () => this.allG(false),
+    };
+    /* where each dollar of revenue goes, for the plan shown */
+    const lineTot = {}; costLines.forEach((l) => { lineTot[l.key] = R.reduce((a, r) => a + r.lines[l.key], 0); });
+    const baseS = Math.max(T.revenue, T.costs, 1), made = T.profit > 0.5, ct = (v) => Math.round(v / Math.max(T.revenue, 1) * 100);
+    const bigL = costLines.filter((l) => lineTot[l.key] / baseS >= 0.02).sort((a, b) => lineTot[b.key] - lineTot[a.key]);
+    const smallL = costLines.filter((l) => lineTot[l.key] / baseS < 0.02 && lineTot[l.key] > 0.5), otherV = smallL.reduce((a, l) => a + lineTot[l.key], 0);
+    const sgs = bigL.map((l) => ({ label: l.name, v: lineTot[l.key], kind: 'out' }));
+    if (otherV > 0.5) sgs.push({ label: smallL.length === 1 ? smallL[0].name : 'Other costs (' + smallL.length + ' lines)', v: otherV, kind: 'out' });
+    if (made) { sgs.push({ label: 'Owner’s share', v: T.take, kind: 'take' }); if (T.profit - T.take > 0.5) sgs.push({ label: 'The rest of the profit', v: T.profit - T.take, kind: 'rest' }); }
+    const SK = { out: ['#D6CBB8', '#0E2B22', 'inset 0 0 0 1px #C3B7A2'], take: ['#0E2B22', '#F3EFE6', 'none'], rest: ['#7CC6A6', '#0E2B22', 'inset 0 0 0 1px #5FAE8C'] };
+    const cOut = ct(T.costs), cTake = made ? ct(T.take) : 0;
+    const split = {
+      ok: made, loss: !made, cOut: cOut + '¢', cTake: cTake + '¢', cRest: Math.max(0, 100 - cOut - cTake) + '¢',
+      lossText: 'Costs are ' + this.money(T.costs - T.revenue) + ' more than revenue on this plan, so there is no profit to share.',
+      segs: sgs.map((x) => { const w = x.v / baseS * 100; return { g: Math.max(0.3, w).toFixed(2), bg: SK[x.kind][0], fg: SK[x.kind][1], edge: SK[x.kind][2], px: w >= 6 ? '9px' : '0px', top: w >= 12 ? x.label : '', val: w >= 6 ? this.short(x.v) : '', tip: x.label + ': ' + this.money(x.v) + ' (' + ct(x.v) + '¢ of each dollar of revenue)' }; }),
+      legend: sgs.map((x) => ({ bg: SK[x.kind][0], edge: SK[x.kind][2], label: x.label, val: this.money(x.v), cents: ct(x.v) + '¢' })),
+      aria: 'How the ' + names[s.pick] + ' plan’s revenue of ' + this.money(T.revenue) + ' splits: ' + sgs.map((x) => x.label + ' ' + this.money(x.v)).join('; ') + '.',
+    };
+
+    /* step 5: every assumption, on one grid */
+    const D = this.def();
+    const SRC = { price: 'Starts from what members on record pay a year, on average', renew: 'Starts from the members’ records over the last twelve months', refunds: 'Starts from no refunds on the books', overPct: 'A line more than this over is flagged', overMin: 'Smaller differences aren’t flagged' };
+    const rowMv = (id) => { const on = !!s.last && s.last.row === id; return { mv: on, mvText: on ? s.last.text : '', canUndo: on && !!s.last.prev, undo: () => this.undo(), cls: s.flash === id ? 'fl' : '' }; };
+    const setRow = (k, label, help, o, note) => {
+      const show = (v) => (o.pre || '') + this.num(v) + (o.suf || '');
+      return Object.assign(rowMv('a-' + k), {
+        id: 'a-' + k, label: label, help: help,
+        f: this.fld(k, p[k], (v) => this.setK(k, o.suf ? Math.min(100, Math.max(0, v)) : Math.max(0, v), 's5', note), { pre: o.pre, suf: o.suf, label: label }),
+        from: p.set[k] ? p.stamp[k] + ', started at ' + show(D[k]) : SRC[k], fromFg: p.set[k] ? '#2F5D7C' : '#5C7367', isSet: !!p.set[k], reset: () => this.resetK(k, 's5'),
+      });
+    };
+    const basics = [
+      setRow('price', 'What a member pays a year', 'The yearly price of one membership.', { pre: '$' }),
+      setRow('renew', 'Members who renew', 'Of the members due to renew, how many stay.', { suf: '%' }),
+      setRow('refunds', 'Refunds', 'How much of the dues gets refunded.', { suf: '%' }),
+    ];
+    const flagNote = 'This only changes what Plan vs actual flags. The plans did not move.';
+    const flags = [
+      setRow('overPct', 'Flag a line that runs over by more than', 'Plan vs actual marks a line once it is this far over.', { suf: '%' }, flagNote),
+      setRow('overMin', 'and by at least', 'So small lines do not raise a flag over a few dollars.', { pre: '$' }, flagNote),
+    ];
+    const a5 = { target: this.money(p.target), share: p.share + '%' };
+    const BK = { fixed: 'Fixed', member: 'A member', new: 'A new member' }, UN = { fixed: 'a month', member: 'a member a month', new: 'each new member' };
+    const firstRev = p.lines.findIndex((l) => l.side === 'revenue'), firstCost = p.lines.findIndex((l) => l.side === 'cost');
+    const lineRows = p.lines.map((l, li) => { const pctNow = costsNow > 0 ? l.avg / costsNow * 100 : 0; return Object.assign(rowMv('a-l-' + l.key), {
+      id: 'a-l-' + l.key, name: l.name, avg: this.money(l.avg), revHead: li === firstRev, costHead: li === firstCost,
+      sub: l.side === 'cost' ? (l.avg > 0 ? (pctNow < 1 ? 'under 1%' : Math.round(pctNow) + '%') + ' of today’s costs' : 'nothing spent today') : (l.avg > 0 ? 'on the books today' : 'nothing on the books yet'),
+      hasBar: l.side === 'cost' && l.avg > 0, bar: Math.max(2, pctNow).toFixed(1) + '%',
+      segs: ['fixed', 'member', 'new'].map((b) => ({ label: BK[b], on: l.bucket === b, show: !(l.side === 'revenue' && b === 'new'), pick: () => this.setLine(l.key, { bucket: b }) })),
+      f: this.fld('ln-' + l.key, l.amount, (v) => this.setLine(l.key, { amount: Math.max(0, v) }), { pre: '$', label: l.name + ', amount', dp: 2 }),
+      unit: UN[l.bucket], from: l.set ? 'Set by you, just now' : l.bucket === 'fixed' ? 'today’s pace (' + lookTxt + ')' : l.bucket === 'member' ? 'today’s pace over ' + this.num(p.membersNow) + ' members' : 'today’s pace over new members',
+      fromFg: l.set ? '#2F5D7C' : '#5C7367', isSet: !!l.set, reset: () => this.resetLine(l.key),
+    }); });
+    const stepRows = p.steps.map((x, i) => ({
+      on: !!x.on, onOn: (e) => this.setList('steps', i, { on: !!e.target.checked }), line: x.line, onLine: (e) => this.setList('steps', i, { line: e.target.value }), remove: () => this.rmList('steps', i),
+      name: this.fldT('st-n-' + i, x.label, (v) => this.setList('steps', i, { label: v }), 'What it is', 'A second hire'),
+      amt: this.fld('st-a-' + i, x.amount, (v) => this.setList('steps', i, { amount: Math.max(0, v) }), { pre: '$', label: 'Amount a month' }),
+      at: this.fld('st-m-' + i, x.at, (v) => this.setList('steps', i, { at: Math.max(0, Math.round(v)) }), { label: 'Starts at how many members' }),
+    }));
+    const onceRows = p.once.map((x, i) => ({
+      on: !!x.on, onOn: (e) => this.setList('once', i, { on: !!e.target.checked }), line: x.line, onLine: (e) => this.setList('once', i, { line: e.target.value }), remove: () => this.rmList('once', i),
+      name: this.fldT('on-n-' + i, x.label, (v) => this.setList('once', i, { label: v }), 'What it is', 'The summer retreat'),
+      amt: this.fld('on-a-' + i, x.amount, (v) => this.setList('once', i, { amount: Math.max(0, v) }), { pre: '$', label: 'Amount' }),
+      m: x.m, onMonth: (e) => this.setList('once', i, { m: e.target.value }),
+    }));
+    const lists = {
+      steps: stepRows, noSteps: !stepRows.length, addStep: () => this.addList('steps'), mvSteps: rowMv('steps'),
+      once: onceRows, noOnce: !onceRows.length, addOnce: () => this.addList('once'), mvOnce: rowMv('once'),
+    };
+
+    /* step 6: lock a plan as the budget */
+    const lw = s.lockWhich || s.pick, lkDefault = names[lw] + ' plan, ' + periodLabel;
+    const lock = {
+      has: !!s.locked, none: !s.locked, label: s.locked ? s.locked.label : '',
+      opts: keys.map((k) => { const on = lw === k; return { name: names[k], color: colors[k], take: this.money(calc[k].tot.take), pill: pill(calc[k]), on: on, bg: on ? tints[k] : '#FFFFFF', edge: on ? '#0E2B22' : '#CFC4B1', ring: on ? '0 0 0 1px #0E2B22' : 'none', dot: on ? '#0E2B22' : '#FFFFFF', pick: () => this.setState({ lockWhich: k, confirm: false }) }; }),
+      name: this.fldT('lockname', s.lockName, (v) => this.setState({ lockName: v, drafts: {} }), 'What to call it', lkDefault),
+      btn: 'Lock the ' + names[lw] + ' plan', asking: !!s.confirm, idle: !s.confirm, ask: () => this.setState({ confirm: true }),
+      sum: 'The ' + names[lw] + ' plan as it stands now: ' + n + ' months, ' + lineCount + ' lines, Owner’s share ' + this.money(calc[lw].tot.take) + '.',
+      go: () => { const st = this.S(); this.setState({ locked: { label: (st.drafts.lockname != null ? st.drafts.lockname.trim() : st.lockName) || lkDefault, plan: lw }, confirm: false, drafts: {} }); },
+      cancel: () => this.setState({ confirm: false }), clear: () => this.setState({ locked: null, confirm: false }),
+    };
+
+    return {
+      periodLabel: periodLabel, monthsText: n === 1 ? 'one month' : n + ' months', startVal: p.start, endVal: p.end,
+      onStart: (e) => this.setPeriod(e.target.value, this.S().plan.end), onEnd: (e) => this.setPeriod(this.S().plan.start, e.target.value),
+      saveText: s.last ? 'Saved just now' : 'All changes saved',
+      rail: rail, picks: picks, at1: at(1), at2: at(2), at3: at(3), at4: at(4), at5: at(5), at6: at(6), go2: go(2), go3: go(3), go5: go(5), go6: go(6),
+      lookLabel: lookLabel, s1: s1, look: look, f2: f2, n2: n2, bar2: bar2, mv2: mv('s2'),
+      v3: v3, chart: chart, cards: cards, cmp: cmp, wif: wif, mv3: mv('s3'),
+      tbl: tbl, split: split, basics: basics, flags: flags, a5: a5, lineRows: lineRows, lists: lists, lock: lock,
+    };
+  }
+}
+</script>
+</body>
+</html>
