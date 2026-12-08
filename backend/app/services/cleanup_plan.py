@@ -668,6 +668,12 @@ def roll(proj: dict, grain: str) -> dict:
     out_rows = [{**{f: (_r(v) if isinstance(v, float) else v) for f, v in rows[g].items()}, "label": lab(g),
                  "new": round(rows[g]["new"], 1), "leaving": round(rows[g]["leaving"], 1),
                  "over_short": _r(rows[g]["take"] - rows[g]["target"])} for g in order]
+    if grain == "month":
+        # the take added up from the plan's first month (the chart's share measure), from the unrounded months
+        so_far = 0.0
+        for row, g in zip(out_rows, order):
+            so_far += rows[g]["take"]
+            row["take_to_date"] = _r(so_far)
     lines = {x: [_r(sum(v[i] for i in idx[g])) for g in order] for x, v in proj["by_line"].items()}
     return {"rows": out_rows, "lines": lines}
 

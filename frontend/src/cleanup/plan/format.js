@@ -11,16 +11,7 @@ export const num = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
 export const dec1 = (n) => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString("en-US");
 export const pct = (n) => `${(Math.round((Number(n) || 0) * 10) / 10).toLocaleString("en-US")}%`;
 
-/* Month keys ("2027-01"): n months on, and every month from a to b. */
-export const addMonths = (k, n) => {
-  const y = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)) - 1 + n;
-  return `${y + Math.floor(m / 12)}-${String(((m % 12) + 12) % 12 + 1).padStart(2, "0")}`;
-};
-export const monthRange = (a, b) => {
-  const out = [];
-  for (let k = a; k <= b && out.length < 240; k = addMonths(k, 1)) out.push(k);
-  return out;
-};
+export { addMonths, monthRange } from "./months.js";
 
 /* "Set by Connor, Dec 4": who changed a setting and when. */
 export const stampOf = (st) => (st ? `Set by ${st.by}${st.at ? `, ${dayLabel(st.at.slice(0, 10))}` : ""}` : "");
