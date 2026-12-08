@@ -1564,6 +1564,55 @@ while building.
 
 ### Phase 6
 
+- **Commit:** the squash of PR #64 on `main`.
+- **What changed:** Step 2 (`plan/Need.jsx`) is §6.2: the answer as a band with the member count large, the
+  members bar from `floor.bar` with its marker and legend, three tinted facts, and the partner note with an info
+  icon. Step 4 gains `plan/DollarBar.jsx` ("Where each dollar goes", from `plans[].split`) and the bars over the
+  months. Step 5's lines print "{share_today}% of today's costs" with a thin share bar under today's amount.
+  Backend, additive, in `cleanup_plan.py`: `plans[].split`, `lines[].share_today`, `floor.bar` and
+  `partner.with_owner` (`floor.short_at_floor` and `pct_of_target` came in Phases 3 and 1). Step 1's sum tiles were
+  drawn in Phase 4.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, at windows 1680, 1440 and 1280):
+  - Step 1 reads as a sum: Money in $100,000, minus Money out $44,000, equals What's left $56,000, then the
+    owner's share over a year, with the two bars on one scale (the Money out bar is 44% of the Money in bar).
+  - The members bar: `floor.bar` is `{ today: 60, gain: 30, gap: 20, spare: 0 }` and the page draws "60", "+30",
+    "20" with the legend "60 members today", "+30 on the Floor plan", "20 still to find", the marker at "It takes
+    110". With the target at $600,000 the server sends `{ today: 60, gain: 17, gap: 0, spare: 13 }`, it takes 77,
+    and "13 to spare on the Floor plan" replaces "still to find"; the Floor fact reads "That gets Owner to the
+    number."
+  - The dollar bar: 29¢, 42¢ and 29¢, which add to 100 and equal `split.costs_cents`, `take_cents` and
+    `rest_cents`; every part's amount and cents on the page equals `split.parts`. With Staff and contractors
+    raised to $150,000 a month: "Costs are $276,000 more than revenue on this plan, so there is no profit to
+    share." and the bar holds only cost parts (`split.loss` true, `over` 276000). Undo brings the split back.
+  - The year column's data bars and step 5's share bars put Staff and contractors (48% of today's costs) and
+    Event costs (32%) ahead at a glance.
+  - Greyscale copies of steps 2 and 4 still read: the three segments of the members bar differ in tone and the
+    one still to find is hatched; the dollar bar's dark share sits between the lighter costs and rest, and every
+    part carries its name or its legend.
+  - The floor's shortfall and the partner's total come from the server: no `partner.rate +` and no
+    `f.target -` left in `plan/`.
+  - `pytest tests/test_books_cleanup_plan.py`: 33 passed (three new cases: the cents add to 100, a losing plan
+    has `loss` and no take part, `bar` with spare and no gap, and each cost line's share). 32 node tests pass.
+    C1, C2, C4, C5, C6: 0. C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase6-{1680,1440,1280}-step{1,2,4,5}.png`,
+  `phase6-1440-step2-to-spare.png`, `phase6-1440-step4-loss.png`, `phase6-1440-step{2,4}-greyscale.png`.
+- **Decided while building:**
+  - **Cents round halves up**, as a browser's rounding does and as the prototype's did. Python's own `round`
+    sends 50.5 to 50. When rounding would push the three past 100 (50.5¢ of costs and 49.5¢ of share), the
+    share gives up the cent, so the three always add to 100.
+  - **A cost part is "at least 2% of the larger of revenue and costs"; smaller lines that cost anything fold into
+    one part.** A line that costs nothing over the period is not a part at all.
+  - **The server labels the share part "The owner's share"** because `summarize` does not know the owner's name;
+    the page prints "{owner}'s share" from `kind: "take"`. The other labels print as sent.
+  - **On a plan that loses money a part's cents can pass 100** (a line that costs more than all the revenue). They
+    are still that part's whole cents of each revenue dollar, which is the point the red sentence makes.
+  - **The Today fact keeps the prototype's sentence** ("What {owner} would take home if nothing changed, at the
+    plan's price."), which §6.2 does not list. It is true of `at_today`, which is worked at the plan's price.
+  - **"It takes N" hugs the bar's end** when the marker is in the last tenth or the first twelfth, so the label
+    never runs off either side.
+  - **The bars over the months divide a folded column by its months** (`months` from the grain's row), so a
+    quarter's bar is a month's worth and compares with the months beside it.
+
 ### Phase 7
 
 ### Phase 8

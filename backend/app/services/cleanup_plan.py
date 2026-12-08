@@ -491,6 +491,11 @@ class Plan:
                             "default": {b: _r(v) for b, v in per.items()}, "set": bool(sv),
                             "stamp": self.stamps.get(f"lines/{x}") if sv else None, "flag": flag,
                             "uncertain": x.startswith(("Uncategorized", "Not yet"))})
+        # a cost line's average as a percent of today's costs, one decimal (step 5's share bars); None for revenue
+        today_costs = sum(self._avg("costs", x) for x in self.bk.COSTS)
+        for l in out:
+            l["share_today"] = (None if l["side"] != "cost"
+                                else round(l["avg"] / today_costs * 100, 1) if today_costs > 0 else 0.0)
         self.lines = out
 
     # ---- members, month by month
@@ -604,6 +609,13 @@ class Plan:
                 "floor_members": floor_members, "at_floor": at, "price_needed": price_needed,
                 # the target less the take at the floor's members, never below zero
                 "short_at_floor": _r(max(0.0, self.target - at["take"])),
+                # the members bar, in whole members: today's, what the Floor plan adds, what is still to find, and
+                # what the Floor plan has to spare once it passes the need
+                "bar": None if need is None else {
+                    "today": self.members_now,
+                    "gain": max(0, min(floor_members, need) - self.members_now),
+                    "gap": max(0, need - max(floor_members, self.members_now)),
+                    "spare": max(0, floor_members - max(need, self.members_now))},
                 "at_today": self.year_at(self.members_now), "members_now": self.members_now,
                 # what each member adds to the year's profit, and what the year costs before the first one
                 "per_member": _r(one["profit"] - zero["profit"]), "base": _r(-zero["profit"])}
@@ -660,6 +672,33 @@ def roll(proj: dict, grain: str) -> dict:
     return {"rows": out_rows, "lines": lines}
 
 
+def split(tot: dict, line_totals: dict, cost_lines: list[str]) -> dict:
+    """Where each dollar of a plan's revenue goes: the cost lines worth showing, then the owner's share and the rest of
+    the profit. Cents are whole cents of each revenue dollar, and with a profit the three always add to 100."""
+    rev, costs, profit, take = tot["revenue"], tot["costs"], tot["profit"], tot["take"]
+    base = max(rev, costs)
+    cents = lambda v: int(v / rev * 100 + 0.5) if rev > 0 and v > 0 else 0     # halves round up, as the page's do
+    amounts = [(x, line_totals.get(x, 0.0)) for x in cost_lines]
+    big = sorted(((x, v) for x, v in amounts if base > 0 and v / base >= 0.02), key=lambda t: -t[1])
+    small = [(x, v) for x, v in amounts if v > 0.5 and not (base > 0 and v / base >= 0.02)]
+    parts = [{"label": x, "kind": "cost", "amount": _r(v), "cents": cents(v)} for x, v in big]
+    if small:
+        v = sum(v for _, v in small)
+        parts.append({"label": small[0][0] if len(small) == 1 else f"Other costs ({len(small)} lines)",
+                      "kind": "cost", "amount": _r(v), "cents": cents(v)})
+    if profit <= 0.5:
+        return {"costs_cents": cents(costs), "take_cents": 0, "rest_cents": 0, "loss": True,
+                "over": _r(max(0.0, costs - rev)), "parts": parts}
+    costs_cents = min(100, cents(costs))
+    take_cents = max(0, min(cents(take), 100 - costs_cents))
+    rest_cents = 100 - costs_cents - take_cents
+    parts.append({"label": "The owner's share", "kind": "take", "amount": _r(take), "cents": take_cents})
+    if profit - take > 0.5:
+        parts.append({"label": "The rest of the profit", "kind": "rest", "amount": _r(profit - take), "cents": rest_cents})
+    return {"costs_cents": costs_cents, "take_cents": take_cents, "rest_cents": rest_cents, "loss": False,
+            "over": 0.0, "parts": parts}
+
+
 def summarize(plan: Plan, p: str, name: str) -> dict:
     proj = plan.project(p)
     rows = proj["rows"]
@@ -668,6 +707,7 @@ def summarize(plan: Plan, p: str, name: str) -> dict:
     tot["leaving"] = round(sum(r["leaving"] for r in rows), 1)
     tot["over_short"] = _r(sum(r["take"] - r["target"] for r in rows))
     months = len(rows)
+    line_totals = {x: _r(sum(v)) for x, v in proj["by_line"].items()}
     saved = (plan.saved.get("plans") or {}).get(p)
     return {"key": p, "label": name, "milestones": plan.milestones(p), "set": saved is not None,
             "stamp": plan.stamps.get(f"plans/{p}") if saved is not None else None,
@@ -680,7 +720,9 @@ def summarize(plan: Plan, p: str, name: str) -> dict:
             "a_year": {f: _r(tot[f] * 12 / months) for f in ("revenue", "costs", "profit", "take")} if months else None,
             "rev_lines": proj["rev_lines"], "cost_lines": proj["cost_lines"],
             # each line summed over the period (the table's last column)
-            "line_totals": {x: _r(sum(v)) for x, v in proj["by_line"].items()},
+            "line_totals": line_totals,
+            # where each dollar of revenue goes (step 4's dollar bar)
+            "split": split(tot, line_totals, proj["cost_lines"]),
             "grains": {g: roll(proj, g) for g in ("month", "quarter", "year")}}
 
 
@@ -709,7 +751,7 @@ def build(bk, block: dict, saved: dict | None, qb: dict, today: dt.date, owner: 
         "steps": plan.steps, "once": plan.once,
         "floor": plan.floor(floor_members),
         "plans": plans,
-        "partner": ({"name": partner["person"], "rate": _r(rate),
+        "partner": ({"name": partner["person"], "rate": _r(rate), "with_owner": _r(rate + plan.share * 100),
                      "over": rate + plan.share * 100 > 100.005} if partner else None),
         "locked": ({k: locked.get(k) for k in ("plan", "label", "at", "by", "start", "end")} if locked else None),
     }
