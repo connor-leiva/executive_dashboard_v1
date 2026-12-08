@@ -226,6 +226,54 @@ def test_what_the_floor_is_short_by_never_goes_below_zero():
     assert plan({**SAVED, "target": 50_000}).floor(90)["short_at_floor"] == 0.0
 
 
+def test_where_each_dollar_goes_and_the_three_cents_add_to_100():
+    s = cp.summarize(plan({**SAVED, "target": 60_000}), "floor", "Floor")
+    sp = s["split"]
+    # of $108,000: costs 21,193.33 (20 cents), the owner's 52,084 (48 cents), and the rest is what is left of 100
+    assert (sp["costs_cents"], sp["take_cents"], sp["rest_cents"], sp["loss"], sp["over"]) == (20, 48, 32, False, 0.0)
+    assert sp["costs_cents"] + sp["take_cents"] + sp["rest_cents"] == 100
+    # a cost line of 2% of revenue or more is its own part, largest first; software's $360 is under 2% and, being the
+    # only small one, keeps its name; a line that costs nothing is not a part. Then the share, then the rest.
+    assert [(x["label"], x["kind"], x["amount"], x["cents"]) for x in sp["parts"]] == [
+        ("Advertising and marketing", "cost", 8833.33, 8), ("Staff and contractors", "cost", 6600.0, 6),
+        ("Payment processing", "cost", 5400.0, 5), ("Software and subscriptions", "cost", 360.0, 0),
+        ("The owner's share", "take", 52084.0, 48), ("The rest of the profit", "rest", 34722.67, 32)]
+    # two small lines fold into one part that says how many
+    two = cp.split({"revenue": 100_000.0, "costs": 31_500.0, "profit": 68_500.0, "take": 41_100.0},
+                   {"A": 30_000.0, "B": 900.0, "C": 600.0, "D": 0.0}, ["A", "B", "C", "D"])
+    assert [(x["label"], x["amount"]) for x in two["parts"]][:2] == [("A", 30_000.0), ("Other costs (2 lines)", 1500.0)]
+    assert (two["costs_cents"], two["take_cents"], two["rest_cents"]) == (32, 41, 27)
+    # the rounding never pushes the three past 100: 50.5 and 49.5 cents would round to 51 and 50
+    tight = cp.split({"revenue": 1000.0, "costs": 505.0, "profit": 495.0, "take": 495.0}, {"A": 505.0}, ["A"])
+    assert (tight["costs_cents"], tight["take_cents"], tight["rest_cents"]) == (51, 49, 0)
+    assert [x["kind"] for x in tight["parts"]] == ["cost", "take"]         # the owner takes all of it: no rest part
+
+
+def test_a_plan_that_loses_money_has_no_profit_to_split():
+    # staff at $20,000 a month against $9,000 of dues
+    lines = {**SAVED["lines"], "Staff and contractors": {"bucket": "fixed", "amount": 20_000}}
+    s = cp.summarize(plan({**SAVED, "lines": lines}), "floor", "Floor")
+    sp = s["split"]
+    assert s["totals"]["profit"] < 0 and sp["loss"] is True
+    assert sp["over"] == pytest.approx(s["totals"]["costs"] - s["totals"]["revenue"], abs=0.01) and sp["over"] > 0
+    assert (sp["take_cents"], sp["rest_cents"]) == (0, 0) and {x["kind"] for x in sp["parts"]} == {"cost"}
+    assert sp["parts"][0]["label"] == "Staff and contractors" and sp["parts"][0]["amount"] == 240_000.0
+
+
+def test_the_members_bar_and_each_cost_lines_share_of_today():
+    # it takes 95 (the floor test above): 10 today, the Floor plan's 90 adds 80, and 5 are still to find
+    assert plan({**SAVED, "target": 60_000}).floor(90)["bar"] == {"today": 10, "gain": 80, "gap": 5, "spare": 0}
+    # at $50,000 it takes 80 (0.6 x (1,130 x 80 - 6,960) = 50,064): the Floor plan's 90 passes it with 10 to spare
+    f = plan({**SAVED, "target": 50_000}).floor(90)
+    assert f["members_needed"] == 80 and f["bar"] == {"today": 10, "gain": 70, "gap": 0, "spare": 10}
+    assert plan({**SAVED, "price": 0}).floor(90)["bar"] is None            # nothing gets there: no bar
+    # today's costs are $930 a month: staff 550, advertising 300, processing 50, software 30
+    p = plan(SAVED)
+    assert {l["line"]: l["share_today"] for l in p.lines} == {
+        "Event costs": 0.0, "Advertising and marketing": 32.3, "Staff and contractors": 59.1,
+        "Software and subscriptions": 3.2, "Payment processing": 5.4}
+
+
 # ── the settings ───────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("path,value,said", [

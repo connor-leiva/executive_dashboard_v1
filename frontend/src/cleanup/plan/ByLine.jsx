@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { F, L, alpha, money } from "../kit.jsx";
 import { START, columns, preset, toggleQuarter } from "./columns.js";
+import DollarBar from "./DollarBar.jsx";
 import { Btn, Figure, IconBtn, NextLink, PlanChip, PlanStep, Segs, jumpTo } from "./controls.jsx";
 import { PLAN_COLOR, dec1, num, pct, slug } from "./format.js";
 import { Icon } from "./icons.jsx";
@@ -66,6 +67,8 @@ export default function ByLine({ p, pick, setPick }) {
   const figure = (d, c) => (c.kind === "total" ? d.total
     : d.line ? x.grains[c.grain].lines[d.line]?.[c.at] : x.grains[c.grain].rows[c.at]?.[d.field]);
   const allShut = !!(shut.members && shut.revenue && shut.costs);
+  // the tallest month of the plan, for the bars over the columns (geometry)
+  const peak = Math.max(1, ...x.grains.month.rows.map((r) => Math.max(r.revenue, r.costs)));
   const edge = (c, dark) => (c.kind === "month" ? "transparent" : dark ? alpha(L.paper, 0.2) : L.ruleHeader);
 
   return (
@@ -74,6 +77,7 @@ export default function ByLine({ p, pick, setPick }) {
               right={<div role="group" aria-label="Which plan to show" style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
                 {p.plans.map((y) => <PlanChip key={y.key} big plan={y.key} label={y.label} on={y.key === x.key}
                                               onClick={() => setPick(y.key)} />)}</div>}>
+      <DollarBar x={x} owner={p.owner} />
       <div style={{ display: "flex", alignItems: "center", gap: "10px 14px", flexWrap: "wrap", padding: "10px 20px",
                     borderBottom: `1px solid ${L.ruleHeader}`, color: L.body }}>
         <span>Show</span>
@@ -90,6 +94,28 @@ export default function ByLine({ p, pick, setPick }) {
 
       <div style={{ overflowX: "auto" }}>
         <div role="table" aria-label={`The ${x.label} plan, line by line`} style={{ minWidth: view.minWidth }}>
+          {/* one stacked bar over each column: costs in stone, what is left in green on top, costs beyond revenue in
+              red. Heights are a month's worth of each column over the largest month, so a folded quarter compares. */}
+          <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: view.template, background: L.colHead }}>
+            <div className="pl-s" style={{ background: L.colHead, padding: "8px 14px 0", fontSize: 12, lineHeight: 1.45, color: L.body }}>
+              Each bar is a month&rsquo;s revenue.<br />
+              <span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 2, background: L.outGuide, marginRight: 5 }} />costs
+              <span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 2, background: L.sparkLeft, margin: "0 5px 0 12px" }} />what&rsquo;s left</div>
+            {view.cols.map((c) => {
+              const r = c.kind === "total" ? T : x.grains[c.grain].rows[c.at];
+              const n = Math.max(1, c.kind === "month" ? 1 : c.kind === "total" ? x.months : r.months);
+              const px = (v) => `${(Math.max(0, v) / n / peak * 36).toFixed(1)}px`;
+              const bar = { flex: "none", width: "58%" };
+              return (
+                <div key={c.key} title={`${c.name}: revenue ${money(r.revenue)}, costs ${money(r.costs)}`}
+                     style={{ display: "flex", flexDirection: "column-reverse", alignItems: "center", height: 46, paddingTop: 8,
+                              borderLeft: `1px solid ${edge(c)}`, background: c.kind === "total" ? L.totalBand : "transparent" }}>
+                  <span style={{ ...bar, background: L.outGuide, height: px(Math.min(r.costs, r.revenue)) }} />
+                  <span style={{ ...bar, background: L.sparkLeft, borderRadius: "3px 3px 0 0", height: px(r.revenue - r.costs) }} />
+                  <span style={{ ...bar, background: L.sparkLoss, borderRadius: "3px 3px 0 0", height: px(r.costs - r.revenue) }} />
+                </div>);
+            })}
+          </div>
           {view.quarters.length ? (
             <div style={{ display: "grid", gridTemplateColumns: view.template, background: L.colHead }}>
               <div className="pl-s" style={{ background: L.colHead, padding: "9px 14px 0", fontSize: 12, color: L.bodyDim }}>

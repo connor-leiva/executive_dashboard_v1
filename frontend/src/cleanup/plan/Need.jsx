@@ -1,8 +1,8 @@
-/* Step: what it has to make. */
-import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberField, Panel, Pill, SaveLine, Seg, Sheet,
-         change, dayLabel, inputStyle, keyLabel, money, reasonOf, shortOf } from "../kit.jsx";
-import { Btn, Field, NextLink, PlanStep } from "./controls.jsx";
-import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
+/* Step 2: what it has to make (build guide §6.2). The sentence with its two fields, the answer as a band with the
+   members bar, three facts, and the partner note. Every figure is the server's (floor, partner). */
+import { F, L, Loss, alpha, money } from "../kit.jsx";
+import { Btn, Field, NextLink, PlanStep, Say } from "./controls.jsx";
+import { PLAN_COLOR, num, pct, stampOf } from "./format.js";
 
 export default function Need({ p, can, set, note }) {
   const f = p.floor;
@@ -35,32 +35,97 @@ export default function Need({ p, can, set, note }) {
               {can ? <Btn quiet icon="undo" height={28} style={{ padding: "0 8px", fontSize: 12, marginLeft: 4 }}
                           onClick={() => set("owner_share", null)} title="Back to where it started">Reset</Btn> : null}</span> : null}
           </div>) : null}
-        {f.profit_needed != null ? <div style={{ color: L.body }}>So {p.short} has to make {money(f.profit_needed)} of
-          profit a year.</div> : null}
-        <div style={{ background: L.totalBand, border: `1px solid ${L.ruleInner}`, borderRadius: 10, padding: "12px 14px",
-                      fontSize: 16, color: L.deep }}>
-          {f.members_needed != null
-            ? <>That takes <strong>{num(f.members_needed)} members</strong>, at {money(price)} a year each and today&rsquo;s
-                costs, held for a year.</>
-            : <>No number of members gets there at these prices and costs: each member adds {money(f.per_member)} to a
-                year&rsquo;s profit.</>}
-        </div>
-        <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: 13 }}>
-          <li>At <strong>{num(f.floor_members)} members</strong> (the Floor plan&rsquo;s), {owner} takes home{" "}
-            <strong>{money(f.at_floor.take)}</strong> a year{meets ? "." : <>: {money(f.short_at_floor)} short.</>}
-            {!meets && f.price_needed != null ? <> For {num(f.floor_members)} members to get there, each would have to
-              pay {money(f.price_needed)} a year.</> : null}</li>
-          <li>Today, at {num(f.members_now)} members: {money(f.at_today.take)} a year<Loss v={f.at_today.take} />.</li>
-          <li>Each member adds {money(f.per_member)} to a year&rsquo;s profit, after what it costs to serve them and to
-            replace the ones who leave. The year costs {money(f.base)} before the first member.</li>
-        </ul>
-        {p.partner ? (
-          <Note tone={p.partner.over ? "gold" : "plain"}>The books also give {p.partner.name} {pct(p.partner.rate)} of this
-            company&rsquo;s profit (Decisions). With {owner} at {pct(s.owner_share.value)}, that&rsquo;s{" "}
-            {pct(p.partner.rate + s.owner_share.value)}{p.partner.over ? ": more than all of it. Check the two agree." : "."}</Note>
-        ) : null}
       </div>
+      <div style={{ background: L.totalBand, border: `1px solid ${L.ruleInner}`, borderRadius: 12, padding: "18px 20px 16px",
+                    display: "flex", flexDirection: "column", gap: 6 }}>
+        {f.members_needed != null ? (<>
+          <div style={{ color: L.body }}>So {p.short} has to make <strong style={{ color: L.deep }}>
+            {money(f.profit_needed)}</strong> of profit a year. That takes</div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+            <span style={{ fontFamily: F.num, fontSize: 38, fontWeight: 600, letterSpacing: "-.025em", color: L.deep,
+                           lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{num(f.members_needed)} members</span>
+            <span style={{ color: L.body }}>at {money(price)} a year each, with today&rsquo;s costs, held for a year.</span>
+          </div>
+          {f.bar ? <MembersBar f={f} /> : null}
+        </>) : (
+          <div style={{ fontSize: 15, color: L.deep }}>No number of members gets there at these prices and costs. Each
+            member adds {money(f.per_member)} to a year&rsquo;s profit.</div>)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(250px, 100%), 1fr))", gap: 12 }}>
+        <Fact ground={L.series1Tint} dot={PLAN_COLOR.floor} label={`At ${num(f.floor_members)} members, the Floor plan`}
+              value={<>{money(f.at_floor.take)} a year<Loss v={f.at_floor.take} /></>}>
+          {meets ? <span style={{ color: L.accentDeep }}>That gets {owner} to the number.</span>
+            : <>That is {money(f.short_at_floor)} short.{f.price_needed != null ? <> For {num(f.floor_members)} members to
+                get there, each would pay {money(f.price_needed)} a year.</> : null}</>}
+        </Fact>
+        <Fact ground={L.inSoft} dot={L.accentInk} label={`Today, at ${num(f.members_now)} members`}
+              value={<span style={{ color: Math.round(f.at_today.take) < 0 ? L.loss : L.deep }}>
+                {money(f.at_today.take)} a year<Loss v={f.at_today.take} /></span>}>
+          What {owner} would take home if nothing changed, at the plan&rsquo;s price.
+        </Fact>
+        <Fact ground={L.totalBand} label="Each member adds" value={`${money(f.per_member)} to a year’s profit`}>
+          After serving them and replacing the ones who leave. The year costs {money(f.base)} before the first member.
+        </Fact>
+      </div>
+      {p.partner ? (
+        <Say>The books also give {p.partner.name} {pct(p.partner.rate)} of this company&rsquo;s profit (see Decisions). With{" "}
+          {owner} at {pct(s.owner_share.value)}, that is {pct(p.partner.with_owner)} spoken for.
+          {p.partner.over ? <strong style={{ color: L.loss }}> That is more than all of it. Check the two agree.</strong> : null}
+        </Say>) : null}
       <NextLink to={3}>Next: three plans</NextLink>
     </PlanStep>
+  );
+}
+
+/* One of the three facts under the answer: a tinted panel with a dot, a figure and a sentence. */
+function Fact({ ground, dot, label, value, children }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, padding: "11px 14px", borderRadius: 10, background: ground }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: L.body }}>
+        {dot ? <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: "50%", background: dot }} /> : null}{label}</div>
+      <div style={{ fontFamily: F.num, fontSize: 19, color: L.deep, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ fontSize: 12.5, color: L.body }}>{children}</div>
+    </div>
+  );
+}
+
+/* The members bar (floor.bar, counted on the server): today's members, what the Floor plan adds, and either what is
+   still to find or what the Floor plan has to spare, with a marker where the need sits. Widths are geometry. */
+const HATCH = { backgroundColor: L.shortHatch, boxShadow: `inset 0 0 0 1px ${L.flagRing}`,
+                backgroundImage: `repeating-linear-gradient(135deg, ${alpha(L.flagDeep, 0.32)} 0 2px, transparent 2px 8px)` };
+function MembersBar({ f }) {
+  const b = f.bar, all = Math.max(1, b.today + b.gain + b.gap + b.spare);
+  const at = Math.max(0, Math.min(100, f.members_needed / all * 100));
+  const segs = [
+    { n: b.today, text: num(b.today), legend: `${num(b.today)} members today`, look: { background: L.accentInk, color: L.paper } },
+    { n: b.gain, text: `+${num(b.gain)}`, legend: `+${num(b.gain)} on the Floor plan`, look: { background: L.series1Soft, color: L.deep } },
+    { n: b.gap, text: num(b.gap), legend: `${num(b.gap)} still to find`, look: { ...HATCH, color: L.flagDeep } },
+    { n: b.spare, text: `+${num(b.spare)}`, legend: `${num(b.spare)} to spare on the Floor plan`,
+      look: { background: L.series1Faint, boxShadow: `inset 0 0 0 1px ${L.series1Soft}`, color: L.deep } },
+  ].filter((x) => x.n > 0);
+  const swatch = (look) => { const { color, ...ground } = look; return ground; };
+  return (
+    <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 7 }}>
+      <div aria-hidden="true" style={{ position: "relative", height: 19 }}>
+        <span style={{ position: "absolute", bottom: 0, whiteSpace: "nowrap", fontSize: 12, fontWeight: 600, color: L.deep,
+                       left: `${at.toFixed(2)}%`, transform: at > 90 ? "translateX(-100%)" : at < 8 ? "none" : "translateX(-50%)" }}>
+          It takes {num(f.members_needed)}</span></div>
+      <div role="img" style={{ position: "relative", display: "flex", gap: 2, height: 30 }}
+           aria-label={`${num(b.today)} members today. The Floor plan reaches ${num(f.floor_members)}. It takes ${num(f.members_needed)}.`}>
+        {segs.map((x, i) => (
+          <div key={x.legend} style={{ flex: `${x.n} 1 0%`, minWidth: 0, display: "flex", alignItems: "center",
+            justifyContent: "center", fontFamily: F.num, fontSize: 13, fontWeight: 600, overflow: "hidden",
+            borderRadius: `${i === 0 ? 8 : 3}px ${i === segs.length - 1 ? "8px 8px" : "3px 3px"} ${i === 0 ? 8 : 3}px`, ...x.look }}>
+            {x.n / all >= 0.05 ? x.text : ""}</div>))}
+        <span aria-hidden="true" style={{ position: "absolute", top: -5, bottom: -5, width: 2, marginLeft: -1, borderRadius: 1,
+                                          background: L.deep, left: `${at.toFixed(2)}%` }} />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", fontSize: 12.5, color: L.body }}>
+        {segs.map((x) => (
+          <span key={x.legend} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span aria-hidden="true" style={{ flex: "none", width: 12, height: 12, borderRadius: 3, ...swatch(x.look) }} />
+            {x.legend}</span>))}
+      </div>
+    </div>
   );
 }

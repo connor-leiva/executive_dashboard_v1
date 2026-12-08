@@ -38,3 +38,11 @@ export const people = (n) => num(n);
 
 /* A line's name as the id of its row in step 5 ("a-l-staff-and-contractors"). */
 export const slug = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/* Short money, on the chart and the dollar bar only (§8.3): "$252k", "$1.12M". */
+export const shortMoney = (n) => {
+  const a = Math.abs(Number(n) || 0), sign = Number(n) < 0 ? "−" : "";
+  if (a >= 1e6) return `${sign}$${(Math.round(a / 1e4) / 100).toLocaleString("en-US")}M`;
+  if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}k`;
+  return `${sign}$${Math.round(a)}`;
+};
