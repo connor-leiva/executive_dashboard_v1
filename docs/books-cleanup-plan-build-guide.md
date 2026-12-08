@@ -1374,6 +1374,54 @@ while building.
 
 ### Phase 2
 
+- **Commit:** the squash of PR #60 on `main`.
+- **What changed:** `plan/controls.jsx` gained what §8.1 lists and the steps still lacked (`Check`, `Range`, `Say`,
+  `Sub`, read-only forms of `Field`, `TextField`, `Select` and `MonthSelect`). `plan/Assumptions.jsx` is rebuilt as
+  §6.5's five blocks: the basics on the settings grid, the three cards and the lines grid under "Money in" and
+  "Money out", the two cost lists on their grids, and the two flag settings last under their sentence.
+  `plan/Lock.jsx` is rebuilt as §6.6: the state note, three option buttons, the name field, the 40 high button, the
+  confirmation in place for locking and for clearing, and the three facts. Step 2's two fields and step 3's
+  milestone fields are `Field`s. No file under `plan/` other than `controls.jsx` draws a `button`, `select` or
+  `input`.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, window 1440, side nav open):
+  - Step 5: the five settings fields (price, renew, refunds, and the two flag settings) all run from x 650 to 800,
+    150 wide. The six line amounts all run from x 945 to 1095, 150 wide. The amount in each cost list is 150 wide.
+    `$` and `%` sit inside the boxes. `phase2-1440-step5-guides.png` draws the guides.
+  - The target and the share are fields in step 2 only. Step 5 prints them as text with "Set in step 2" and a
+    Change link, which lands step 2's top at 66 (under the 49 high strip).
+  - The two flag settings are the last block, under "These two do not change the plan...".
+  - Lines sit under "Money in" and "Money out". A line with a `flag` keeps its gold ground and prints the sentence.
+  - "Lock the Floor plan" opens, in place: "Lock the Floor plan as the budget? The Floor plan as it stands now: 12
+    months, 7 lines, Owner's share $763,200." with "Yes, lock it" and "Not yet". "Not yet" leaves "No budget is
+    locked yet". After locking, "Clear the budget" asks "Clear the budget?" with "Yes, clear it" and "Not yet".
+  - Signed in as a reader: 0 inputs, 0 selects, and no button that says Reset, Add, Remove, Undo, Lock or Clear the
+    budget anywhere on the page. The closing note of §5.5 shows.
+  - C3 lists only `plan/controls.jsx`. C1: 0. C4: 0. C5: 0. C6: 0. C9: four rules, and no width media query.
+  - `build:dashboard` passes; `pytest tests/test_books_cleanup_plan.py`: 27 passed.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase2-{1680,1440,1280}-step{2,5,6}.png`,
+  `phase2-1440-step5-guides.png`, `phase2-1440-lock-asks.png`, `phase2-1440-clear-asks.png`,
+  `phase2-1440-step{5,6}-readonly.png`.
+- **Decided while building:**
+  - **Two pairs of guides, not one.** §6.5 puts the settings on one grid and the lines "on their own grid", and
+    the prototype draws them so. The gate's two vertical lines are read per grid: one pair for the settings and
+    the flag settings, one pair for the line amounts. The cost lists are their own grids too, as in the prototype
+    (`22px minmax(140px, 1.2fr) minmax(170px, 1fr) 150px ...`), so their amount is 150 wide but starts where its
+    own columns put it. The "from how many members" count is 84 wide, the prototype's width, since it is a count
+    and not a sum of money.
+  - **Reading only.** A value prints as text in the field's place, a line's choice prints as its one word ("Fixed",
+    "A member", "A new member") instead of a greyed control, and the cost lists print their rows without the
+    tick, the remove button or the Add button. Step 6 keeps the state note and the three facts and drops the rest.
+  - **"Clear the budget" asks with** "Clear the budget? Plan vs actual goes back to showing only what was earned
+    and spent. The budget locked now is kept." §6.6 says it asks the same way but gives no words; these say what
+    happens in the page's own terms, and "is kept" is true because the server keeps every lock.
+  - **Step 3's milestone fields became `Field`s now**, not in Phase 7, because C3 has to hold from this phase on.
+    Their layout is still the old one until the chart phase.
+  - **A line's sub-line and share bar wait for Phase 6.** "{share_today}% of today's costs" and the thin bar need
+    `share_today` from §7.2, which arrives with the pictures. The row is wired to draw them when the field is
+    there, and draws nothing until then, so no share is worked out in the browser.
+  - **The messages under a row** ("Saved", what moved, Undo) are wired as an optional slot and stay empty until
+    Phase 5 builds `usePlanSaver.js`. Saving still shows in the rail and the strip as in Phase 1.
+
 ### Phase 3
 
 ### Phase 4

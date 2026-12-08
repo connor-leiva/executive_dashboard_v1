@@ -35,3 +35,6 @@ export const listOf = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join
 
 /* People in a sentence are whole (build guide §8.3, D9). */
 export const people = (n) => num(n);
+
+/* A line's name as the id of its row in step 5 ("a-l-staff-and-contractors"). */
+export const slug = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

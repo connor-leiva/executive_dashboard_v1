@@ -25,7 +25,8 @@ import Assumptions from "./Assumptions.jsx";
 import Lock from "./Lock.jsx";
 
 export { addMonths, monthRange, stampOf } from "./format.js";
-export { MonthSelect, Stat } from "./parts.jsx";
+export { MonthSelect } from "./controls.jsx";
+export { Stat } from "./parts.jsx";
 
 export default function CleanupPlan({ ov, rev, onSaved, goto }) {
   const list = ov.plan_companies || [];

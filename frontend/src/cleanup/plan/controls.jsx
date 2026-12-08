@@ -17,6 +17,7 @@ export const PLAN_CSS = `
   .pl-root button, .pl-root input, .pl-root select { font: inherit; color: inherit; }
   .pl-root button { cursor: pointer; }
   .pl-root button:disabled { cursor: default; }
+  .pl-bare { font: inherit; color: inherit; margin: 0; }
   .pl-root :focus-visible { outline: 2px solid ${L.deep}; outline-offset: 2px; }
   .pl-root h2, .pl-root h3, .pl-root p { margin: 0; }
 
@@ -88,8 +89,9 @@ export function jumpTo(id, flash) {
 /* ── buttons ──────────────────────────────────────────────────────────────────────────────────── */
 
 export function Btn({ children, onClick, primary, quiet, icon, iconAfter, iconSize = 16, disabled, title, pressed, href,
-                      height, style, label, expanded, type = "button" }) {
-  const cls = `pl-b${primary ? " p" : ""}${quiet ? " q" : ""}`;
+                      height, style, label, expanded, bare, type = "button" }) {
+  // `bare` is a button that draws itself (a lock option, a table's group row): no class, only what `style` says
+  const cls = bare ? "pl-bare" : `pl-b${primary ? " p" : ""}${quiet ? " q" : ""}`;
   const st = { ...(height ? { height } : null), ...style };
   const inner = <>{icon ? <Icon name={icon} size={iconSize} /> : null}{children}
     {iconAfter ? <Icon name={iconAfter} size={iconSize} /> : null}</>;
@@ -119,14 +121,14 @@ export function IconBtn({ icon, label, onClick, round, quiet = true, disabled, e
 
 /* The segmented control: a tray of 32 high cells. `options` is [[label, value, icon?]]. `cols` gives the cells fixed
    proportions (a grid), so they line up down a list. */
-export function Segs({ options, value, onChange, disabled, label, cols, style }) {
+export function Segs({ options, value, onChange, disabled, label, cols, style, cell }) {
   return (
     <div role="group" aria-label={label} style={{ display: cols ? "grid" : "inline-flex", gridTemplateColumns: cols,
       alignItems: "center", gap: 2, background: L.sectionBand, borderRadius: 10, padding: 3, ...style }}>
       {options.map(([text, v, icon]) => (
         <button key={String(v)} type="button" className="pl-b q" aria-pressed={v === value} disabled={disabled}
                 onClick={() => { if (v !== value) onChange(v); }}
-                style={{ height: 32, justifyContent: "center", ...(cols ? { padding: "0 6px", minWidth: 0 } : null) }}>
+                style={{ height: 32, justifyContent: "center", ...(cols ? { padding: "0 6px", minWidth: 0 } : null), ...cell }}>
           {icon ? <Icon name={icon} /> : null}{text}</button>))}
     </div>
   );
@@ -178,7 +180,7 @@ const grouped = (v) => {
    way, so every figure ends on the same x. Thousands separators when it is not being typed in, everything selected on
    focus, saved on blur or Enter and only if the number changed (kit.jsx NumberField's contract). `readOnly` is the
    value as text in the same box size, with no box. */
-export function Field({ value, onSave, unit, width = 150, label, readOnly, id, style }) {
+export function Field({ value, onSave, unit, width = 150, label, readOnly, id, style, plain }) {
   const [draft, setDraft] = useState(null);                // null: not being typed in
   const skip = useRef(false);
   useEffect(() => { setDraft(null); }, [value]);
@@ -192,7 +194,7 @@ export function Field({ value, onSave, unit, width = 150, label, readOnly, id, s
       <span style={wrap} aria-label={label} role="group">
         {units}
         <span id={id} style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", height: 36,
-          padding: "0 26px 0 24px", fontFamily: F.num, fontSize: 14, fontVariantNumeric: "tabular-nums",
+          padding: plain ? "0 10px" : "0 26px 0 24px", fontFamily: F.num, fontSize: 14, fontVariantNumeric: "tabular-nums",
           color: L.deep }}>{grouped(value)}</span>
       </span>
     );
@@ -209,6 +211,7 @@ export function Field({ value, onSave, unit, width = 150, label, readOnly, id, s
     <span style={wrap}>
       {units}
       <input id={id} className="pl-f" type="text" inputMode="decimal" aria-label={label}
+             style={plain ? { padding: "0 10px" } : undefined}
              value={draft === null ? grouped(value) : draft}
              onFocus={(e) => { setDraft(value === null || value === undefined ? "" : String(value)); const el = e.currentTarget;
                                requestAnimationFrame(() => { try { el.select(); } catch { /* gone */ } }); }}
@@ -304,7 +307,7 @@ export function Say({ icon = "info", tone = "plain", children, style }) {
 
 /* ── a step ───────────────────────────────────────────────────────────────────────────────────── */
 
-export function PlanStep({ n, id, title, hint, right, dot, children }) {
+export function PlanStep({ n, id, title, hint, right, dot, children, pad = "16px 20px 18px", gap = 16 }) {
   return (
     <section id={id || `s${n}`} aria-labelledby={`pl-h${n}`}
              style={{ border: `1px solid ${L.ruleInner}`, borderRadius: 13, background: L.paper }}>
@@ -324,7 +327,7 @@ export function PlanStep({ n, id, title, hint, right, dot, children }) {
         </div>
         {right}
       </header>
-      <div style={{ padding: "16px 20px 18px", display: "flex", flexDirection: "column", gap: 16 }}>{children}</div>
+      <div style={{ padding: pad, display: "flex", flexDirection: "column", gap }}>{children}</div>
     </section>
   );
 }
