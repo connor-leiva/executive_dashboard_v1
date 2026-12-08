@@ -1,12 +1,13 @@
 /* Step 4: one plan, line by line (build guide §6.4). Rows fold by group and months fold into quarters. Every figure is
    the server's: a month reads the month grain, a folded quarter the quarter grain, the last column the plan's totals.
    Nothing is added up here. */
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { F, L, alpha, money } from "../kit.jsx";
 import { START, columns, preset, toggleQuarter } from "./columns.js";
-import { Btn, NextLink, PlanChip, PlanStep, Segs, jumpTo } from "./controls.jsx";
+import { Btn, Figure, IconBtn, NextLink, PlanChip, PlanStep, Segs, jumpTo } from "./controls.jsx";
 import { PLAN_COLOR, dec1, num, pct, slug } from "./format.js";
 import { Icon } from "./icons.jsx";
+import { why } from "./words.js";
 
 /* The three kinds of money, as tones (§3.7): the group's band, the guide beside its child rows, its icon chip and the
    data bar in the last column. */
@@ -18,10 +19,23 @@ const TONE = {
 
 const signed = (v) => (Math.abs(v) < 0.5 ? "$0" : (v > 0 ? "+" : "−") + money(Math.abs(v)));
 const FMT = { people: num, one: dec1, diff: signed, money };
+const WORDS = { money, num, one: dec1, pct };              // how words.js prints the payload's figures
 
 export default function ByLine({ p, pick, setPick }) {
-  const [cols, setCols] = useState(START);
-  const [shut, setShut] = useState({});                    // which of Members, Revenue, Costs are folded
+  const [cols, setColsRaw] = useState(START);
+  const [shutG, setShutG] = useState({});                  // which of Members, Revenue, Costs are folded
+  const [explain, setExplain] = useState(null);            // the one figure being explained: { row, col }
+  // folding a row or a column, or picking another plan, shuts the explanation; so does Escape
+  const setCols = (v) => { setExplain(null); setColsRaw(v); };
+  const setShut = (v) => { setExplain(null); setShutG(v); };
+  const shut = shutG;
+  useEffect(() => { setExplain(null); }, [pick]);
+  useEffect(() => {
+    if (!explain) return undefined;
+    const esc = (e) => { if (e.key === "Escape") setExplain(null); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [explain]);
   const x = p.plans.find((y) => y.key === pick) || p.plans[0];
   const T = x.totals;
   const view = columns(x.grains, cols);
@@ -105,8 +119,10 @@ export default function ByLine({ p, pick, setPick }) {
             const banded = !!d.group || !!d.band;
             const open = d.group ? !shut[d.group] : null;
             const bg = d.group ? tone.band : dark ? L.deep : d.band === "profit" ? (T.profit < -0.5 ? L.lossBg : L.leftBand) : L.paper;
-            return (
-              <div key={d.key} role="row" style={{ display: "grid", gridTemplateColumns: view.template, minHeight: banded ? 38 : 34,
+            const at = explain && explain.row === d.key ? view.cols.find((c) => c.key === explain.col) : null;
+            const ex = at ? why(p, x, d, at, FMT[d.fmt](Number(figure(d, at)) || 0), WORDS) : null;
+            return (<Fragment key={d.key}>
+              <div role="row" style={{ display: "grid", gridTemplateColumns: view.template, minHeight: banded ? 38 : 34,
                                                    borderTop: `1px solid ${dark ? L.deep : L.ruleGroup}`, background: bg }}>
                 <div className="pl-s" role="rowheader" style={{
                   display: "flex", alignItems: "center", gap: 7, minWidth: 0, background: bg,
@@ -147,18 +163,37 @@ export default function ByLine({ p, pick, setPick }) {
                   else if (!dark && (d.dim || Math.abs(v) < 0.05)) fg = L.bodyDim;
                   // geometry from two server figures: the line's total over its group's
                   const share = last && d.share > 0 && v > 0 ? Math.min(100, v / d.share * 100) : 0;
+                  const text = FMT[d.fmt](v);
+                  const sel = !!explain && explain.row === d.key && explain.col === c.key;
                   return (
                     <div key={c.key} role="cell" style={{ position: "relative", display: "flex",
                                                          borderLeft: `1px solid ${edge(c, dark)}`, background: cbg }}>
                       {share > 0.5 ? <span aria-hidden="true" style={{ position: "absolute", right: 0, top: 7, bottom: 7,
                         borderRadius: "3px 0 0 3px", width: `${share.toFixed(1)}%`, background: tone.bar }} /> : null}
-                      <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "flex-end",
-                                     width: "100%", minHeight: 33, padding: "0 6px", whiteSpace: "nowrap", fontFamily: F.num,
-                                     fontSize: 12, fontVariantNumeric: "tabular-nums", color: fg,
-                                     fontWeight: banded || last || d.diff ? 600 : 400 }}>{FMT[d.fmt](v)}</span>
+                      <Figure dark={dark} on={sel} label={`${d.label}, ${c.name}: ${text}. How it was worked out.`}
+                              onClick={() => setExplain(sel ? null : { row: d.key, col: c.key })}
+                              style={{ color: fg, fontWeight: banded || last || d.diff ? 600 : 400 }}>{text}</Figure>
                     </div>);
                 })}
-              </div>);
+              </div>
+              {ex ? (
+                <div style={{ borderTop: `1px solid ${L.accentEdge}`, background: L.accentBg }}>
+                  <div className="pl-s" role="status" style={{ display: "flex", gap: 12, alignItems: "flex-start",
+                                                              padding: "12px 16px", maxWidth: 820 }}>
+                    <Icon name="help" style={{ color: L.accentInk, marginTop: 3 }} />
+                    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+                      <div style={{ fontFamily: F.num, fontSize: 14, color: L.deep }}>
+                        <strong style={{ fontWeight: 600 }}>{ex.title}:</strong> {ex.value}</div>
+                      <div style={{ color: L.accentDeep }}>{ex.body}</div>
+                      {ex.button ? <Btn href={`#${ex.button.to}`} iconAfter="arrow" height={30}
+                                        onClick={() => jumpTo(ex.button.to, ex.button.flash === ex.button.to ? true : ex.button.flash)}
+                                        style={{ alignSelf: "flex-start", marginTop: 5 }}>{ex.button.text}</Btn> : null}
+                    </div>
+                    <IconBtn icon="close" label="Close this explanation" onClick={() => setExplain(null)}
+                             style={{ width: 30, height: 30 }} />
+                  </div>
+                </div>) : null}
+            </Fragment>);
           })}
         </div>
       </div>

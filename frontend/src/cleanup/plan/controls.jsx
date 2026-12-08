@@ -79,10 +79,12 @@ export function jumpTo(id, flash) {
   const el = typeof document !== "undefined" ? document.getElementById(id) : null;
   if (!el) return;
   el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
-  if (flash) {
-    el.classList.remove("pl-fl");
-    void el.offsetWidth;                                   // restart the animation when the same row is hit twice
-    el.classList.add("pl-fl");
+  // `flash` is true for the row landed on, or the id of something inside it (step 2's field, from the table)
+  const lit = flash === true ? el : typeof flash === "string" ? document.getElementById(flash) : null;
+  if (lit) {
+    lit.classList.remove("pl-fl");
+    void lit.offsetWidth;                                  // restart the animation when the same row is hit twice
+    lit.classList.add("pl-fl");
   }
 }
 
@@ -116,6 +118,16 @@ export function IconBtn({ icon, label, onClick, round, quiet = true, disabled, e
                      borderRadius: round ? "50%" : 8, ...style }}>
       <Icon name={icon} size={size || 16} />
     </button>
+  );
+}
+
+/* A figure in step 4's table: pressing it opens how it was worked out, under its row (§6.7). `dark` is the share row,
+   whose hover must not turn the cell light. `on` draws the ring of the one being explained. */
+export function Figure({ children, label, on, dark, onClick, style }) {
+  return (
+    <button type="button" className={`pl-x${dark ? " d" : ""}`} aria-label={label} aria-expanded={!!on} onClick={onClick}
+            style={{ position: "relative", fontFamily: F.num, fontSize: 12, fontVariantNumeric: "tabular-nums",
+                     ...(on ? { boxShadow: `inset 0 0 0 2px ${dark ? L.onDeep : L.deep}` } : null), ...style }}>{children}</button>
   );
 }
 

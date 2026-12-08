@@ -1453,9 +1453,9 @@ while building.
     passed (two new cases). C1, C4, C5, C6: 0. C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
 - **Screenshots:** `docs/books-cleanup-plan-shots/phase3-{1680,1440,1280}-{months,quarters,groups-closed}.png`.
 - **Decided while building:**
-  - **The Year preset.** When the period sits in one calendar year, Year shows the last column alone, as the
-    prototype does: a "2027" column beside "The year" would print every figure twice. When the period crosses a
-    year, Year shows one column per calendar year from `grains.year` and then "Total", as §6.4's table says.
+  - **The Year preset** first shipped showing the last column alone when the period sits in one calendar year, as
+    the prototype does. That went against D20 ("each calendar year, then the total") and was put right in Phase 4:
+    Year now shows "2027" and then "The year".
   - **`floor.short_at_floor` came forward from Phase 6**, with a hand-worked test, because C2 has to return 0 in
     this phase and step 2 was still subtracting the floor's take from the target. Step 2 now prints the server's
     figure. The rest of step 2's pictures still wait for Phase 6.
@@ -1472,6 +1472,54 @@ while building.
     Over or short prints "$0" within fifty cents of the target and keeps its sign otherwise.
 
 ### Phase 4
+
+- **Commit:** the squash of PR #62 on `main`.
+- **What changed:** `plan/words.js` (pure, with `words.test.js`) holds §6.7's sentences for the table and for step
+  1. Every figure in step 4's table is a `Figure` button (in `controls.jsx`); pressing one rings the cell and opens
+  one explanation under its row, held to the left edge, with a button to the setting behind it and a close button.
+  `plan/Today.jsx` is §6.1: two "who" blocks, then a normal month as a sum in four tiles with the operators
+  between them, each of the six figures with a round "?" that opens its sentence. Step 2's two fields carry ids so
+  the table's buttons can flash them.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, at windows 1680, 1440 and 1280):
+  - Pressing a figure opens exactly one explanation (one `role="status"` in the table) and sets `aria-expanded` on
+    the cell. Pressing another figure moves it; still one. Pressing the same figure again: none. Escape: none. The
+    close button: none. Folding a quarter: none. Folding a group: none. Picking another plan: none.
+  - Buttons: "Change this line" lands on the line's row in step 5 and flashes it; "Change how many renew" on
+    "Members who renew"; "Change what a member pays" on the price; "Change Owner's share (step 2)" and "Change the
+    target (step 2)" land on step 2 and flash the field; "Change the milestones (step 3)" lands on step 3. Each
+    lands clear of the strip (66) or beside the rail (14).
+  - Step 1 has six "?" buttons and each opens its sentence (read back from the page and matched to §6.7).
+  - Hovering a figure in the dark share row leaves the cell dark (`rgba(255, 255, 255, 0.14)` over `L.deep`).
+  - `node --test src/cleanup/plan/words.test.js`: every row kind for a month and for a total, plus a quarter and a
+    year for some; 22 node tests pass in all. `pytest tests/test_books_cleanup_plan.py`: 29 passed. C1, C2, C4, C5,
+    C6: 0. C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
+  - `words.js` was read against §6.7: each figure in a sentence is a payload field passed through a formatter.
+    The two that are not a single field are the ones §6.7 itself writes: "{100 less renew}%" beside the renewal
+    rate, and the count of months in a column.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase4-{1680,1440,1280}-{step1,step1-explained,explain,explain-dark-row}.png`.
+- **Decided while building:**
+  - **The Year preset now follows D20:** each calendar year, then the total ("2027 | The year"). Phase 3 had shown
+    the last column alone for a one-year period. A year column's explanation says "The 12 months of 2027, added
+    up."
+  - **Step 1 was drawn in full now, not in Phase 6.** This phase's gate needs six figures with a "?" each, and the
+    old five tiles had no Money in. So §6.1's blocks, tiles, operators and the two bars are in. The bars are
+    geometry from two payload figures (each over the larger). Phase 6 has nothing left to do in step 1.
+  - **Whole people (D9) in the explanations too.** "About 31 people to sign", "about 1 person", "fewer than one
+    person", "no one". The one place a decimal stays is a sum that multiplies by the table's own figure ("$100 for
+    each new member × 1.5 new members"), where a whole number would make the sum look wrong.
+  - **The new-members sentence** reads "...enough to move the count from 60 to 90 and to replace about 1 person who
+    will not renew." so it stays grammatical for one or many. A month where the count comes down, which §6.7 does
+    not cover, reads "No one to sign. The count comes down from 90 to 88, and about 2 people will not renew."
+  - **"Plus {money} from a cost you added for this month"** quotes the added cost's own amount from `steps` or
+    `once` (a payload field), not the line's figure less its amount. A line that grows by new member is worked on
+    the server from an unrounded count, so subtracting in the browser could be a few dollars off. Two added costs
+    read "Plus $6,000 and $1,500 from costs you added for this month."
+  - **A cost line that only an added cost uses** (§6.7 has no row for it) says "This line holds only the costs you
+    added in step 5." and its button, "Change the costs you added", lands on the list that holds it.
+  - **The step 2 buttons carry "(step 2)" and the milestones one "(step 3)"** as §6.7's table writes them, since
+    they leave the step the reader is in. The prototype leaves the step out.
+  - **The second sentence about the price** ("The books show less because...") shows only when the books do show
+    less than the records.
 
 ### Phase 5
 

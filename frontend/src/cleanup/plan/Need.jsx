@@ -17,10 +17,10 @@ export default function Need({ p, can, set }) {
                     lineHeight: 1.55 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 10px", fontSize: 15, color: L.body }}>
           <span>{owner} needs</span>
-          <Field value={s.target.value} unit="$" width={150} readOnly={!can} label={`What ${owner} needs a year, before taxes`}
+          <Field id="f-target" value={s.target.value} unit="$" width={150} readOnly={!can} label={`What ${owner} needs a year, before taxes`}
                  onSave={(v) => set("target", v)} />
           <span>a year before taxes, as {owner}&rsquo;s</span>
-          <Field value={s.owner_share.value} unit="%" width={96} readOnly={!can} label={`${owner}'s share of the profit`}
+          <Field id="f-owner_share" value={s.owner_share.value} unit="%" width={96} readOnly={!can} label={`${owner}'s share of the profit`}
                  onSave={(v) => set("owner_share", v)} />
           <span>of the profit.</span>
         </div>

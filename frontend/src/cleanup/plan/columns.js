@@ -36,8 +36,8 @@ export function columns(grains, state = START) {
   let open = 0, shut = 0;
 
   if (yearOnly) {
-    // one calendar year is the last column already, so a year column shows only when the period crosses a year
-    if (years.length > 1) years.forEach((r, at) => cols.push({ kind: "year", grain: "year", at, key: r.key, label: r.key, name: r.key }));
+    // each calendar year, then the total (D20)
+    years.forEach((r, at) => cols.push({ kind: "year", grain: "year", at, key: r.key, label: r.key, name: r.key, months: r.months }));
   } else {
     quarters.forEach((q, at) => {
       const mine = [];
