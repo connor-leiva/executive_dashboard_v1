@@ -1424,6 +1424,53 @@ while building.
 
 ### Phase 3
 
+- **Commit:** the squash of PR #61 on `main`.
+- **What changed:** `plan/columns.js` (pure, with `columns.test.js`) says which columns the table shows, the quarter
+  buttons above them and the grid they sit on. `plan/ByLine.jsx` is rebuilt as §6.4's table: a toolbar ("Show":
+  Months, Quarters, Year; "Close all groups"), a row of quarter buttons, three groups that fold (Members, Revenue,
+  Costs), child rows with a guide and a link to their setting, the Profit band, the dark share row, Target, and
+  Over or short with its tinted cells. The first column is 212 and held. Backend, additive, in
+  `cleanup_plan.py`: `plans[].line_totals`, `over_short` on every grain row and in `totals`, and
+  `floor.short_at_floor`. The dollar bar and the bars over the months wait for Phase 6, as §10 says.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, side nav open):
+  - Members, Revenue and Costs fold. "Close all groups" leaves seven rows (Members, Revenue, Costs, Profit, the
+    share, Target, Over or short) and each folded group still prints its figure in every column (Costs: $44,000 a
+    month, $528,000 the year).
+  - Quarters: the columns are "Jan – Mar | Apr – Jun | Jul – Sep | Oct – Dec | The year". Revenue, a cost line and
+    Over or short were read off the screen and equal `grains.quarter.rows[].revenue`, `grains.quarter.lines[...]`
+    with `line_totals[...]`, and `over_short` in the response to `GET /cleanup/plan`. Opening Q2 alone gives
+    "Jan – Mar | Apr | May | Jun | Jul – Sep | Oct – Dec | The year" with no preset pressed. Months, Quarters and
+    Year each set every quarter and show pressed.
+  - The page opens on twelve months and the year. Window 1440: the table's box is 1,096 wide, the table needs
+    1,068, nothing scrolls sideways. Window 1280: the box is 936, the table scrolls inside it with the first column
+    held at the box's left edge, the Quarters preset fits without scrolling, and the page does not scroll sideways.
+    Window 1680 (rail showing): fits.
+  - Bands, the dark share row, the guides and the gold Over or short cells were compared side by side with the
+    prototype's step 4 at the same width (`phase3-1440-months.png`).
+  - "Staff and contractors" in the table lands its row in step 5 at the top of the page (66 under the strip, 14
+    beside the rail) and the row carries the flash class. "Membership dues" lands on "What a member pays a year".
+  - C2: 0. `node --test src/cleanup/plan/columns.test.js`: 9 pass. `pytest tests/test_books_cleanup_plan.py`: 29
+    passed (two new cases). C1, C4, C5, C6: 0. C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase3-{1680,1440,1280}-{months,quarters,groups-closed}.png`.
+- **Decided while building:**
+  - **The Year preset.** When the period sits in one calendar year, Year shows the last column alone, as the
+    prototype does: a "2027" column beside "The year" would print every figure twice. When the period crosses a
+    year, Year shows one column per calendar year from `grains.year` and then "Total", as §6.4's table says.
+  - **`floor.short_at_floor` came forward from Phase 6**, with a hand-worked test, because C2 has to return 0 in
+    this phase and step 2 was still subtracting the floor's take from the target. Step 2 now prints the server's
+    figure. The rest of step 2's pictures still wait for Phase 6.
+  - **`over_short` is worked from the unrounded take and target** and then rounded, so a quarter's figure is its
+    months' figure and not the difference of two rounded sums.
+  - **A cost line that exists only because a cost was added in step 5** has no row under "How each line grows", so
+    its name in the table lands on the list that holds it ("Costs that start as members grow" or "One-time
+    costs").
+  - **The two member rows link to "Members who renew"** (`a-renew_pct`), the row id this build gave that setting
+    in Phase 2 (the prototype calls it `a-renew`).
+  - **Figures are not buttons yet.** §6.4 says every figure is a button; that is Phase 4's explanation. Until
+    then a figure is text and the header's "Click any number..." sentence runs one phase ahead of the page.
+  - **A folded quarter's header joins its months as `span_label` does** ("Jan – Mar"), built from the month keys.
+    Over or short prints "$0" within fifty cents of the target and keeps its sign otherwise.
+
 ### Phase 4
 
 ### Phase 5

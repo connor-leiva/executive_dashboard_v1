@@ -9,7 +9,7 @@ export default function Need({ p, can, set }) {
   const s = p.settings;
   const owner = p.owner;
   const price = s.price.value;
-  const meets = f.at_floor.take >= f.target - 0.5;
+  const meets = !(f.short_at_floor > 0.5);                 // the server says how far short the floor is
   return (
     <PlanStep n={2} title="What it has to make"
               hint={`Type what ${owner} needs to take home. The page works out how many members that takes.`}>
@@ -46,7 +46,7 @@ export default function Need({ p, can, set }) {
         </div>
         <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: 13 }}>
           <li>At <strong>{num(f.floor_members)} members</strong> (the Floor plan&rsquo;s), {owner} takes home{" "}
-            <strong>{money(f.at_floor.take)}</strong> a year{meets ? "." : <>: {money(f.target - f.at_floor.take)} short.</>}
+            <strong>{money(f.at_floor.take)}</strong> a year{meets ? "." : <>: {money(f.short_at_floor)} short.</>}
             {!meets && f.price_needed != null ? <> For {num(f.floor_members)} members to get there, each would have to
               pay {money(f.price_needed)} a year.</> : null}</li>
           <li>Today, at {num(f.members_now)} members: {money(f.at_today.take)} a year<Loss v={f.at_today.take} />.</li>

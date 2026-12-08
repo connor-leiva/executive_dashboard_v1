@@ -602,6 +602,8 @@ class Plan:
         return {"target": self.target, "share": self.share * 100, "members_needed": need,
                 "profit_needed": _r(self.target / self.share) if self.share else None,
                 "floor_members": floor_members, "at_floor": at, "price_needed": price_needed,
+                # the target less the take at the floor's members, never below zero
+                "short_at_floor": _r(max(0.0, self.target - at["take"])),
                 "at_today": self.year_at(self.members_now), "members_now": self.members_now,
                 # what each member adds to the year's profit, and what the year costs before the first one
                 "per_member": _r(one["profit"] - zero["profit"]), "base": _r(-zero["profit"])}
@@ -650,8 +652,10 @@ def roll(proj: dict, grain: str) -> dict:
             return f"Q{g[-1]} {g[:4]}"
         return g
 
+    # over_short: the take less the target, worked from the unrounded sums so the page never subtracts
     out_rows = [{**{f: (_r(v) if isinstance(v, float) else v) for f, v in rows[g].items()}, "label": lab(g),
-                 "new": round(rows[g]["new"], 1), "leaving": round(rows[g]["leaving"], 1)} for g in order]
+                 "new": round(rows[g]["new"], 1), "leaving": round(rows[g]["leaving"], 1),
+                 "over_short": _r(rows[g]["take"] - rows[g]["target"])} for g in order]
     lines = {x: [_r(sum(v[i] for i in idx[g])) for g in order] for x, v in proj["by_line"].items()}
     return {"rows": out_rows, "lines": lines}
 
@@ -662,6 +666,7 @@ def summarize(plan: Plan, p: str, name: str) -> dict:
     tot = {f: _r(sum(r[f] for r in rows)) for f in ("revenue", "costs", "profit", "take", "target")}
     tot["new"] = round(sum(r["new"] for r in rows), 1)
     tot["leaving"] = round(sum(r["leaving"] for r in rows), 1)
+    tot["over_short"] = _r(sum(r["take"] - r["target"] for r in rows))
     months = len(rows)
     saved = (plan.saved.get("plans") or {}).get(p)
     return {"key": p, "label": name, "milestones": plan.milestones(p), "set": saved is not None,
@@ -674,6 +679,8 @@ def summarize(plan: Plan, p: str, name: str) -> dict:
             "pct_of_target": int(round(tot["take"] / tot["target"] * 100)) if tot["target"] > 0 else 0,
             "a_year": {f: _r(tot[f] * 12 / months) for f in ("revenue", "costs", "profit", "take")} if months else None,
             "rev_lines": proj["rev_lines"], "cost_lines": proj["cost_lines"],
+            # each line summed over the period (the table's last column)
+            "line_totals": {x: _r(sum(v)) for x, v in proj["by_line"].items()},
             "grains": {g: roll(proj, g) for g in ("month", "quarter", "year")}}
 
 
