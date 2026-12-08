@@ -123,6 +123,46 @@ export const LEDGER = {
   series1: "#257DE0",
   series2: "#F47230",
   series3: "#00B894",
+
+  // ── Books Cleanup's Plan (docs/books-cleanup-plan-build-guide.md §9.1). Colour has three jobs there: which plan
+  // (the three series hues above), which kind of money (the tones below), which state (gold, red, green, always with
+  // a word or a sign). No hue was added to the palette: these are tints and shades of the ones above.
+  accentDeep: "#1F4A39",     // ink on mint and on green notes (4.5:1 where accentInk is not)
+  flagDeep: "#5E5220",       // ink on gold (in place of flagInk on the Plan)
+  fieldEdge: "#82948A",      // the edge of a box a person types in, 3:1 on paper
+  // a plan's own surface, behind its name
+  series1Tint: "#E8F2FD",
+  series2Tint: "#FEEFE6",
+  series3Tint: "#DFF6EF",
+  series1Soft: "#8EBEF2",    // the members bar: what the Floor plan adds
+  series1Faint: "#D6E8FB",   // the members bar: members to spare
+  // money in: a group band, a tile, an icon chip, a data bar, the guide beside child rows
+  inBand: "#E3F1EA",
+  inSoft: "#EAF4EE",
+  inChip: "#C6E2D3",
+  inBar: "#CBE5D8",
+  inGuide: "#8CC3A9",
+  // money out: the same five
+  outBand: "#EDE6DA",
+  outSoft: "#F1EBE0",
+  outEdge: "#DDD3C2",
+  outBar: "#E4DACA",
+  outGuide: "#CFC4B1",
+  outFill: "#D6CBB8",        // a cost part on the dollar bar
+  outFillEdge: "#C3B7A2",    // and its edge
+  outMark: "#8A7F6C",        // a cost's share bar
+  outInk: "#3D372B",         // ink on stone
+  // what's left: the Profit row and tile
+  leftBand: "#D5EADF",
+  leftEdge: "#B9D9C8",
+  restFill: "#7CC6A6",       // the rest of the profit on the dollar bar
+  restEdge: "#5FAE8C",
+  sparkLeft: "#6FBF9D",      // the bars over the months: what's left
+  sparkLoss: "#D98A80",      // and costs beyond revenue
+  neutralBand: "#F3EEE4",    // the Members group
+  shortCell: "#FBF1D0",      // short of the target, as a cell
+  shortHatch: "#F6E3A1",     // and as the hatched segment of the members bar
+  overCell: "#DDEFE6",       // over the target
 };
 
 /* Archivo everywhere a figure or a label appears; Outfit for prose. Both loaded in
