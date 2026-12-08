@@ -5,6 +5,7 @@ import { PLAN_COLOR, PLAN_TINT, num, pct, stampOf } from "./format.js";
 import { Btn, Field, IconBtn, MonthSelect, PlanStep, Segs, StatePill, jumpTo } from "./controls.jsx";
 import PlanChart from "./PlanChart.jsx";
 import SideBySide from "./SideBySide.jsx";
+import WhatIf, { useWhatIf } from "./WhatIf.jsx";
 
 export default function Plans({ p, can, save, at, pick, setPick, months, note }) {
   const owner = p.owner;
@@ -12,11 +13,19 @@ export default function Plans({ p, can, save, at, pick, setPick, months, note })
   const [measure, setMeasure] = useState("members");
   const ms = months.filter((k) => k >= p.today.slice(0, 7));
   const put = (key, value, o) => save([{ path: at("plans", key), value }], { where: "s3", planKey: key, ...o });
+  const w = useWhatIf({ p, pick });
+  // a trial opens on the share measure: what it moves is what the owner makes
+  const toggle = () => { if (w.open) w.close(); else { w.start(); setView("chart"); setMeasure("share"); } };
+  // one save holding only what differs, so one Undo puts all of it back
+  const keep = () => { const list = w.list; if (!list.length) return; w.close(); save(list, { where: "s3", planKey: pick }); };
+  const shown = w.view || p;                               // the previewed plan once anything differs
   return (
     <PlanStep n={3} title="Three plans" pad="14px 20px 18px" gap={14}
+              right={<Btn icon="sliders" pressed={w.open} onClick={toggle}>What if</Btn>}
               hint={can ? "Three ways the year could go. Drag a dot on the chart, or type the numbers underneath."
                 : "Three ways the year could go."}>
       {note?.("s3")}
+      <WhatIf p={p} w={w} pick={pick} can={can} onKeep={keep} />
       <div style={{ display: "flex", alignItems: "center", gap: "10px 16px", flexWrap: "wrap" }}>
         <Segs label="How to look at the plans" value={view} onChange={setView}
               options={[["Chart", "chart", "chartLine"], ["Side by side", "compare", "columns"]]} />
@@ -31,17 +40,18 @@ export default function Plans({ p, can, save, at, pick, setPick, months, note })
         </div>
       </div>
       {view === "chart"
-        ? <PlanChart p={p} can={can} pick={pick} setPick={setPick} measure={measure}
-                     onMove={(key, milestones) => put(key, { milestones })} />
-        : <SideBySide p={p} />}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 12 }}>
-        {p.plans.map((x) => <Card key={x.key} x={x} owner={owner} can={can} months={ms} on={x.key === pick}
-                                  onSave={(value, o) => put(x.key, value, o)}
-                                  onSee={() => { setPick(x.key); jumpTo("s4"); }} />)}
-      </div>
+        ? <PlanChart p={shown} saved={w.view ? p : null} still={w.open} can={can} pick={pick} setPick={setPick}
+                     measure={measure} onMove={(key, milestones) => put(key, { milestones })} />
+        : <SideBySide p={shown} />}
+      {w.open ? null : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 12 }}>
+          {p.plans.map((x) => <Card key={x.key} x={x} owner={owner} can={can} months={ms} on={x.key === pick}
+                                    onSave={(value, o) => put(x.key, value, o)}
+                                    onSee={() => { setPick(x.key); jumpTo("s4"); }} />)}
+        </div>)}
       <div style={{ fontSize: 12, color: L.bodyDim }}>
         New members are what it takes to reach each month&rsquo;s count, plus replacing those who don&rsquo;t renew
-        ({pct(p.settings.renew_pct.value)} renew). Members start from {num(p.plans[0].start_members)} the month before the plan.
+        ({pct(shown.settings.renew_pct.value)} renew). Members start from {num(shown.plans[0].start_members)} the month before the plan.
       </div>
     </PlanStep>
   );

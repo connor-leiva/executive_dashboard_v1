@@ -94,6 +94,11 @@ class LockBody(BaseModel):
     clear: bool = False
 
 
+class PreviewBody(BaseModel):
+    company: str = Field(min_length=1, max_length=200)
+    changes: list[Change] = Field(default_factory=list, max_length=12)    # What if moves three things at most
+
+
 class AskBody(BaseModel):
     about: dict                    # {"kind": "tx", "key"} | {"kind": "line", "view", "line", "month"} | {"kind": "pair", "pair"}
     question: str = Field(min_length=1, max_length=1000)
@@ -276,10 +281,13 @@ async def forward(user: User = Depends(current_user), s: AsyncSession = Depends(
             "budgets": {c: bk.budget(c) for c in bk.companies}, "can_decide": _may_decide(user), "live_error": err}
 
 
-async def _plan_inputs(s: AsyncSession, user: User, bk: eng.Books, company: str | None):
+async def _plan_inputs(s: AsyncSession, user: User, bk: eng.Books, company: str | None, trying: list | None = None):
     """What a company's Plan is built from: its block from the members' records, its saved settings, and its QuickBooks
     months after the file's year (the normal Books tab's monthly pull, read only). The block stays on the server:
-    the plan carries its counts and its average, never a member's name."""
+    the plan carries its counts and its average, never a member's name.
+
+    `trying` is a preview's validated changes, [(path, value)]: they are laid over a copy of the saved settings, so
+    what is saved never moves."""
     co = cleanup_plan.plan_company(bk.d)
     if co is None or (company and company != co):
         raise HTTPException(404, "There's no plan for that company.")
@@ -288,6 +296,11 @@ async def _plan_inputs(s: AsyncSession, user: User, bk: eng.Books, company: str 
     if block is None:
         raise HTTPException(503, err or "The plan needs the members' records, and there are none for this company yet.")
     saved = (bk.inp.get("plan") or {}).get(co) or {}
+    if trying:
+        over = {"plan": {co: json.loads(json.dumps(saved))}}
+        for path, value in trying:
+            eng.set_path(over, path, value)
+        saved = over["plan"][co]
     biz = await roles.membership(s, user.tenant_id)
     last = f"{bk.d['period']['start'][:4]}-{bk.MONTHS[-1]:02d}"
     today = cleanup_live._today()
@@ -305,6 +318,30 @@ async def plan(company: str | None = None, user: User = Depends(current_user), s
     out = cleanup_plan.build(bk, block, saved, qb, today, bk.d.get("salary_owner"))
     return {**out, "short": (bk.d.get("company_short") or {}).get(co, co), "can_decide": _may_decide(user),
             "lines_all": {"revenue": cleanup_plan.plan_lines(bk.d)[0], "costs": cleanup_plan.plan_lines(bk.d)[1]}}
+
+
+@router.post("/plan/preview")
+async def plan_preview(body: PreviewBody, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    """The Plan as it would read with a few settings changed (the page's What if). Each change is checked exactly as a
+    save checks it, then laid over a copy of the saved settings. Nothing is written: no state, no stamp, no audit row.
+    It only reads, so anyone who can read the plan may try one; keeping the numbers is a save, and an owner's."""
+    bk, _, _ = await _books(s, user)
+    if body.company != cleanup_plan.plan_company(bk.d):
+        raise HTTPException(404, "There's no plan for that company.")
+    trying = []
+    for c in body.changes:
+        path = [str(p) for p in c.path]
+        if len(path) < 3 or path[0] != "plan" or path[1] != body.company:
+            raise HTTPException(400, "A preview only tries the plan's own settings.")
+        try:
+            trying.append((path, cleanup_plan.validate(bk.d, path, c.value)))
+        except cleanup_plan.PlanError as e:
+            raise HTTPException(400, str(e))
+    co, block, saved, qb, today = await _plan_inputs(s, user, bk, body.company, trying)
+    out = cleanup_plan.build(bk, block, saved, qb, today, bk.d.get("salary_owner"))
+    return {**out, "short": (bk.d.get("company_short") or {}).get(co, co), "can_decide": _may_decide(user),
+            "lines_all": {"revenue": cleanup_plan.plan_lines(bk.d)[0], "costs": cleanup_plan.plan_lines(bk.d)[1]},
+            "preview": True}
 
 
 @router.get("/plan/track")

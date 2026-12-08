@@ -53,6 +53,11 @@ export function lockPlan(body) {
   return postJSON("/cleanup/plan/lock", body);
 }
 
+/* The plan as it would read with a few settings changed (What if). Writes nothing. */
+export function previewPlan(company, changes) {
+  return postJSON("/cleanup/plan/preview", { company, changes });
+}
+
 /* Every transaction in the year, with its words and where the books put it (one gzipped read). */
 export function useCleanupTransactions(rev) {
   return useEndpoint("/cleanup/transactions", null, [rev]);
