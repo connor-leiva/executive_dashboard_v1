@@ -6,7 +6,7 @@ import { Stat } from "./parts.jsx";
 import { Btn, Field, IconBtn, MonthSelect, PlanStep } from "./controls.jsx";
 import MembersChart from "./PlanChart.jsx";
 
-export default function Plans({ p, can, save, at, pick, setPick, months }) {
+export default function Plans({ p, can, save, at, pick, setPick, months, note }) {
   const owner = p.owner;
   const ms = months.filter((k) => k >= p.today.slice(0, 7));
   const heads = ["Plan", "Members", "New members", "Revenue", "Costs", "Profit", `${owner}'s share`, "Target", ""];
@@ -15,6 +15,7 @@ export default function Plans({ p, can, save, at, pick, setPick, months }) {
               hint="Three ways the year could go. Drag a dot on the chart, or type the numbers underneath."
               right={<span style={{ fontSize: 12, color: L.bodyDim, paddingTop: 5, textAlign: "right" }}>
                 {p.period.label} · click a plan to see it line by line</span>}>
+      {note?.("s3")}
       <MembersChart p={p} />
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 880, fontFamily: F.body, fontSize: 13 }}>
@@ -47,7 +48,7 @@ export default function Plans({ p, can, save, at, pick, setPick, months }) {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 12 }}>
         {p.plans.map((x) => <Milestones key={x.key} x={x} can={can} months={ms}
-                                        onSave={(value) => save([{ path: at("plans", x.key), value }])} />)}
+                                        onSave={(value, o) => save([{ path: at("plans", x.key), value }], { where: "s3", planKey: x.key, ...o })} />)}
       </div>
     </PlanStep>
   );
@@ -56,7 +57,7 @@ export default function Plans({ p, can, save, at, pick, setPick, months }) {
 /* One plan's members by month: "90 by Jan 2027", a straight line between them from today's count. */
 function Milestones({ x, can, months, onSave }) {
   const list = x.milestones;
-  const put = (next) => onSave({ milestones: next });
+  const put = (next, o) => onSave({ milestones: next }, o);
   const last = list.length ? list[list.length - 1] : null;
   return (
     <div style={{ border: `1px solid ${L.ruleInner}`, borderRadius: 10, padding: "10px 12px", display: "grid", gap: 7,
@@ -80,7 +81,8 @@ function Milestones({ x, can, months, onSave }) {
       {can && list.length < 12 ? (
         <div><Btn icon="plus" height={32} onClick={() => {
           const key = last ? (months.find((k) => k > last.key) || last.key) : months[1] || months[0];
-          put([...list, { key, members: last ? last.members : 90 }]);
+          put([...list, { key, members: last ? last.members : 90 }],
+              { note: `Added a milestone to the ${x.label} plan. Set its members and month.` });
         }}>Add a milestone</Btn></div>) : null}
       <span style={{ fontSize: 12, color: L.bodyDim }}>{x.set ? stampOf(x.stamp) : "Where it starts: Dec 4's numbers."}</span>
     </div>

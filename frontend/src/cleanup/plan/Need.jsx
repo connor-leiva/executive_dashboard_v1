@@ -4,7 +4,7 @@ import { Bar, Button, Chip, Controls, EYEBROW, F, L, Loss, NUM, Note, NumberFiel
 import { Btn, Field, NextLink, PlanStep } from "./controls.jsx";
 import { BUCKET, PLAN_COLOR, UNIT, cell, dec1, head, num, pct, row, stampOf } from "./format.js";
 
-export default function Need({ p, can, set }) {
+export default function Need({ p, can, set, note }) {
   const f = p.floor;
   const s = p.settings;
   const owner = p.owner;
@@ -13,6 +13,7 @@ export default function Need({ p, can, set }) {
   return (
     <PlanStep n={2} title="What it has to make"
               hint={`Type what ${owner} needs to take home. The page works out how many members that takes.`}>
+      {note?.("s2")}
       <div style={{ display: "grid", gap: 12, fontFamily: F.body, fontSize: 14, color: L.body,
                     lineHeight: 1.55 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 10px", fontSize: 15, color: L.body }}>

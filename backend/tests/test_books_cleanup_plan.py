@@ -392,6 +392,37 @@ async def test_a_plan_setting_is_an_owners_and_says_who_set_it(ctx, monkeypatch)
         assert (tgt["value"], tgt["set"], tgt["stamp"]) == (1_000_000, False, None)
 
 
+async def test_a_save_says_what_each_path_held_before_so_the_page_can_undo(ctx, monkeypatch):
+    monkeypatch.setattr(live, "_today", lambda: NOW)
+    H, price = _H(ctx["owner"]), ["plan", CLUB, "price"]
+    put = lambda c, changes: c.put("/api/v1/cleanup/inputs", headers=H, json={"changes": changes})
+    async with _client() as c:
+        start = (await c.get("/api/v1/cleanup/plan", headers=H)).json()["settings"]["price"]
+        assert start["set"] is False
+        # nobody had saved a price: it held nothing, not the default the plan starts from
+        r = await put(c, [{"path": price, "value": 1800}])
+        assert r.status_code == 200 and r.json()["was"] == [None]
+        # saved again: the first value
+        assert (await put(c, [{"path": price, "value": 2000}])).json()["was"] == [1800]
+        # two at once come back in the order sent, and a list is given back whole
+        steps = [{"line": "Staff and contractors", "amount": 500, "at": 5, "label": "A hire", "on": True}]
+        r = await put(c, [{"path": ["plan", CLUB, "steps"], "value": steps}, {"path": price, "value": 2100}])
+        assert r.json()["was"] == [None, 2000]
+        r = await put(c, [{"path": ["plan", CLUB, "steps"], "value": []}])
+        assert [x["label"] for x in r.json()["was"][0]] == ["A hire"]
+        # Undo sends `was` back. Back to the first save, the price is still somebody's setting...
+        await put(c, [{"path": price, "value": 1800}])
+        now = (await c.get("/api/v1/cleanup/plan", headers=H)).json()["settings"]["price"]
+        assert (now["value"], now["set"]) == (1800, True)
+        # ...and back past it, with the None the first save returned, it starts from the records again: no stamp
+        assert (await put(c, [{"path": price, "value": None}])).json()["was"] == [1800]
+        now = (await c.get("/api/v1/cleanup/plan", headers=H)).json()["settings"]["price"]
+        assert (now["value"], now["set"], now["stamp"]) == (start["value"], False, None)
+        # a save that is refused changes nothing and returns no `was`
+        r = await put(c, [{"path": ["plan", CLUB, "owner_share"], "value": 150}])
+        assert r.status_code == 400 and "percentage" in r.json()["detail"]
+
+
 async def test_a_locked_budget_holds_and_plan_vs_actual_flags_a_line_over_it(ctx, monkeypatch):
     monkeypatch.setattr(live, "_today", lambda: NOW)
     H = _H(ctx["owner"])
