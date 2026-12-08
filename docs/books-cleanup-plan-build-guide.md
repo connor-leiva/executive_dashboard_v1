@@ -1523,6 +1523,45 @@ while building.
 
 ### Phase 5
 
+- **Commit:** the squash of PR #63 on `main`.
+- **What changed:** `plan/usePlanSaver.js` replaces `useSaver` on this page: it keeps each plan's server totals
+  before a save, keeps `was` from the response, and when the next payload lands says what moved.
+  `plan/moved.js` (pure, with `moved.test.js`) writes §5.3's sentence. The answer shows as a green note under the
+  row that was changed (or at the top of its step, or under the period strip), in the rail's save card and as one
+  word in the step strip, each with Undo. A refused save shows the server's sentence in gold in the same place.
+  Backend, additive: `PUT /cleanup/inputs` returns `"was"`, what each path held before, in the order of `changes`.
+- **Gate, as measured** (headless Chromium, the invented Club workspace, at windows 1680, 1440 and 1280):
+  - Price from $20,000 to $21,000 in step 5: under the row, "Saved. Owner's share on the Floor plan: +$54,000. It
+    is short $182,800." and Undo. The rail (1680): "Saved just now", the same sentence, Undo. The strip (1440,
+    1280): "Saved" and Undo. These are the figures §5.3 gives for this change.
+  - Undo: the field reads 20,000 again, the row reads "Starts from what the 60 members on record pay a year, on
+    average" (not "Set by..."), the note reads "Put back the way it was." and no Undo is left on the page.
+  - A share of 150 in step 2: "Not saved. A percentage from 0 to 100." in gold at the top of step 2, the strip
+    reads "Not saved", and the field shows 60 again.
+  - A flag setting: "Saved. This only changes what Plan vs actual flags. The plans did not move."
+  - Also tried, each with its Undo: a line's amount (the note sits under that line's row), the target alone ("The
+    Floor plan now gets there."), a new milestone, a new one-time cost, and the period ("The plan now runs Jan –
+    Jun 2027.").
+  - `node --test src/cleanup/plan/moved.test.js`: the four branches, a note passed in, a target change alone; 32
+    node tests pass in all. `pytest tests/test_books_cleanup_plan.py`: 30 passed, with the `was` case. C1, C2, C4,
+    C5, C6: 0. C3 lists only `controls.jsx`. C9 holds. `build:dashboard` passes.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase5-{1680,1440,1280}-price-saved.png`,
+  `phase5-1680-rail.png`, `phase5-{1440,1280}-strip.png`, `phase5-{1680,1440,1280}-refused.png`.
+- **Decided while building:**
+  - **`was` for a plan path is the saved value alone.** `merged_inputs` lays the saved plan over whatever the file
+    carries, so the audit row keeps reading the merged value as before, and `was` reads the raw saved one. A plan
+    setting nobody had saved comes back `None`, and Undo returns it to "Starts from...". For every other path
+    `was` is what the audit row already calls `from`.
+  - **"Saved." shows as soon as the PUT answers**, with Undo. The sentence fills in when the re-read lands. If the
+    re-read fails, the note still says the change was saved and still offers Undo, instead of saying nothing.
+  - **The months picked in step 1 answer at the top of step 1** (`where: "s1"`), which §5.3's list of places does
+    not name. The period answers under the period strip (`top`).
+  - **A milestone change answers at the top of step 3**, about the plan whose milestones moved (`planKey`), not
+    the plan picked in the rail.
+  - **Someone who only reads never sees Undo** (§5.5); they cannot save, so there is nothing to undo.
+  - **An Undo is a save**, so the setting it restores to an earlier typed value is stamped by whoever pressed Undo.
+    Restoring to "never saved" clears the stamp.
+
 ### Phase 6
 
 ### Phase 7

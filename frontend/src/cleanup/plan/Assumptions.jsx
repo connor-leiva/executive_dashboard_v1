@@ -33,7 +33,7 @@ function Setting({ k, label, help, unit, s, can, set, top, after }) {
         {can && s.set ? <Btn quiet icon="undo" onClick={() => set(k, null)} title="Back to where it started" height={32}
                              style={{ padding: "0 9px" }}>Reset</Btn> : null}
       </div>
-      {after}
+      {after ? <div style={{ gridColumn: "1 / -1" }}>{after}</div> : null}
     </div>
   );
 }
@@ -86,7 +86,7 @@ export default function Assumptions({ p, can, save, set, at, months, note }) {
   const s = p.settings;
   const owner = p.owner;
   const t = p.today_view;
-  const putLine = (l, value) => save([{ path: at("lines", l.line), value }]);
+  const putLine = (l, value) => save([{ path: at("lines", l.line), value }], { where: `a-l-${slug(l.line)}` });
   const from = (l) => {
     if (l.set) return stampOf(l.stamp) || "set here";
     if (l.bucket === "fixed") return `today's pace (${t.label})`;
@@ -181,7 +181,7 @@ export default function Assumptions({ p, can, save, set, at, months, note }) {
                       {can && l.set ? <IconBtn icon="undo" label="Reset this line" title="Reset: back to fixed, at today's pace"
                                                onClick={() => putLine(l, null)} /> : null}
                     </div>
-                    {note?.(`a-l-${slug(l.line)}`)}
+                    {note?.(`a-l-${slug(l.line)}`, { gridColumn: "1 / -1" })}
                   </div>
                 </div>);
             })}

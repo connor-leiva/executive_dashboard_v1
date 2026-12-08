@@ -61,7 +61,7 @@ function Tile({ label, icon, value, loss, sub, bar, look, open, toggle, why, bas
 const Op = ({ children }) => <span aria-hidden="true" style={{ flex: "none", alignSelf: "center", width: 16, display: "flex",
   justifyContent: "center", fontFamily: F.num, fontSize: 24, color: L.body }}>{children}</span>;
 
-export default function Today({ p, can, set }) {
+export default function Today({ p, can, set, note }) {
   const t = p.today_view;
   const lb = p.settings.lookback;
   const picked = new Set(lb.value);
@@ -82,6 +82,7 @@ export default function Today({ p, can, set }) {
               hint="A normal month right now, taken from the books. Every plan starts from these numbers."
               right={<span style={{ fontSize: 12, color: L.bodyDim, paddingTop: 5, textAlign: "right" }}>
                 The average of {t.label}</span>}>
+      {note?.("s1")}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 12 }}>
         <Who icon="people" value={num(t.members)} words="members today" {...ask("members")}
              sub={t.left_out ? `${t.left_out} more on the records with no renewal date, not counted` : "on the records, paying"} />

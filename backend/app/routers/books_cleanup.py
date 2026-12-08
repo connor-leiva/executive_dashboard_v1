@@ -632,12 +632,20 @@ async def put_inputs(body: ChangeSet, user: User = Depends(current_user), s: Asy
         s.add(st)
     saved = json.loads(json.dumps(st.inputs or {}))       # a copy: mutating the loaded dict skips the UPDATE
     now = eng.merged_inputs(bk.d, saved)
-    before = []
-    for path, value in clean:
-        node = now
+    before, undo = [], []
+
+    def held(tree, path):
+        node = tree
         for p in path[:-1]:
             node = node.get(p) if isinstance(node, dict) else None
-        before.append(node.get(path[-1]) if isinstance(node, dict) else None)
+        return node.get(path[-1]) if isinstance(node, dict) else None
+
+    for path, value in clean:
+        before.append(held(now, path))
+        # what the path held before, for the page's Undo. A plan setting reads the saved value alone, never one the
+        # file merged in: a setting nobody had saved comes back as None, so undoing returns it to "Starts from...".
+        # A copy, since the next change in the set may write into the same branch.
+        undo.append(json.loads(json.dumps(held(saved, path) if path[0] == "plan" else before[-1])))
         eng.set_path(saved, path, value)
         if path[0] == "plan":
             # who set a plan setting and when, beside it, so the page can say "set by Connor, Dec 4"; a reset clears it
@@ -659,7 +667,8 @@ async def put_inputs(body: ChangeSet, user: User = Depends(current_user), s: Asy
     await s.commit()
     bk2, _, _ = await _books(s, user)
     return {"version": st.version, "checks": bk2.checks(),
-            "net_income": {c: bk2.net_income(c) for c in bk2.companies}}
+            "net_income": {c: bk2.net_income(c) for c in bk2.companies},
+            "was": undo}                                    # in the order of `changes` (the Plan page's Undo)
 
 
 @router.post("/dataset")
