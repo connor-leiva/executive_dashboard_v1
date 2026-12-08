@@ -1305,6 +1305,32 @@ while building.
 
 ### Phase 0
 
+- **Commit:** the squash of PR #58 on `main`.
+- **What changed:** `CleanupPlan.jsx` is now a 3 line re-export of `plan/index.jsx` (the default, `Stat`,
+  `MonthSelect`, `addMonths`, `monthRange`, `stampOf`). The page's code moved as it was into `plan/`: `index.jsx`,
+  `Today.jsx`, `Need.jsx`, `Plans.jsx`, `PlanChart.jsx`, `ByLine.jsx`, `Assumptions.jsx`, `Lock.jsx`. `plan/icons.jsx`
+  holds the 29 icons of §8.2. `plan/controls.jsx` is empty. `theme.js` `LEDGER` has the 32 new tokens of §9.1, one
+  comment each.
+- **Gate, as measured:**
+  - `npm --prefix frontend run build:dashboard`: passes. `pytest tests/test_books_cleanup_plan.py`: 26 passed.
+  - Plan and Plan vs actual at a 1440 window, before and after, on the invented Club workspace: the two pairs of
+    screenshots are identical pixel for pixel (compared with an image difference, no differing pixel).
+  - `CleanupPlan.jsx` is 3 lines; `CleanupTrack.jsx` still imports `Stat` from it.
+  - C1 returns 0.
+- **Screenshots:** `docs/books-cleanup-plan-shots/phase0-before-plan-1440.png`, `phase0-after-plan-1440.png`,
+  `phase0-before-track-1440.png`, `phase0-after-track-1440.png`.
+- **Decided while building:**
+  - Two small files §8.5 does not list hold what the steps share until Phase 2 moves it into `controls.jsx`:
+    `plan/format.js` (`num`, `dec1`, `pct`, the month helpers, `stampOf`, the plan colours) and `plan/parts.jsx`
+    (`Stat`, `MonthSelect`, `TextField`). Principle 5 (one place) decided it: seven step files would otherwise each
+    carry a copy.
+  - Icons use the prototype's 1.7 stroke, not the intranet's 1.6 (principle 10: the prototype is the look).
+  - Screenshots for this record live in `docs/books-cleanup-plan-shots/`, as palette PNGs to keep the repository
+    small. They are taken on a local workspace built from the test suite's invented file (Club, 60 members at
+    $20,000, five cost lines), never on a real tenant (D19).
+  - The kickoff asks for one branch per phase. The build session may push to one branch only, so each phase reuses
+    that branch name, restarted from the latest `main` after the previous squash merge. One PR per phase is kept.
+
 ### Phase 1
 
 ### Phase 2
