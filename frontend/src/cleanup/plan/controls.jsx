@@ -79,6 +79,9 @@ export function jumpTo(id, flash) {
   const el = typeof document !== "undefined" ? document.getElementById(id) : null;
   if (!el) return;
   el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+  // a step takes the focus with it (its section can hold it), so a keyboard carries on from where it jumped to and
+  // can pass over step 4's table of figures; a row inside a step cannot hold focus, and nothing moves
+  if (el.tabIndex === -1 && el.tagName === "SECTION") { try { el.focus({ preventScroll: true }); } catch { /* old browser */ } }
   // `flash` is true for the row landed on, or the id of something inside it (step 2's field, from the table)
   const lit = flash === true ? el : typeof flash === "string" ? document.getElementById(flash) : null;
   if (lit) {
@@ -91,7 +94,7 @@ export function jumpTo(id, flash) {
 /* ── buttons ──────────────────────────────────────────────────────────────────────────────────── */
 
 export function Btn({ children, onClick, primary, quiet, icon, iconAfter, iconSize = 16, disabled, title, pressed, href,
-                      height, style, label, expanded, bare, type = "button" }) {
+                      height, style, label, expanded, bare, id, type = "button" }) {
   // `bare` is a button that draws itself (a lock option, a table's group row): no class, only what `style` says
   const cls = bare ? "pl-bare" : `pl-b${primary ? " p" : ""}${quiet ? " q" : ""}`;
   const st = { ...(height ? { height } : null), ...style };
@@ -102,7 +105,7 @@ export function Btn({ children, onClick, primary, quiet, icon, iconAfter, iconSi
               onClick={(e) => { if (onClick) { e.preventDefault(); onClick(e); } }}>{inner}</a>;
   }
   return (
-    <button type={type} className={cls} onClick={onClick} disabled={disabled} title={title} aria-label={label}
+    <button id={id} type={type} className={cls} onClick={onClick} disabled={disabled} title={title} aria-label={label}
             aria-pressed={pressed == null ? undefined : !!pressed} aria-expanded={expanded == null ? undefined : !!expanded}
             style={st}>{inner}</button>
   );
@@ -233,7 +236,8 @@ export function Field({ value, onSave, unit, width = 150, label, readOnly, id, s
              style={plain ? { padding: "0 10px" } : undefined}
              value={draft === null ? grouped(value) : draft}
              onFocus={(e) => { setDraft(value === null || value === undefined ? "" : String(value)); const el = e.currentTarget;
-                               requestAnimationFrame(() => { try { el.select(); } catch { /* gone */ } }); }}
+                               // only while it still has focus: select() takes focus back in Chromium, which would trap a quick Tab
+                               requestAnimationFrame(() => { try { if (document.activeElement === el) el.select(); } catch { /* gone */ } }); }}
              onChange={(e) => setDraft(e.target.value)} onBlur={commit}
              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur();
                                  if (e.key === "Escape") { skip.current = true; e.currentTarget.blur(); } }} />
@@ -328,7 +332,7 @@ export function Say({ icon = "info", tone = "plain", children, style }) {
 
 export function PlanStep({ n, id, title, hint, right, dot, children, pad = "16px 20px 18px", gap = 16 }) {
   return (
-    <section id={id || `s${n}`} aria-labelledby={`pl-h${n}`}
+    <section id={id || `s${n}`} aria-labelledby={`pl-h${n}`} tabIndex={-1}
              style={{ border: `1px solid ${L.ruleInner}`, borderRadius: 13, background: L.paper }}>
       <header style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "15px 20px 13px", flexWrap: "wrap",
                        borderBottom: `1px solid ${L.ruleHeader}`, background: L.colHead, borderRadius: "13px 13px 0 0" }}>

@@ -45,7 +45,7 @@ recommendation text). A different workspace's cleanup would be a different file.
 | Audit category "Books" | `services/audit.py`; 0093 also rebuilds Postgres' `ck_audit_log_category` to allow it (without that, every save is a 500 in production and green everywhere else — `test_audit_categories.py` now checks the pairing) |
 | The tab exists only while a file is loaded | `backend/app/services/tabs.py` (`_has_cleanup`) |
 | Command-line loader | `backend/scripts/load_books_cleanup.py` |
-| Frontend | `frontend/src/cleanup/` (shell `Cleanup.jsx`, one file per page) |
+| Frontend | `frontend/src/cleanup/` (shell `Cleanup.jsx`, one file per page). The Plan tab is its own folder, `frontend/src/cleanup/plan/` (`index.jsx`, one file per step, `controls.jsx` for every button and field, and pure helpers with `node --test` files beside them); `CleanupPlan.jsx` re-exports it |
 | Tests | `backend/tests/test_books_cleanup.py`, `test_books_cleanup_live.py`, `test_books_cleanup_forward_fixes.py`, `test_books_cleanup_plan.py`, `test_migration_0093_cleanup.py` |
 
 ## The pages
@@ -267,6 +267,24 @@ Everything is saved like a decision, under `inputs.plan[company]` (owners and ad
 Each setting says where it starts from and, once changed, who changed it and when (`stamps`); a reset (None) takes it
 back. None of it changes the books, the entries or QuickBooks. Reads: `GET /cleanup/plan`, `GET /cleanup/plan/track`
 (anyone with the tab; no member is named -- only the count and the average price -- which the access sweep checks).
+
+**The Plan page, rebuilt (2026-12, `docs/books-cleanup-plan-build-guide.md`).** The page is six steps read top to
+bottom (today, what it has to make, three plans, line by line, what the plan assumes, lock) with a rail or a step
+strip that follows the scroll. The server computes and the browser formats, so three things were added to the API,
+all additive:
+
+* **`PUT /cleanup/inputs` says what each path held before** (`was`, one entry per change, in the order sent). A plan
+  setting reports its saved value alone, so a setting nobody had saved comes back as `None`. The page uses it for
+  one-level Undo, and to say what a change moved.
+* **`GET /cleanup/plan` carries every figure the page prints.** `plans[].line_totals`, `plans[].split` (where each
+  dollar of revenue goes, in whole cents that add to 100), `plans[].pct_of_target`,
+  `plans[].grains[g].rows[].over_short` and `totals.over_short`, `plans[].grains.month.rows[].take_to_date` (the
+  chart's share measure), `lines[].share_today`, `floor.bar` and `floor.short_at_floor`, and `partner.with_owner`.
+  Nothing on the page adds, subtracts or averages money or members; it only places and compares what it was sent.
+* **`POST /cleanup/plan/preview`** (`{ company, changes }`, at most 12, every path under `["plan", company]`) returns
+  the plan as it would read with those settings: each change is checked exactly as a save checks it, then laid over a
+  copy of the saved settings. It writes nothing (no state, no stamp, no audit row), so anyone who can read the plan
+  may call it. The page's What if uses it; keeping the numbers is an ordinary save, and an owner's or admin's.
 
 Pinned by `test_books_cleanup_plan.py`: every figure worked by hand on the invented file (the member path, a month's
 arithmetic, refunds, step and one-time costs, the floor, the roll-ups), the settings refused and reset, and through
