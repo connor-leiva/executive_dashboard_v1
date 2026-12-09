@@ -45,6 +45,10 @@ const VERDICT_FIELDS = [
   ["target_cost_per_paid", "Target cost per paid seat ($)"],
 ];
 
+// Meta action types compared with each step ("Meta saw N / GoHighLevel has M").
+const META_STEPS = [["requests", "Seat requests"], ["booked", "Booked calls"], ["paid", "Paid seats"]];
+const META_DEFAULTS = { requests: ["lead"], booked: ["schedule"], paid: ["purchase"] };
+
 function stagesFrom(cfg) {
   const out = {};
   LIST_KEYS.forEach((k) => { out[k] = linesToText(cfg?.[k]); });
@@ -55,6 +59,8 @@ function stagesFrom(cfg) {
   out.labels = Object.fromEntries(LABEL_FIELDS.map(([k]) => [k, cfg?.labels?.[k] || ""]));
   out.learning_ends_on = cfg?.learning_ends_on || "";
   out.verdict = Object.fromEntries(VERDICT_FIELDS.map(([k]) => [k, cfg?.verdict?.[k] ?? ""]));
+  out.meta_actions = Object.fromEntries(META_STEPS.map(([k]) => [
+    k, linesToText(cfg?.meta_actions?.[k] ?? META_DEFAULTS[k])]));
   return out;
 }
 
@@ -152,6 +158,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
     body.learning_ends_on = stages.learning_ends_on || null;
     body.verdict = Object.fromEntries(Object.entries(stages.verdict)
       .filter(([, v]) => String(v).trim() !== "").map(([k, v]) => [k, Number(v)]));
+    body.meta_actions = Object.fromEntries(META_STEPS.map(([k]) => [k, textToLines(stages.meta_actions[k])]));
     return body;
   }
 
@@ -400,6 +407,19 @@ export default function SettingsScreen({ data, account, onSaved }) {
                        value={stages.verdict[k]}
                        onChange={(e) => setStages((s) => ({ ...s, verdict: { ...s.verdict, [k]: e.target.value } }))} />
               </label>
+            ))}
+          </fieldset>
+          <fieldset className="ax-stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
+            <legend className="ax-label">Meta action types compared with each step</legend>
+            <span className="ax-meta">
+              One per line. The funnel table shows &quot;Meta saw N / GoHighLevel has M&quot; for each
+              step that has a type. Empty stops comparing that step. Custom pixel events arrive
+              together as offsite_conversion.fb_pixel_custom; the types Meta actually returned are
+              listed under the funnel table.
+            </span>
+            {META_STEPS.map(([k, label]) => (
+              <Field key={k} label={label} id={`meta-${k}`} value={stages.meta_actions[k]}
+                     onChange={(v) => setStages((s) => ({ ...s, meta_actions: { ...s.meta_actions, [k]: v } }))} />
             ))}
           </fieldset>
           {notice?.scope === "funnel" && <p className="ax-text" role="status">{notice.text}</p>}

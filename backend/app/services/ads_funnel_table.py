@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import Ad, AdAccount, AdCampaign, AdInsightDaily
 from . import ads as A
 from . import ads_rules as R
+from . import meta_actions as M
 from .forum_people import (
     build_people,
     catalog_from,
@@ -67,6 +68,8 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
     level = level if level in LEVELS else "campaign"
     cfg = cfg or {}
     labels = step_labels(cfg)
+    wanted = M.meta_actions_in_force(cfg.get("meta_actions"))
+    seen_rows: list = []
     camps = {c.id: c for c in campaigns}
     camp_by_ext = {str(c.external_id): c for c in campaigns if c.external_id}
     ad_by_ext = {str(a.external_id): a for a in ads if a.external_id}
@@ -88,7 +91,7 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
         r = rows.get(key)
         if r is None:
             r = rows[key] = {"key": key, "level": level, "spend": 0.0, "impressions": 0,
-                             "link_clicks": 0, "leads": 0,
+                             "link_clicks": 0, "leads": 0, "meta": {s: 0 for s in PEOPLE_STEPS},
                              **{s: [] for s in PEOPLE_STEPS}, "note": None, **info}
         return r
 
@@ -127,7 +130,8 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
                 r = row_for(f"brand:{info['brand']}", name=info["brand"], brand=info["brand"])
             else:
                 r = row_for(f"campaign:{info['campaign_external_id']}", **info, name=info["campaign"])
-            _add(r, ins, lead_actions)
+            _add(r, ins, lead_actions, wanted)
+            seen_rows.append(ins)
     else:
         ads_by_id = {a.id: a for a in ads}
         for ins in ad_insights:
@@ -138,7 +142,8 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
             if found is None:
                 continue
             key, info = found
-            _add(row_for(key, **info), ins, lead_actions)
+            _add(row_for(key, **info), ins, lead_actions, wanted)
+            seen_rows.append(ins)
 
     # People. Each lands on the row its tie reaches at this level, or on a partial row that
     # names what is missing, or on "Not tied to an ad" with the reason.
@@ -187,7 +192,7 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
             r = untied.setdefault(reason, {"key": f"{UNTIED}:{len(untied)}", "level": level,
                                            "name": "Not tied to an ad", "note": reason,
                                            "untied": True, "spend": None, "impressions": None,
-                                           "link_clicks": None, "leads": None,
+                                           "link_clicks": None, "leads": None, "meta": None,
                                            **{s: [] for s in PEOPLE_STEPS}})
         else:
             key, info = target
@@ -215,6 +220,7 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
         # row's tied cost is its cost. Only the totals can differ (see below).
         r["cost_per_tied"] = dict(r["cost_per"])
         r["lead_note"] = _lead_note(r, labels)
+        r["meta_lines"] = _meta_lines(r.get("meta"), counts, wanted, labels)
         r["verdict"] = (None if level == "brand" or r.get("partial") else
                         R.row_verdict(r, cfg.get("verdict"), thresholds=thresholds,
                                       learning_ends_on=cfg.get("learning_ends_on"), today=today,
@@ -242,6 +248,8 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
         # who never clicked an ad (a member buying a guest seat) is real, but not the ads' doing.
         totals["cost_per_tied"][step] = _money(spend, len(tied))
     totals["tied_note"] = _tied_note(totals, labels)
+    totals["meta"] = {s: sum((r.get("meta") or {}).get(s, 0) for r in out_rows) for s in PEOPLE_STEPS}
+    totals["meta_lines"] = _meta_lines(totals["meta"], totals["counts"], wanted, labels)
 
     names = {"campaign": {str(c.external_id): c.name for c in campaigns if c.external_id},
              "adset": {str(a.adset_external_id): a.adset_name for a in ads if a.adset_external_id},
@@ -255,14 +263,29 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
         "verdict_settings": R.verdict_settings(cfg.get("verdict")),
         "learning": {"ends_on": cfg.get("learning_ends_on"),
                      "active": R.in_learning(cfg.get("learning_ends_on"), today)},
+        # Which Meta action types each step is compared with, and every type Meta actually
+        # returned in these rows, so the setting is chosen from real types, not guessed names.
+        "meta_actions": wanted,
+        "meta_seen": M.seen_action_types(seen_rows),
     }
 
 
-def _add(row: dict, ins, lead_actions) -> None:
+def _add(row: dict, ins, lead_actions, wanted: dict | None = None) -> None:
     row["spend"] += float(ins.spend or 0)
     row["impressions"] += ins.impressions or 0
     row["link_clicks"] += ins.inline_link_clicks or 0
     row["leads"] += A.counted_leads(ins.actions, ins.leads, lead_actions)
+    if wanted:
+        for step, n in M.step_counts(ins.actions, wanted).items():
+            row["meta"][step] += n
+
+
+def _meta_lines(meta: dict | None, counts: dict, wanted: dict, labels: dict) -> dict:
+    """{step: "Meta saw N / GoHighLevel has M ..."} for the steps that have action types set."""
+    if meta is None:
+        return {}
+    return {s: M.compare_line(meta.get(s, 0), counts.get(s, 0), labels.get(s, s))
+            for s in PEOPLE_STEPS if wanted.get(s)}
 
 
 def _tied_note(totals: dict, labels: dict) -> str | None:
