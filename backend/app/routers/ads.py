@@ -264,6 +264,7 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
         "brand_funnels": await _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns, people),
         "lead_counting": A.lead_counting_view(acct.lead_actions),
         "forum_funnel": _forum_funnel_view(acct.funnel_override),
+        "booking_sync": await _booking_sync(s, tenant_id, acct),
         "freshness": {"last_synced_at": acct.last_synced_at.isoformat() if acct.last_synced_at else None,
                       "last_error": acct.last_error},
     }
@@ -458,6 +459,11 @@ async def _attach_campaign_who(s, tenant_id, acct, start, end, campaigns, camps,
         camp["who"] = who_for_ids(
             audience, by_campaign.get(ext) or [], meta_leads=camp.get("leads") or 0,
             ad_tagged=bool(tagged.get(ext)), scope="campaign")
+
+
+async def _booking_sync(s, tenant_id, acct):
+    from ..services.forum_people import booking_sync_status
+    return await booking_sync_status(s, tenant_id, acct.business_id)
 
 
 def _forum_funnel_view(override):
@@ -668,6 +674,48 @@ async def funnel_table(account: str | None = Query(None), period: str = Query("3
     out["range"]["label"] = label
     out["connected"] = True
     return out
+
+
+@router.get("/ads/booking-options")
+async def booking_options(account: str | None = Query(None),
+                          user: User = Depends(require_role("owner", "admin")),
+                          s: AsyncSession = Depends(get_session)):
+    """The GoHighLevel calendars and team members on the business this ad account reports on, for
+    the booked-call pick lists in Ads Settings. GET only against GoHighLevel; nothing is written.
+    Ids and names only: no emails or phone numbers leave this route."""
+    acct = await _account(s, user.tenant_id, account) if account else await _first_account(s, user.tenant_id)
+    if acct is None:
+        raise HTTPException(404, "No ad account")
+    from ..services.forum_people import booking_sync_status
+    status = await booking_sync_status(s, user.tenant_id, acct.business_id)
+    integ = None
+    if acct.business_id:
+        integ = (await s.execute(select(Integration).where(
+            Integration.tenant_id == user.tenant_id, Integration.provider == "ghl",
+            Integration.business_id == acct.business_id).limit(1))).scalar_one_or_none()
+    location_id = (integ.config or {}).get("location_id") if integ is not None else None
+    if integ is None or not integ.access_token_enc or not location_id:
+        return {"available": False, "calendars": [], "users": [], "warnings": [
+            "This ad account's business has no GoHighLevel connection, so there is nothing to pick."],
+            "booking_sync": status}
+    from ..security import dec
+    from ..services.sync import _list_warning, ghl_calendars_and_users
+    try:
+        found = await ghl_calendars_and_users(dec(integ.access_token_enc), str(location_id))
+    except Exception as exc:  # noqa: BLE001 - a GoHighLevel outage is a message, not a 500
+        return {"available": False, "calendars": [], "users": [],
+                "warnings": [f"GoHighLevel did not answer ({type(exc).__name__})."],
+                "booking_sync": status}
+    warnings = []
+    if found["calendars_status"] != 200:
+        warnings.append(_list_warning("Calendars", found["calendars_status"], "calendars.readonly"))
+    if found["users_status"] != 200:
+        warnings.append(_list_warning("Team members", found["users_status"], "users.readonly"))
+    by_name = lambda x: (x["name"] or "").lower()  # noqa: E731
+    return {"available": True, "calendars": sorted(found["calendars"], key=by_name),
+            "users": sorted(found["users"], key=by_name), "warnings": warnings,
+            "calendars_status": found["calendars_status"], "users_status": found["users_status"],
+            "booking_sync": status}
 
 
 @router.post("/ads/accounts")

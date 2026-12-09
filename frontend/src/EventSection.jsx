@@ -132,8 +132,15 @@ function stageText(map) {
   return out;
 }
 
-function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
+const ADS_DEFAULTS = { ads_brand_group: "", ads_start_on: "", member_conversion_rate: "",
+  member_annual_value: "", seat_margin_pct: 100, min_paid_seats_for_trend: 5 };
+const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
+
+function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist, adsGroups }) {
   const [f, setF] = useState(() => ({ ...cfg }));
+  const [ads, setAds] = useState(() => ({ ...ADS_DEFAULTS, ...Object.fromEntries(
+    Object.entries(cfg.ads_settings || {}).map(([k, v]) => [k, v ?? ""])) }));
+  const setAd = (k) => (e) => setAds((p) => ({ ...p, [k]: e.target.value }));
   const [stages, setStages] = useState(() => stageText(cfg.stage_map));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -156,6 +163,14 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
         guest_tags: f.guest_tags, member_tags: f.member_tags, declined_tags: f.declined_tags,
         pipeline_match: f.pipeline_match, comp_tag_match: f.comp_tag_match,
         paid_tags: f.paid_tags || [], goal_basis: f.goal_basis || "paid",
+        ads_settings: {
+          ads_brand_group: ads.ads_brand_group || null,
+          ads_start_on: ads.ads_start_on || null,
+          member_conversion_rate: numOrNull(ads.member_conversion_rate),
+          member_annual_value: numOrNull(ads.member_annual_value),
+          seat_margin_pct: numOrNull(ads.seat_margin_pct) ?? 100,
+          min_paid_seats_for_trend: numOrNull(ads.min_paid_seats_for_trend) ?? 5,
+        },
         stage_map: {
           ...(f.stage_map || {}),
           ...Object.fromEntries(STAGE_ROWS.map(([key]) => [
@@ -245,6 +260,36 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
                  help="Optional, e.g. 997. A one-off payment of this amount marks a guest as paid. Leave empty and every money figure shows a dash.">
             <input type="number" value={f.vip_price ?? ""} onChange={set("vip_price")} />
           </Field>
+          <p className="ev-field-h" style={{ marginTop: 8 }}>
+            Ads beside the seat goal. Pick the Ads brand group whose Meta spend belongs to this
+            event; leave it empty to hide the ad tiles. Nothing here changes anything in Meta.
+          </p>
+          <Field label="Ads brand group" help="The group from Ads > Settings > Grouping, e.g. a city's Forum campaigns.">
+            <select value={ads.ads_brand_group || ""} onChange={setAd("ads_brand_group")}>
+              <option value="">None (hide the ad tiles)</option>
+              {[...new Set([...(adsGroups || []), ads.ads_brand_group].filter(Boolean))].map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Ads started on" help="Spend counts from this day. Empty uses the selling window start.">
+            <input type="date" value={ads.ads_start_on || ""} onChange={setAd("ads_start_on")} />
+          </Field>
+          <Field label="Paid seats before a cost per seat shows" help="Below this the tile says Too early. Default 5.">
+            <input type="number" min="1" value={ads.min_paid_seats_for_trend ?? ""} onChange={setAd("min_paid_seats_for_trend")} />
+          </Field>
+          <div className="ev-row2">
+            <Field label="Guests who become members" help="A share from 0 to 1, e.g. 0.2.">
+              <input type="number" step="0.01" min="0" max="1" value={ads.member_conversion_rate ?? ""}
+                     onChange={setAd("member_conversion_rate")} />
+            </Field>
+            <Field label="A member's yearly value" help="Dollars.">
+              <input type="number" min="0" value={ads.member_annual_value ?? ""} onChange={setAd("member_annual_value")} />
+            </Field>
+          </div>
+          <Field label="Margin kept (%)" help="Break-even per seat = ticket price + share who join × yearly value × margin. Shown only when all three and the ticket price are set.">
+            <input type="number" min="0" max="100" value={ads.seat_margin_pct ?? ""} onChange={setAd("seat_margin_pct")} />
+          </Field>
           {err && <div className="ev-err">{err}</div>}
           <div className="ev-actions">
             <button className="ev-btn" onClick={onClose}>Cancel</button>
@@ -257,6 +302,58 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/* ── the ads beside the seat goal ─────────────────────────────────────────────────────────
+   Server-computed (forum_event_ads.py), shown only once the event names an Ads brand group.
+   Below the event's minimum paid seats a cost per seat is noise, so it reads "Too early" and the
+   raw spend and count still show. */
+const perDay = (v) => (v == null ? "—" : `${v.toFixed(v < 10 ? 2 : 1)}/day`);
+
+function AdsTiles({ a, goal }) {
+  const cost = a.cost_per_paid || {};
+  const paid = a.paid || {};
+  const pace = a.pace || {};
+  const differ = cost.tied != null && cost.all != null && cost.tied !== cost.all;
+  const costSub = a.too_early ? a.too_early_note : [
+    `${paid.tied ?? 0} of ${paid.all ?? 0} paid seats tied to an ad`,
+    differ ? `${money(cost.all)} across all paid seats` : null,
+    a.break_even != null ? `do not exceed ${money(a.break_even)}` : null,
+  ].filter(Boolean).join(" · ");
+  const paceValue = pace.state === "closed" ? "Sales closed"
+    : pace.needed_per_day == null ? "—" : `${perDay(pace.needed_per_day)} needed`;
+  const paceSub = pace.state === "closed" ? null : [
+    `last 7 days: ${pace.last7 ?? 0} (${perDay(pace.last7_per_day)})`,
+    pace.close_on ? `sales close ${pace.close_on}` : "no close date set",
+    pace.state === "behind" ? "behind" : pace.state === "on_pace" ? "on pace" : null,
+  ].filter(Boolean).join(" · ");
+  return (
+    <>
+      <div className="ev-card-h" style={{ margin: "4px 0 8px" }}>
+        Ads · {a.brand_group}{a.start_on ? ` · since ${a.start_on}` : ""}
+      </div>
+      <div className="ev-grid">
+        <Stat label="Ad spend to date" value={usd(a.spend ?? 0)}
+              sub={`${paid.all ?? 0} paid seat${paid.all === 1 ? "" : "s"} so far`} />
+        <Stat label="Cost per paid seat"
+              value={a.too_early ? "Too early" : cost.tied == null ? "—" : money(cost.tied)}
+              sub={costSub} />
+        <Stat label="Seats still needed" value={a.seats_needed ?? "—"}
+              sub={goal ? `to reach ${goal}` : "no seat goal set"} />
+        <Stat label="Projected spend to reach goal"
+              value={a.projected_spend == null ? (a.too_early ? "Too early" : "—") : money(a.projected_spend)}
+              sub={a.projected_note} />
+        <Stat label="Pace" value={paceValue} sub={paceSub} />
+        {a.break_even != null && (
+          <Stat label="Break-even cost per seat" value={money(a.break_even)}
+                sub={[a.break_even_note,
+                      a.over_break_even == null ? null
+                        : a.over_break_even ? "cost per tied seat is over it" : "cost per tied seat is under it",
+                ].filter(Boolean).join(" ")} />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -447,6 +544,8 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
           </div>
         </div>
 
+        {data.ads?.enabled && <AdsTiles a={data.ads} goal={r.goal} />}
+
         <div className="ev-grid">
           <Stat label="Paid seats" value={r.paid ?? 0} metric="event_paid"
                 sub={r.goal ? `${pct(r.goal ? (r.paid ?? 0) / r.goal : null)} of ${r.goal}` : null} />
@@ -538,6 +637,7 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
                 onClose={() => setMetric(null)} />
         {settings && (
           <SettingsDrawer businessKey={businessKey} cfg={ev} canPersist={canPersist}
+                          adsGroups={data.ads?.groups}
                           onSaved={onSaved} onClose={() => setSettings(false)} />
         )}
       </div>

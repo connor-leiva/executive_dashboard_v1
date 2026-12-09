@@ -672,3 +672,4 @@ class ForumEventUpsert(BaseModel):
     is_active: bool | None = None
     paid_tags: list | None = None
     goal_basis: str | None = None
+    ads_settings: dict | None = None

@@ -118,12 +118,14 @@ from .forum_people import (  # noqa: E402
     clean_forum_block,
     forum_funnel_config,
     forum_funnel_view,
+    booking_sync_status,
     ghl_location_id,
     has_paid_tag,
     load_catalog,
     load_sources,
     person_card,
     stage_hit,
+    step_labels,
 )
 
 __all__ = ["DEFAULT_FORUM_FUNNEL", "apply_forum_override", "clean_forum_block",
@@ -189,12 +191,35 @@ def _with_untied(step: dict, people: list) -> dict:
     return step
 
 
+def _booking_words(cfg: dict) -> str:
+    picked = len(cfg.get("booking_calendar_ids") or []) + len(cfg.get("booking_user_ids") or [])
+    names = _list_words(cfg.get("booking_calendars"))
+    if picked and names:
+        return f" or an appointment on the picked calendars and team members, or with {names}"
+    if picked:
+        return " or an appointment on the picked calendars and team members"
+    if names:
+        return f" or an appointment with {names}"
+    return " or a Forum calendar appointment"
+
+
+def _booking_note(step: dict, booking: dict | None) -> dict:
+    """On an empty booked-call step, say what the last booking sync actually looked at, so a
+    zero from "nobody booked" and a zero from "no calendar matched" read differently."""
+    line = (booking or {}).get("summary")
+    if line and not step.get("n"):
+        step["note"] = f"{step.get('note') or ''} {line}".strip()
+    return step
+
+
 async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
                               start: dt.date, end: dt.date,
                               forum_ads: dict, edge_ads: dict,
                               forum_override=None, *, people: list[dict] | None = None) -> dict:
     """Two ladders. Meta rungs are the brand's own spend. Later rungs are named people."""
     cfg = forum_funnel_config(forum_override)
+    labels = step_labels(cfg)
+    booking = await booking_sync_status(s, tenant_id, business_id) if business_id else None
     src = await load_sources(s, tenant_id, business_id)
     if people is None:
         catalog = await load_catalog(s, tenant_id)
@@ -219,8 +244,7 @@ async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
         f"{_list_words(cfg.get('seat_request_stages')) or 'the opt-in stage'} (or from "
         f"{_list_words(cfg.get('seat_request_paths')) or 'the listed pages'}). A booked call is a move "
         f"into {_list_words(cfg.get('booked_stages')) or 'the booked stage'}"
-        + (f" or an appointment with {_list_words(cfg.get('booking_calendars'))}" if cfg.get("booking_calendars") else
-           " or a Forum calendar appointment")
+        + _booking_words(cfg)
         + f". A paid seat is a {amount_label} payment"
         + (f" or the tag {_list_words(cfg.get('paid_tags'))}" if cfg.get("paid_tags") else "")
         + ". Each step is dated when it happened. Costs use Forum spend only.",
@@ -229,20 +253,20 @@ async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
              "n": int(forum_ads.get("clicks") or 0), "people": []},
             {"key": "lead", "label": "Leads · Meta", "zone": "meta", "diagnostic": True,
              "n": int(forum_ads.get("leads") or 0), "people": []},
-            _with_untied(_step("qualified", "Seat request", "axcion", q_people,
+            _with_untied(_step("qualified", labels["requests"], "axcion", q_people,
                                len(q_people), 0, exists["requests"],
                                empty_note="Forum opportunities are not synced, so a seat request cannot be counted."),
                          q_people),
-            _with_untied(_step("booked", "Booked call", "axcion", b_people,
+            _booking_note(_with_untied(_step("booked", labels["booked"], "axcion", b_people,
                                len(b_people), 0, exists["booked"],
                                empty_note="Nobody has ever reached the booked-call stage, and no appointment "
                                           "matches the booking calendars. Check the stage name in Ads settings."),
-                         b_people),
-            _with_untied(_step("paid", "Paid seat", "axcion", p_people,
+                         b_people), booking),
+            _with_untied(_step("paid", labels["paid"], "axcion", p_people,
                                len(p_people), 0, exists["paid"],
                                empty_note="No payments or paid tags are synced, so a paid seat cannot be counted."),
                          p_people),
-            _with_untied(_step("seat", "VIP guest seat", "axcion", s_people,
+            _with_untied(_step("seat", (cfg.get("labels") or {}).get("seats") or "VIP guest seat", "axcion", s_people,
                                len(s_people), 0, exists["seats"],
                                empty_note="Forum stage events are not synced, so a seat cannot be counted."),
                          s_people),

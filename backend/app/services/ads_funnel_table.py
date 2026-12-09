@@ -19,12 +19,12 @@ from ..models import Ad, AdAccount, AdCampaign, AdInsightDaily
 from . import ads as A
 from . import ads_rules as R
 from .forum_people import (
-    STEP_LABELS,
     build_people,
     catalog_from,
     forum_funnel_config,
     ghl_location_id,
     load_sources,
+    step_labels,
 )
 
 LEVELS = ("brand", "campaign", "adset", "ad")
@@ -57,9 +57,16 @@ def _adset_key(camp_ext: str, adset_ext: str | None, adset_name: str | None) -> 
 
 def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, ad_insights: list,
                people: list[dict], rules=None, lead_actions=None, brand: str | None = None,
-               campaign_id=None) -> dict:
-    """The table, from rows already loaded. Pure, so tests can drive it without a database."""
+               campaign_id=None, cfg: dict | None = None, thresholds: dict | None = None,
+               today: dt.date | None = None) -> dict:
+    """The table, from rows already loaded. Pure, so tests can drive it without a database.
+
+    `cfg` is the account's Forum funnel config: it names the steps (labels), and carries the
+    verdict thresholds and Meta's learning-phase end date for the Working / Not working / Too
+    early chip. `thresholds` are the account's cost-per-lead bands."""
     level = level if level in LEVELS else "campaign"
+    cfg = cfg or {}
+    labels = step_labels(cfg)
     camps = {c.id: c for c in campaigns}
     camp_by_ext = {str(c.external_id): c for c in campaigns if c.external_id}
     ad_by_ext = {str(a.external_id): a for a in ads if a.external_id}
@@ -203,7 +210,14 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
             r["cost_per"] = {s: _money(spend, counts[s]) for s in PEOPLE_STEPS}
         else:
             r["cpl"], r["cost_per"] = None, {s: None for s in PEOPLE_STEPS}
-        r["lead_note"] = _lead_note(r)
+        # Everyone on a row with spend got there through its ad, ad set or campaign, so the
+        # row's tied cost is its cost. Only the totals can differ (see below).
+        r["cost_per_tied"] = dict(r["cost_per"])
+        r["lead_note"] = _lead_note(r, labels)
+        r["verdict"] = (None if level == "brand" or r.get("partial") else
+                        R.row_verdict(r, cfg.get("verdict"), thresholds=thresholds,
+                                      learning_ends_on=cfg.get("learning_ends_on"), today=today,
+                                      labels=labels))
         out_rows.append(r)
     out_rows.sort(key=lambda r: (bool(r.get("untied")), bool(r.get("partial")),
                                  -(r.get("spend") or 0), -sum(r["counts"].values()),
@@ -215,13 +229,18 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
     totals = {"spend": spend, "leads": leads, "cpl": A.cpl(spend, leads),
               "impressions": sum(r.get("impressions") or 0 for r in out_rows),
               "link_clicks": sum(r.get("link_clicks") or 0 for r in out_rows),
-              "counts": {}, "cost_per": {}, "tied": {}}
+              "counts": {}, "cost_per": {}, "tied": {}, "cost_per_tied": {}, "untied": {}}
     for step in PEOPLE_STEPS:
         ids = {pid for r in out_rows for pid in r[step]}
         tied = {pid for r in out_rows if not r.get("untied") for pid in r[step]}
         totals["counts"][step] = len(ids)
         totals["tied"][step] = len(tied)
+        totals["untied"][step] = len(ids) - len(tied)
         totals["cost_per"][step] = _money(spend, len(ids))
+        # The honest cost: spend divided by only the people an ad can be credited with. Someone
+        # who never clicked an ad (a member buying a guest seat) is real, but not the ads' doing.
+        totals["cost_per_tied"][step] = _money(spend, len(tied))
+    totals["tied_note"] = _tied_note(totals, labels)
 
     names = {"campaign": {str(c.external_id): c.name for c in campaigns if c.external_id},
              "adset": {str(a.adset_external_id): a.adset_name for a in ads if a.adset_external_id},
@@ -231,7 +250,10 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
         "rows": out_rows,
         "totals": totals,
         "people": {p["id"]: _person_out(p, names) for p in people if p["id"] in shown},
-        "step_labels": {s: STEP_LABELS[s] for s in PEOPLE_STEPS},
+        "step_labels": {s: labels[s] for s in PEOPLE_STEPS},
+        "verdict_settings": R.verdict_settings(cfg.get("verdict")),
+        "learning": {"ends_on": cfg.get("learning_ends_on"),
+                     "active": R.in_learning(cfg.get("learning_ends_on"), today)},
     }
 
 
@@ -242,8 +264,25 @@ def _add(row: dict, ins, lead_actions) -> None:
     row["leads"] += A.counted_leads(ins.actions, ins.leads, lead_actions)
 
 
-def _lead_note(row: dict) -> str | None:
+def _tied_note(totals: dict, labels: dict) -> str | None:
+    """Why the total cost and the cost per tied person differ, in one sentence."""
+    parts = []
+    for step in PEOPLE_STEPS:
+        n = int((totals.get("untied") or {}).get(step) or 0)
+        if n:
+            word = labels.get(step, step).lower()
+            parts.append(f"{n} {word}{'' if n == 1 else 's'}")
+    if not parts:
+        return None
+    total = sum(int((totals.get("untied") or {}).get(s) or 0) for s in PEOPLE_STEPS)
+    return (f"Not tied to an ad: {', '.join(parts)} (for example a member buying a guest seat, or "
+            f"someone who never clicked an ad). The tied cost divides spend by only the "
+            f"{'person' if total == 1 else 'people'} an ad can be credited with.")
+
+
+def _lead_note(row: dict, labels: dict | None = None) -> str | None:
     """Why Meta's lead count and the people tied to the row are not the same number."""
+    word = ((labels or {}).get("requests") or "Seat request").lower()
     if row.get("untied"):
         return ("These people opted in, but their GoHighLevel contact cannot be tied to a "
                 f"Meta ad. {row.get('note') or ''}").strip()
@@ -253,8 +292,8 @@ def _lead_note(row: dict) -> str | None:
         return None
     lead = "lead" if meta == 1 else "leads"
     if tied == meta:
-        return f"Meta reported {meta} {lead}; {tied} matching seat request{'s' if tied != 1 else ''} in GoHighLevel."
-    return (f"Meta reported {meta} {lead}; {tied} seat request{'s are' if tied != 1 else ' is'} tied to this "
+        return f"Meta reported {meta} {lead}; {tied} matching {word}{'s' if tied != 1 else ''} in GoHighLevel."
+    return (f"Meta reported {meta} {lead}; {tied} {word}{'s are' if tied != 1 else ' is'} tied to this "
             "row in GoHighLevel. The rest are people whose link lost its ad details, people who opted "
             "in outside this window, or leads Meta credits by view or on another device.")
 
@@ -273,20 +312,33 @@ async def funnel_table(s: AsyncSession, acct: AdAccount, start: dt.date, end: dt
         AdInsightDaily.level == lvl,
         AdInsightDaily.occurred_on >= start, AdInsightDaily.occurred_on <= end))).scalars())
     people: list[dict] = []
+    cfg = forum_funnel_config(acct.funnel_override)
+    stats: dict = {"hidden": 0, "hidden_reasons": {}}
     if acct.business_id:
         src = await load_sources(s, tenant_id, acct.business_id)
-        people = build_people(src, forum_funnel_config(acct.funnel_override), start, end,
-                              catalog_from(ads, campaigns),
-                              await ghl_location_id(s, tenant_id, acct.business_id))
+        people = build_people(src, cfg, start, end, catalog_from(ads, campaigns),
+                              await ghl_location_id(s, tenant_id, acct.business_id), stats)
     out = table_from(level, campaigns=campaigns, ads=ads,
                      camp_insights=insights if lvl == "campaign" else [],
                      ad_insights=insights if lvl == "ad" else [],
                      people=people, rules=acct.group_rules or None,
-                     lead_actions=acct.lead_actions, brand=brand, campaign_id=campaign_id)
+                     lead_actions=acct.lead_actions, brand=brand, campaign_id=campaign_id,
+                     cfg=cfg, thresholds=acct.thresholds or None,
+                     today=A.account_today(acct.timezone_name))
     out["range"] = {"start": start.isoformat(), "end": end.isoformat()}
     out["connected_crm"] = bool(acct.business_id)
-    out["note"] = ("Spend and leads are Meta's, for the window. Seat requests, booked calls and paid "
-                   "seats are people in GoHighLevel whose step happened in the window, tied to the ad "
-                   "named on their link (utm_term), else its ad set (utm_content) and campaign "
-                   "(utm_campaign / utm_id). Costs divide the row's spend by its people.")
+    out["hidden"] = {"count": stats["hidden"], "reasons": stats["hidden_reasons"]}
+    sl = out["step_labels"]
+    out["note"] = (f"Spend and leads are Meta's, for the window. {sl['requests']}s, "
+                   f"{sl['booked'].lower()}s and {sl['paid'].lower()}s are people in GoHighLevel whose "
+                   "step happened in the window, tied to the ad named on their link (utm_term), else "
+                   "its ad set (utm_content) and campaign (utm_campaign / utm_id). Costs divide the "
+                   "row's spend by its people.")
+    if stats["hidden"]:
+        n = stats["hidden"]
+        out["note"] += f" {n} test contact{'' if n == 1 else 's'} hidden."
+    if acct.business_id and not out["totals"]["counts"].get("booked"):
+        from .forum_people import booking_sync_status
+        status = await booking_sync_status(s, tenant_id, acct.business_id)
+        out["booking_sync"] = status
     return out

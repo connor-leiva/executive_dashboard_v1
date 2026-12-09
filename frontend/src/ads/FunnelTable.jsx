@@ -7,12 +7,19 @@ import { num, usd } from "./adsTokens.js";
 import { Card, Drawer, Empty, ErrorNote, Segmented } from "./ui.jsx";
 
 const LEVELS = [["brand", "Brand"], ["campaign", "Campaign"], ["adset", "Ad set"], ["ad", "Ad"]];
-const STEPS = [
-  ["requests", "Seat requests", "Cost / request"],
-  ["booked", "Booked calls", "Cost / booked"],
-  ["paid", "Paid seats", "Cost / paid"],
-];
+const STEP_KEYS = ["requests", "booked", "paid"];
+// What each step is called unless the account's funnel settings rename it (table.step_labels).
 const STEP_ONE = { requests: "Seat request", booked: "Booked call", paid: "Paid seat" };
+const COST_SHORT = { requests: "request", booked: "booked", paid: "paid" };
+
+// [key, column label, cost column label] from the saved labels.
+function stepsFrom(labels) {
+  return STEP_KEYS.map((k) => {
+    const one = labels?.[k] || STEP_ONE[k];
+    const short = one === STEP_ONE[k] ? COST_SHORT[k] : one.toLowerCase();
+    return [k, `${one}s`, `Cost / ${short}`, one];
+  });
+}
 
 function money(v) {
   return v == null ? "—" : usd(v, v < 100 ? 2 : 0);
@@ -32,6 +39,9 @@ export default function FunnelTable({ table, level, setLevel, state }) {
   const [open, setOpen] = useState(null);
   const rows = table?.rows || [];
   const people = table?.people || {};
+  const STEPS = stepsFrom(table?.step_labels);
+  const one = Object.fromEntries(STEPS.map(([k, , , o]) => [k, o]));
+  const showVerdict = level === "adset" || level === "ad";
 
   function openList(row, step) {
     const ids = row[step === "leads" ? "requests" : step] || [];
@@ -44,7 +54,7 @@ export default function FunnelTable({ table, level, setLevel, state }) {
     if (!n) return <span className="ax-soft">0</span>;
     return (
       <button type="button" className="ax-link" onClick={() => openList(row, step)}
-              aria-label={`${n} ${STEP_ONE[step].toLowerCase()}${n === 1 ? "" : "s"}: see who`}>
+              aria-label={`${n} ${one[step].toLowerCase()}${n === 1 ? "" : "s"}: see who`}>
         {num(n)}
       </button>
     );
@@ -70,16 +80,23 @@ export default function FunnelTable({ table, level, setLevel, state }) {
       <div className="ax-stack" style={{ padding: "var(--ax-3) var(--ax-pad)", gap: 8 }}>
         <Segmented label="Show by" value={level} onChange={setLevel} options={LEVELS} />
         {table?.note && <p className="ax-meta">{table.note}</p>}
+        {table?.learning?.active && (
+          <p className="ax-meta">
+            Meta is still learning until {table.learning.ends_on}. Every row reads Too early until
+            then: hold until learning ends.
+          </p>
+        )}
+        {table?.booking_sync?.summary && <p className="ax-meta">{table.booking_sync.summary}</p>}
         {table && table.connected_crm === false && (
           <p className="ax-meta">This ad account is not linked to a business with GoHighLevel, so only Meta&apos;s numbers show.</p>
         )}
       </div>
       {state?.error && <ErrorNote onRetry={state.retry}>Couldn&apos;t load the funnel table.</ErrorNote>}
       <div className="ax-scroll">
-        <table className="ax-table ax-table--stack" style={{ "--ax-minw": "980px" }}>
+        <table className="ax-table ax-table--stack" style={{ "--ax-minw": "1120px" }}>
           <thead>
             <tr>
-              <th>{LEVELS.find(([k]) => k === level)?.[1] || "Name"}</th>
+              <th style={{ minWidth: 240 }}>{LEVELS.find(([k]) => k === level)?.[1] || "Name"}</th>
               <th className="num">Spend</th>
               <th className="num">Meta leads</th>
               <th className="num">Cost / lead</th>
@@ -101,6 +118,14 @@ export default function FunnelTable({ table, level, setLevel, state }) {
                   <span className="ax-strong">{row.name}</span>
                   {subline(row, level) && <span className="ax-meta" style={{ display: "block" }}>{subline(row, level)}</span>}
                   {row.partial && row.note && <span className="ax-meta" style={{ display: "block" }}>{row.note}</span>}
+                  {showVerdict && row.verdict && (
+                    <span className="ax-meta" style={{ display: "block", marginTop: 4 }}>
+                      <span className="ax-tag" data-v={row.verdict.key} style={{ marginLeft: 0, marginRight: 6 }}>
+                        {row.verdict.label}
+                      </span>
+                      {row.verdict.reason}
+                    </span>
+                  )}
                 </td>
                 <td className="num" data-label="Spend">{row.spend == null ? "—" : usd(row.spend)}</td>
                 <td className="num" data-label="Meta leads">{leadCell(row)}</td>
@@ -124,25 +149,33 @@ export default function FunnelTable({ table, level, setLevel, state }) {
                       <span className="ax-meta" style={{ display: "block" }}>{num(totals.tied?.[k] || 0)} tied to an ad</span>
                     )}
                   </td>,
-                  <td key={`${k}-c`} className="num" data-label={costLabel}>{money(totals.cost_per?.[k])}</td>,
+                  <td key={`${k}-c`} className="num" data-label={costLabel}>
+                    {money(totals.cost_per?.[k])}
+                    {totals.cost_per_tied?.[k] != null && totals.cost_per_tied[k] !== totals.cost_per?.[k] && (
+                      <span className="ax-meta" style={{ display: "block" }}>{money(totals.cost_per_tied[k])} per tied</span>
+                    )}
+                  </td>,
                 ])}
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {totals?.tied_note && rows.length > 0 && (
+        <p className="ax-meta" style={{ padding: "var(--ax-3) var(--ax-pad)", maxWidth: "80ch" }}>{totals.tied_note}</p>
+      )}
 
       {open && (
-        <Drawer title={`${open.step === "leads" ? "Meta leads" : STEP_ONE[open.step] + "s"} · ${open.row.name}`}
+        <Drawer title={`${open.step === "leads" ? "Meta leads" : one[open.step] + "s"} · ${open.row.name}`}
                 onClose={() => setOpen(null)}>
-          <PeopleList open={open} people={people} />
+          <PeopleList open={open} people={people} requestsLabel={`${one.requests}s`} />
         </Drawer>
       )}
     </Card>
   );
 }
 
-function PeopleList({ open, people }) {
+function PeopleList({ open, people, requestsLabel }) {
   const step = open.step === "leads" ? "requests" : open.step;
   const list = open.ids.map((id) => people[id]).filter(Boolean)
     .sort((a, b) => String(b.steps?.[step] || "").localeCompare(String(a.steps?.[step] || "")));
@@ -150,7 +183,7 @@ function PeopleList({ open, people }) {
     <div className="ax-stack" style={{ gap: 10 }}>
       {open.step === "leads" && open.row.lead_note && <p className="ax-meta">{open.row.lead_note}</p>}
       {open.step === "leads" && list.length > 0 && (
-        <div className="ax-label">Seat requests tied to this row</div>
+        <div className="ax-label">{requestsLabel || "Seat requests"} tied to this row</div>
       )}
       {open.row.untied && open.step !== "leads" && <p className="ax-meta">Not tied to an ad: {open.row.note}</p>}
       {!list.length && (

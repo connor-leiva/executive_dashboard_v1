@@ -4491,6 +4491,9 @@ class ForumEvent(Base):
     paid_tags: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     # What the seat goal counts: "paid" seats (the default) or every tagged "guests".
     goal_basis: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # The ad-spend tiles beside the seat goal: brand group, ads start date, membership
+    # assumptions for the break-even line (services/forum_event_ads.py). Null = tiles hidden.
+    ads_settings: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     # When the guest / member / declined tags last changed. Rows synced before it belong to the
     # old tag set: kept, never shown under this event's numbers (migration 0118).
     scope_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

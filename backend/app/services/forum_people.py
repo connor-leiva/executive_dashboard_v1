@@ -15,6 +15,8 @@ classification is made on copies at read time, so changing a setting re-answers 
 from __future__ import annotations
 
 import datetime as dt
+import re
+import unicodedata
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,9 +46,29 @@ DEFAULT_FORUM_FUNNEL = {
     "paid_stages": [],
     "paid_tags": ["forum dallas feb 2027 guest paid"],
     "paid_amount": 997.0,
+    # GoHighLevel ids picked in Ads Settings. Read by id, so a calendar whose name does not
+    # contain the person's name ("... Discovery Call with ...") is still found. Names above stay
+    # as a fallback. Empty by default: nobody's calendar is assumed.
+    "booking_calendar_ids": [],
+    "booking_user_ids": [],
+    # Test contacts. A person with one of these tags, or whose email contains one of these
+    # pieces ("+test", "@example"), is left out of every step. Empty by default.
+    "exclude_tags": [],
+    "exclude_email_contains": [],
+    # What the steps are called on screen, e.g. {"requests": "Abandoned cart"}. Empty keeps
+    # STEP_LABELS.
+    "labels": {},
+    # Meta's learning phase. Until this date the verdicts say "Too early" and the read-out
+    # says "Hold until learning ends". None means no date was set.
+    "learning_ends_on": None,
+    # Thresholds for the Working / Not working / Too early chip. Empty means the defaults in
+    # ads_rules.DEFAULT_VERDICT.
+    "verdict": {},
 }
 _KNOWN_KEYS = tuple(DEFAULT_FORUM_FUNNEL)
 _LIST_KEYS = tuple(k for k, v in DEFAULT_FORUM_FUNNEL.items() if isinstance(v, list))
+_ID_KEYS = ("booking_calendar_ids", "booking_user_ids")
+LABEL_KEYS = ("requests", "booked", "paid", "seats")
 
 _CANCELLED_APPT = frozenset({"cancelled", "canceled", "invalid", "noshow_cancelled"})
 _OPT_IN_SEGMENTS = frozenset({"vip_guest", "dallas_vip"})
@@ -55,7 +77,11 @@ _PAY_SOURCES = ("ghl", "stripe_legacy")
 
 # ── settings ─────────────────────────────────────────────────────────────────────────────────
 def _copy(value):
-    return list(value) if isinstance(value, list) else value
+    if isinstance(value, list):
+        return list(value)
+    if isinstance(value, dict):
+        return dict(value)
+    return value
 
 
 def forum_funnel_config(override) -> dict:
@@ -75,7 +101,14 @@ def forum_funnel_view(override) -> dict:
         "config": forum_funnel_config(override),
         "custom": custom,
         "defaults": {key: _copy(value) for key, value in DEFAULT_FORUM_FUNNEL.items()},
+        # The verdict thresholds in force when a box is left blank, for the Settings hints.
+        "verdict_defaults": _verdict_defaults(),
     }
+
+
+def _verdict_defaults() -> dict:
+    from .ads_rules import verdict_settings
+    return verdict_settings(None)
 
 
 def _clean_lines(raw, *, kind: str, lower: bool = False) -> list[str]:
@@ -130,7 +163,96 @@ _LABELS = {
     "pipelines": "Pipelines", "seat_request_stages": "Seat request stages",
     "booked_stages": "Booked call stages", "booking_calendars": "Booking calendars",
     "paid_stages": "Paid seat stages", "paid_tags": "Paid seat tags",
+    "booking_calendar_ids": "Booking calendar ids", "booking_user_ids": "Booking team member ids",
+    "exclude_tags": "Test contact tags", "exclude_email_contains": "Test email pieces",
 }
+
+_GHL_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _clean_ids(raw, *, kind: str) -> list[str]:
+    """GoHighLevel ids, case kept. An id is letters, digits, dashes and underscores."""
+    out = []
+    for text in _clean_lines(raw, kind=kind):
+        if _GHL_ID.fullmatch(text) is None:
+            raise ValueError(f"'{text}' is not a GoHighLevel id")
+        if text not in out:
+            out.append(text)
+    return out
+
+
+def _clean_excludes(raw, *, kind: str) -> list[str]:
+    out = []
+    for text in _clean_lines(raw, kind=kind, lower=True):
+        if len(text) < 2:
+            raise ValueError(f"{kind} entries need at least two characters")
+        out.append(text)
+    return out
+
+
+def _clean_labels(raw) -> dict:
+    """{step: label}. A blank label drops back to the default."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Step labels must be an object")
+    out = {}
+    for key, value in raw.items():
+        if key not in LABEL_KEYS:
+            raise ValueError(f"'{key}' is not a funnel step")
+        text = " ".join(str(value or "").split())
+        if not text:
+            continue
+        if len(text) > 40:
+            raise ValueError("Step labels must be 40 characters or fewer")
+        out[key] = text
+    return out
+
+
+def _clean_day(raw, *, kind: str) -> str | None:
+    if raw in (None, ""):
+        return None
+    try:
+        return dt.date.fromisoformat(str(raw)[:10]).isoformat()
+    except ValueError:
+        raise ValueError(f"{kind} must be a date (YYYY-MM-DD)") from None
+
+
+# Verdict thresholds that can be saved, with their bounds. The defaults live in
+# ads_rules.DEFAULT_VERDICT; a key left out keeps its default.
+_VERDICT_KEYS = {
+    "min_spend": (0, 1_000_000), "min_impressions": (0, 100_000_000),
+    "min_leads": (1, 100_000), "min_requests": (1, 100_000), "min_paid": (1, 100_000),
+    "target_cost_per_request": (0, 1_000_000), "target_cost_per_paid": (0, 1_000_000),
+}
+
+
+def _clean_verdict(raw) -> dict:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Verdict thresholds must be an object")
+    out = {}
+    for key, value in raw.items():
+        if key not in _VERDICT_KEYS:
+            raise ValueError(f"'{key}' is not a verdict threshold")
+        if value in (None, ""):
+            continue
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} must be a number") from None
+        lo, hi = _VERDICT_KEYS[key]
+        if not (lo <= num <= hi):
+            raise ValueError(f"{key} must be between {lo:,} and {hi:,}")
+        out[key] = int(num) if key.startswith("min_") and key != "min_spend" else round(num, 2)
+    return out
+
+
+def step_labels(cfg: dict | None) -> dict:
+    """The on-screen name of each step: the saved label, else the default."""
+    saved = (cfg or {}).get("labels") if isinstance((cfg or {}).get("labels"), dict) else {}
+    return {k: (saved.get(k) or STEP_LABELS[k]) for k in STEPS}
 
 
 def clean_forum_block(raw, base: dict | None = None) -> dict:
@@ -147,11 +269,21 @@ def clean_forum_block(raw, base: dict | None = None) -> dict:
             continue
         if key == "seat_request_paths":
             out[key] = _clean_paths(raw.get(key))
+        elif key in _ID_KEYS:
+            out[key] = _clean_ids(raw.get(key), kind=_LABELS.get(key, key))
+        elif key in ("exclude_tags", "exclude_email_contains"):
+            out[key] = _clean_excludes(raw.get(key), kind=_LABELS.get(key, key))
         else:
             out[key] = _clean_lines(raw.get(key), kind=_LABELS.get(key, key),
                                     lower=(key == "paid_tags"))
     if "paid_amount" in raw:
         out["paid_amount"] = _clean_amount(raw.get("paid_amount"))
+    if "labels" in raw:
+        out["labels"] = _clean_labels(raw.get("labels"))
+    if "learning_ends_on" in raw:
+        out["learning_ends_on"] = _clean_day(raw.get("learning_ends_on"), kind="Learning ends on")
+    if "verdict" in raw:
+        out["verdict"] = _clean_verdict(raw.get("verdict"))
     return out
 
 
@@ -239,17 +371,81 @@ def is_seat_request(row, cfg) -> bool:
             p in ("/vip", "/guest-application") for p in (cfg.get("seat_request_paths") or [])))
 
 
+def norm_name(value) -> str:
+    """A name as it is compared: lower case, accents and punctuation dropped, spaces collapsed.
+
+    "The Forum: Discovery-Call with  Matt" -> "the forum discovery call with matt". GoHighLevel
+    names carry colons, dashes and double spaces that nobody types into a settings box."""
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+    text = re.sub(r"[^\w\s]|_", " ", text)
+    return " ".join(text.split())
+
+
 def booking_matches(row, cfg, users: dict | None = None) -> bool:
-    """A calendar appointment that counts as a booked call."""
-    wanted = [_norm(w) for w in (cfg.get("booking_calendars") or []) if _norm(w)]
-    if not wanted:
+    """A calendar appointment that counts as a booked call.
+
+    A picked calendar id or team-member id matches exactly. A typed name matches when it
+    appears, normalised, inside the calendar or team-member name. Nothing set at all means
+    every synced appointment counts, as before."""
+    names = [n for n in (norm_name(w) for w in (cfg.get("booking_calendars") or [])) if n]
+    cal_ids = {str(x) for x in (cfg.get("booking_calendar_ids") or []) if x}
+    user_ids = {str(x) for x in (cfg.get("booking_user_ids") or []) if x}
+    if not (names or cal_ids or user_ids):
         return True
     meta = row.meta or {}
-    hay = " | ".join(_norm(x) for x in (
+    if cal_ids and str(meta.get("calendar_id") or "") in cal_ids:
+        return True
+    if user_ids and (str(meta.get("assigned_user_id") or "") in user_ids
+                     or str(meta.get("user_id") or "") in user_ids):
+        return True
+    if not names:
+        return False
+    hay = " | ".join(norm_name(x) for x in (
         meta.get("calendar_name"), meta.get("calendar_id"), meta.get("assigned_user"),
         meta.get("assigned_user_id"), (users or {}).get(str(meta.get("assigned_user_id") or "")),
         meta.get("user_name"), meta.get("user_id")) if x)
-    return any(w in hay for w in wanted)
+    return any(w in hay for w in names)
+
+
+def _person_tags(rows) -> set[str]:
+    out: set[str] = set()
+    for row in rows:
+        meta = row.meta or {}
+        for bag in (meta.get("tags"), meta.get("forum_tags")):
+            if isinstance(bag, str):
+                bag = [bag]
+            for t in bag or []:
+                low = _norm(t)
+                if low:
+                    out.add(low)
+    return out
+
+
+def _person_emails(rows) -> set[str]:
+    out: set[str] = set()
+    for row in rows:
+        for raw in (getattr(row, "email", None), (row.meta or {}).get("email")):
+            low = str(raw or "").strip().lower()
+            if low:
+                out.add(low)
+    return out
+
+
+def excluded_reason(rows, cfg) -> str | None:
+    """Why a person is a test contact, or None. Read from every row the person was joined from."""
+    tags = {_norm(t) for t in (cfg.get("exclude_tags") or []) if _norm(t)}
+    if tags:
+        hit = sorted(tags & _person_tags(rows))
+        if hit:
+            return f"tag “{hit[0]}”"
+    pieces = [str(p).strip().lower() for p in (cfg.get("exclude_email_contains") or []) if str(p or "").strip()]
+    if pieces:
+        for email in sorted(_person_emails(rows)):
+            piece = next((p for p in pieces if p in email), None)
+            if piece:
+                return f"email contains “{piece}”"
+    return None
 
 
 def _net(row) -> float | None:
@@ -497,14 +693,20 @@ def _click(rows) -> dict:
 
 
 def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: list[dict] | None,
-                 location_id: str | None = None) -> list[dict]:
+                 location_id: str | None = None, stats: dict | None = None) -> list[dict]:
     """Everybody who reached a Forum step inside [start, end], with the step dates and the ad.
 
     Event-date basis: a person counts on a step when that step HAPPENED in the window. A seat
     request in October and a booked call in November is a November booking and an October
     request. Stage events with no date still count, as they always have. A paid tag with no
     payment on file is dated by the person's seat request, else their stage change.
+
+    Test contacts (cfg exclude_tags / exclude_email_contains) are left out of every step. Pass
+    `stats` to learn how many were hidden: stats["hidden"] and stats["hidden_reasons"].
     """
+    if stats is not None:
+        stats.setdefault("hidden", 0)
+        stats.setdefault("hidden_reasons", {})
     events, recruiting = src.get("events") or [], src.get("recruiting") or []
     appts, bookings = src.get("appts") or [], src.get("bookings") or []
     payments, guests = src.get("payments") or [], src.get("guests") or []
@@ -619,6 +821,12 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
                 steps[step], via[step] = hit
         if not steps:
             continue
+        hidden = excluded_reason(rows, cfg)
+        if hidden:
+            if stats is not None:
+                stats["hidden"] += 1
+                stats["hidden_reasons"][hidden] = stats["hidden_reasons"].get(hidden, 0) + 1
+            continue
         click = _click(rows)
         match = explain_match(click, catalog)
         stage = ""
@@ -659,14 +867,45 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
 
 
 async def forum_people(s: AsyncSession, tenant_id, business_id, start, end, override,
-                       ad_account_id=None) -> list[dict]:
+                       ad_account_id=None, stats: dict | None = None) -> list[dict]:
     if not business_id:
         return []
     cfg = forum_funnel_config(override)
     src = await load_sources(s, tenant_id, business_id)
     catalog = await load_catalog(s, tenant_id, ad_account_id)
     location = await ghl_location_id(s, tenant_id, business_id)
-    return build_people(src, cfg, start, end, catalog, location)
+    return build_people(src, cfg, start, end, catalog, location, stats)
+
+
+# ── booked-call sync status ───────────────────────────────────────────────────────────────────
+BOOKING_SYNC_KEY = "forum_booking_sync"     # on the GoHighLevel integration's config
+
+
+async def booking_sync_status(s: AsyncSession, tenant_id, business_id) -> dict | None:
+    """The last booked-call sync's diagnostics, as sync_forum_bookings stored them, plus one
+    plain line for the screen. None when no sync has stored any yet."""
+    if not business_id:
+        return None
+    integ = (await s.execute(select(Integration).where(
+        Integration.tenant_id == tenant_id, Integration.provider == "ghl",
+        Integration.business_id == business_id).limit(1))).scalar_one_or_none()
+    diag = (integ.config or {}).get(BOOKING_SYNC_KEY) if integ is not None else None
+    if not isinstance(diag, dict):
+        return None
+    return {**diag, "summary": booking_sync_line(diag)}
+
+
+def booking_sync_line(diag: dict | None) -> str | None:
+    if not isinstance(diag, dict):
+        return None
+    targets = diag.get("targets") or []
+    n_t, n_a = len(targets), int(diag.get("appointments") or 0)
+    line = (f"Last booking sync: matched {n_t} target{'' if n_t == 1 else 's'}, "
+            f"{n_a} appointment{'' if n_a == 1 else 's'}.")
+    warnings = [w for w in (diag.get("warnings") or []) if w]
+    if warnings:
+        line += " " + " ".join(warnings[:3])
+    return line
 
 
 # ── shaping for the drawers ──────────────────────────────────────────────────────────────────
@@ -689,6 +928,7 @@ def person_card(p: dict, step: str) -> dict:
         "ad_id": p.get("ad"),
         "utm_content": (p.get("utm") or {}).get("content"),
         "tied": tied.strip(),
+        "tied_to_ad": bool(p.get("ad") or p.get("adset") or p.get("campaign")),
         "why": p.get("why"),
     }
 

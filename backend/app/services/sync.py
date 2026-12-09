@@ -1177,54 +1177,146 @@ async def sync_forum_calendar(s: AsyncSession, tenant_id, biz, token: str, locat
     return len(events)
 
 
-async def _booking_names(s: AsyncSession, tenant_id, biz) -> list[str]:
-    """Booking calendar names from the Forum funnel settings of the ad accounts on this business.
-    None when no ad account reports on it: nobody would read the bookings."""
+async def _booking_settings(s: AsyncSession, tenant_id, biz) -> dict | None:
+    """What the booked-call sync looks for, merged across the ad accounts on this business:
+    typed names (calendar or team member), and calendar / team-member ids picked in Ads Settings.
+    None when no ad account reports on this business: nobody would read the bookings."""
     from ..models import AdAccount
     from .forum_people import forum_funnel_config
     accts = (await s.execute(select(AdAccount).where(
         AdAccount.tenant_id == tenant_id, AdAccount.business_id == biz))).scalars().all()
-    out: list[str] = []
+    if not accts:
+        return None
+    out: dict[str, list[str]] = {"names": [], "calendar_ids": [], "user_ids": []}
     for a in accts:
-        for name in forum_funnel_config(a.funnel_override).get("booking_calendars") or []:
-            low = " ".join(str(name or "").lower().split())
-            if low and low not in out:
-                out.append(low)
+        cfg = forum_funnel_config(a.funnel_override)
+        for key, src in (("names", "booking_calendars"), ("calendar_ids", "booking_calendar_ids"),
+                         ("user_ids", "booking_user_ids")):
+            for raw in cfg.get(src) or []:
+                text = " ".join(str(raw or "").split())
+                if text and text not in out[key]:
+                    out[key].append(text)
     return out
 
 
-async def sync_forum_bookings(s: AsyncSession, tenant_id, biz, token: str, location_id: str,
-                              names: list[str], tz, *, now: dt.datetime | None = None) -> int:
-    """Appointments on the calendars, or with the team members, whose name matches `names`.
+async def _booking_names(s: AsyncSession, tenant_id, biz) -> list[str]:
+    """The typed booking names alone (older callers). Empty when nothing reports on this business."""
+    found = await _booking_settings(s, tenant_id, biz)
+    return list((found or {}).get("names") or [])
 
-    GET only: the location's calendars and users, then each match's events for the last
-    _FORUM_CAL_BACKFILL_DAYS and the next _FORUM_CAL_LOOKAHEAD_DAYS. Upserted by event id as
-    kind `forum_booking`, dated by when the call was BOOKED. A team member is read by userId,
-    so their bookings on any calendar are found."""
-    now = now or dt.datetime.now(dt.timezone.utc)
-    wanted = [n for n in names if n]
+
+def _ghl_list(r, key: str) -> tuple[list[dict], int | None]:
+    """A GoHighLevel list response -> (items, HTTP status). Never raises on a bad body."""
+    status = getattr(r, "status_code", None)
+    if status != 200:
+        return [], status
+    try:
+        body = r.json() or {}
+    except ValueError:
+        return [], status
+    items = body.get(key) if isinstance(body, dict) else None
+    return (items if isinstance(items, list) else []), status
+
+
+def _ghl_user_name(u: dict) -> str:
+    return str(u.get("name") or " ".join(p for p in (u.get("firstName"), u.get("lastName")) if p) or "")
+
+
+async def ghl_calendars_and_users(token: str, location_id: str) -> dict:
+    """The location's calendars and team members, GET only, with the HTTP status of each list.
+
+    Users need the users.readonly scope. Without it GoHighLevel answers 401/403 and the
+    calendars still come back: the caller says which list is missing and why."""
     cal_r = await ghl.ghl_request("GET", "/calendars/", token=token, location_id=location_id,
                                   params={"locationId": location_id})
-    calendars = (cal_r.json() or {}).get("calendars") or [] if cal_r.status_code == 200 else []
+    calendars, cal_status = _ghl_list(cal_r, "calendars")
     try:
-        users = await ghl.get_users(token, location_id)
-    except Exception:  # noqa: BLE001 - users scope is optional; calendars still work
-        users = []
-    user_name = {str(u.get("id")): (u.get("name") or " ".join(
-        p for p in (u.get("firstName"), u.get("lastName")) if p) or "") for u in users if u.get("id")}
-    cal_name = {str(c.get("id")): str(c.get("name") or "") for c in calendars if c.get("id")}
-    targets: list[tuple[str, str, str]] = []           # (param, id, label)
-    for cid, nm in cal_name.items():
-        if any(w in nm.lower() for w in wanted):
-            targets.append(("calendarId", cid, nm))
-    for uid, nm in user_name.items():
-        if any(w in nm.lower() for w in wanted):
-            targets.append(("userId", uid, nm))
-    if not targets:
-        return 0
+        user_r = await ghl.ghl_request("GET", "/users/", token=token, location_id=location_id,
+                                       params={"locationId": location_id})
+        users, user_status = _ghl_list(user_r, "users")
+    except Exception as exc:  # noqa: BLE001 - the users list is optional; calendars still work
+        users, user_status = [], None
+        print(f"[ghl] users list unavailable: {type(exc).__name__}", flush=True)
+    return {
+        "calendars": [{"id": str(c.get("id")), "name": str(c.get("name") or "")}
+                      for c in calendars if isinstance(c, dict) and c.get("id")],
+        "users": [{"id": str(u.get("id")), "name": _ghl_user_name(u)}
+                  for u in users if isinstance(u, dict) and u.get("id")],
+        "calendars_status": cal_status,
+        "users_status": user_status,
+    }
+
+
+def _list_warning(what: str, status, scope: str) -> str:
+    code = f"HTTP {status}" if status is not None else "no answer"
+    hint = f" (missing {scope}?)" if status in (401, 403) else ""
+    return f"{what} list unavailable ({code}{hint})."
+
+
+async def sync_forum_bookings(s: AsyncSession, tenant_id, biz, token: str, location_id: str,
+                              names: list[str], tz, *, calendar_ids: list[str] | None = None,
+                              user_ids: list[str] | None = None,
+                              now: dt.datetime | None = None) -> dict:
+    """Appointments on the picked calendars and team members, plus any whose NAME matches `names`.
+
+    GET only: the location's calendars and users, then each target's events for the last
+    _FORUM_CAL_BACKFILL_DAYS and the next _FORUM_CAL_LOOKAHEAD_DAYS, a month at a time. Upserted
+    by event id as kind `forum_booking`, dated by when the call was BOOKED. A team member is read
+    by userId, so their bookings on any calendar are found.
+
+    Returns the diagnostics: which targets matched (id, label, kind, how), how many events each
+    returned, and warnings for a name that matched nothing, a list GoHighLevel would not give, or
+    a target whose events could not be read. "0 appointments" then says whether nobody booked or
+    nothing was looked at."""
+    from .forum_people import norm_name
+    now = now or dt.datetime.now(dt.timezone.utc)
+    wanted = [(raw, norm_name(raw)) for raw in names if norm_name(raw)]
+    cal_ids = [str(c) for c in (calendar_ids or []) if str(c or "").strip()]
+    usr_ids = [str(u) for u in (user_ids or []) if str(u or "").strip()]
+    found = await ghl_calendars_and_users(token, location_id)
+    warnings: list[str] = []
+    if found["calendars_status"] != 200:
+        warnings.append(_list_warning("Calendars", found["calendars_status"], "calendars.readonly"))
+    if found["users_status"] != 200:
+        warnings.append(_list_warning("Team members", found["users_status"], "users.readonly"))
+    cal_name = {c["id"]: c["name"] for c in found["calendars"]}
+    user_name = {u["id"]: u["name"] for u in found["users"]}
+
+    targets: dict[tuple[str, str], dict] = {}          # (param, id) -> target
+
+    def _add(param: str, oid: str, label: str, how: str) -> None:
+        key = (param, oid)
+        if key not in targets:
+            targets[key] = {"kind": "calendar" if param == "calendarId" else "user", "id": oid,
+                            "label": label, "matched_by": how, "events": 0, "error": None}
+
+    for cid in cal_ids:
+        _add("calendarId", cid, cal_name.get(cid) or cid, "id")
+        if found["calendars_status"] == 200 and cid not in cal_name:
+            warnings.append(f"Calendar id {cid} is not in this location's calendar list; reading it anyway.")
+    for uid in usr_ids:
+        _add("userId", uid, user_name.get(uid) or uid, "id")
+        if found["users_status"] == 200 and uid not in user_name:
+            warnings.append(f"Team member id {uid} is not in this location's team list; reading it anyway.")
+    for raw, low in wanted:
+        hit = False
+        for cid, nm in cal_name.items():
+            if low in norm_name(nm):
+                _add("calendarId", cid, nm, "name")
+                hit = True
+        for uid, nm in user_name.items():
+            if low in norm_name(nm):
+                _add("userId", uid, nm, "name")
+                hit = True
+        if not hit:
+            warnings.append(f"No calendar or team member matched '{raw}'.")
+    if not targets and (wanted or cal_ids or usr_ids):
+        warnings.append("Nothing matched the booking settings, so no appointments were read.")
+
     lo, hi = now - dt.timedelta(days=_FORUM_CAL_BACKFILL_DAYS), now + dt.timedelta(days=_FORUM_CAL_LOOKAHEAD_DAYS)
     events: dict[str, tuple[str, dict]] = {}
-    for param, oid, label in targets:
+    for (param, oid), target in targets.items():
+        seen: set[str] = set()
         cur = lo
         while cur < hi:
             nxt = min(cur + dt.timedelta(days=_FORUM_CAL_CHUNK_DAYS), hi)
@@ -1233,12 +1325,18 @@ async def sync_forum_bookings(s: AsyncSession, tenant_id, biz, token: str, locat
                                               "startTime": int(cur.timestamp() * 1000),
                                               "endTime": int(nxt.timestamp() * 1000)})
             if r.status_code != 200:
-                print(f"[ghl] booked-call {param} {label!r}: HTTP {r.status_code}", flush=True)
+                target["error"] = f"HTTP {r.status_code}"
+                warnings.append(f"Could not read appointments for {target['kind']} "
+                                f"'{target['label']}' (HTTP {r.status_code}).")
+                print(f"[ghl] booked-call {param} {target['label']!r}: HTTP {r.status_code}", flush=True)
                 break
-            for ev in (r.json() or {}).get("events") or []:
-                if ev.get("id"):
-                    events[str(ev["id"])[:64]] = (label, ev)
+            for ev in (_ghl_list(r, "events")[0]):
+                if isinstance(ev, dict) and ev.get("id"):
+                    eid = str(ev["id"])[:64]
+                    seen.add(eid)
+                    events[eid] = (target["label"], ev)
             cur = nxt
+        target["events"] = len(seen)
     existing = {r.external_id: r for r in (await s.execute(select(MetricRecord).where(
         MetricRecord.tenant_id == tenant_id, MetricRecord.business_id == biz,
         MetricRecord.source == "ghl", MetricRecord.kind == "forum_booking",
@@ -1261,7 +1359,23 @@ async def sync_forum_bookings(s: AsyncSession, tenant_id, biz, token: str, locat
         else:
             row.status, row.occurred_on, row.name, row.meta = status, on, name, dict(meta)
     await s.commit()
-    return len(events)
+    return {
+        "ran_at": now.isoformat(),
+        "targets": list(targets.values()),
+        "appointments": len(events),
+        "warnings": warnings,
+        "calendars_status": found["calendars_status"],
+        "users_status": found["users_status"],
+        "looked_for": {"names": [raw for raw, _ in wanted], "calendar_ids": cal_ids, "user_ids": usr_ids},
+    }
+
+
+async def _store_booking_sync(s: AsyncSession, integ: Integration, diag: dict) -> None:
+    """Keep the latest booked-call diagnostics on the GoHighLevel integration's config, beside
+    the settings it already holds. Only this one key is written."""
+    from .forum_people import BOOKING_SYNC_KEY
+    integ.config = {**dict(integ.config or {}), BOOKING_SYNC_KEY: diag}
+    await s.commit()
 
 
 async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
@@ -1481,15 +1595,30 @@ async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
     #     scorecard's Appointments Set / Met lines, which count forum_appt_set, do not move.
     #     Read-only, optional and isolated like the calendar step above.
     try:
-        names = await _booking_names(s, tenant_id, biz)
-        if names:
-            n_book = await sync_forum_bookings(s, tenant_id, biz, token, location_id, names, _biz_tz())
-            n_records += n_book
-            print(f"[ghl] {n_book} booked-call appointment(s) for {names}", flush=True)
+        wanted = await _booking_settings(s, tenant_id, biz)
+        if wanted and (wanted["names"] or wanted["calendar_ids"] or wanted["user_ids"]):
+            diag = await sync_forum_bookings(s, tenant_id, biz, token, location_id, wanted["names"],
+                                             _biz_tz(), calendar_ids=wanted["calendar_ids"],
+                                             user_ids=wanted["user_ids"])
+            n_records += diag["appointments"]
+            print(f"[ghl] {diag['appointments']} booked-call appointment(s) from "
+                  f"{len(diag['targets'])} target(s): "
+                  + ", ".join(f"{t['kind']} {t['label']!r} by {t['matched_by']} = {t['events']}"
+                              for t in diag["targets"])
+                  + ("" if not diag["warnings"] else " | " + " ".join(diag["warnings"])), flush=True)
+            await _store_booking_sync(s, integ, diag)
     except Exception as e:  # noqa: BLE001
         await s.rollback()
         await s.refresh(integ)
         print(f"[ghl] booked-call calendars skipped: {e}", flush=True)
+        try:                                        # say so on the Ads screens, not only the log
+            await _store_booking_sync(s, integ, {
+                "ran_at": dt.datetime.now(dt.timezone.utc).isoformat(), "targets": [],
+                "appointments": 0, "failed": True,
+                "warnings": [f"The booked-call sync failed ({type(e).__name__}); counts may be stale."]})
+        except Exception:  # noqa: BLE001
+            await s.rollback()
+            await s.refresh(integ)
 
     # 3) Payments (Stripe via GHL) → cash / failures / MRR. Best effort; needs the
     #    payments scope. Transactions first (they feed installment counts), then the
