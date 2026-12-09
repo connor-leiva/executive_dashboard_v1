@@ -91,7 +91,7 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
         r = rows.get(key)
         if r is None:
             r = rows[key] = {"key": key, "level": level, "spend": 0.0, "impressions": 0,
-                             "link_clicks": 0, "leads": 0, "meta": {s: 0 for s in PEOPLE_STEPS},
+                             "reach": 0, "link_clicks": 0, "leads": 0, "meta": {s: 0 for s in PEOPLE_STEPS},
                              **{s: [] for s in PEOPLE_STEPS}, "note": None, **info}
         return r
 
@@ -192,7 +192,7 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
             r = untied.setdefault(reason, {"key": f"{UNTIED}:{len(untied)}", "level": level,
                                            "name": "Not tied to an ad", "note": reason,
                                            "untied": True, "spend": None, "impressions": None,
-                                           "link_clicks": None, "leads": None, "meta": None,
+                                           "reach": None, "link_clicks": None, "leads": None, "meta": None,
                                            **{s: [] for s in PEOPLE_STEPS}})
         else:
             key, info = target
@@ -273,6 +273,9 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
 def _add(row: dict, ins, lead_actions, wanted: dict | None = None) -> None:
     row["spend"] += float(ins.spend or 0)
     row["impressions"] += ins.impressions or 0
+    # Daily reach, added up: Meta's unique reach over several days is not stored (one row per
+    # day), so a person reached on two days counts twice here.
+    row["reach"] += getattr(ins, "reach", None) or 0
     row["link_clicks"] += ins.inline_link_clicks or 0
     row["leads"] += A.counted_leads(ins.actions, ins.leads, lead_actions)
     if wanted:

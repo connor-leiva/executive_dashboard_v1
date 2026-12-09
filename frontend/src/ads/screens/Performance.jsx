@@ -4,6 +4,7 @@ import { API_BASE, postJSON } from "../../api";
 import { C, num, pct, usd } from "../adsTokens.js";
 import CreativeWall from "../CreativeWall.jsx";
 import FunnelTable from "../FunnelTable.jsx";
+import ReadoutPreview from "../ReadoutPreview.jsx";
 import {
   Btn, Card, Drawer, Empty, ErrorNote, Glyph, MoneyInput, PageTitle, Segmented, Stat, Thumb, rowKeys,
   sentenceStatus,
@@ -119,6 +120,8 @@ export default function Performance({ data, creatives, creativesState, brand, se
 
       <FunnelTable table={funnelTable} level={level || "campaign"} setLevel={setLevel || (() => {})}
                    state={funnelState} />
+
+      <ReadoutPreview account={data.account?.id} />
 
       <div className="ax-row" style={{ gap: 12 }}>
         <Segmented label="Show" value={mode} onChange={setMode}

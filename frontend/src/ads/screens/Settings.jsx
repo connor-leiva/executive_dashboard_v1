@@ -26,6 +26,7 @@ const DEFAULT_FUNNEL = {
   labels: {},
   learning_ends_on: null,
   verdict: {},
+  weekly_readout: {},
 };
 const LIST_KEYS = ["pipelines", "seat_request_stages", "seat_request_paths", "booked_stages",
   "booking_calendars", "paid_stages", "paid_tags", "exclude_tags", "exclude_email_contains"];
@@ -49,6 +50,49 @@ const VERDICT_FIELDS = [
 const META_STEPS = [["requests", "Seat requests"], ["booked", "Booked calls"], ["paid", "Paid seats"]];
 const META_DEFAULTS = { requests: ["lead"], booked: ["schedule"], paid: ["purchase"] };
 
+// The Monday weekly read-out. Off, and to nobody, until switched on here. The API sends the
+// same defaults as forum_funnel.readout_defaults; this copy is only for the offline preview.
+const READOUT_DEFAULTS = {
+  enabled: false, recipients: [], learning_min_events: 50, frequency_refresh_at: 4,
+  optimization_actions: [], form_open_actions: [], audience_contains: [], member_direct_text: "",
+};
+const READOUT_LISTS = [
+  ["optimization_actions", "Optimization event (Meta action types)",
+    "Counted per ad set to tell whether Meta is still learning. Blank uses the seat request step's types above."],
+  ["form_open_actions", "Seat form opened (Meta action types)",
+    "Once the pixel reports form opens, the read-out suggests a retargeting audience of people who opened it and did not submit. Blank leaves that line out."],
+  ["audience_contains", "List audiences (ad set names containing)",
+    "Ad sets whose names contain one of these are compared when suggesting where budget goes. Blank compares every ad set."],
+];
+
+function readoutFrom(cfg) {
+  const ro = { ...READOUT_DEFAULTS, ...(cfg?.weekly_readout || {}) };
+  return {
+    enabled: ro.enabled === true,
+    recipients: linesToText(ro.recipients),
+    learning_min_events: ro.learning_min_events ?? "",
+    frequency_refresh_at: ro.frequency_refresh_at ?? "",
+    optimization_actions: linesToText(ro.optimization_actions),
+    form_open_actions: linesToText(ro.form_open_actions),
+    audience_contains: linesToText(ro.audience_contains),
+    member_direct_text: ro.member_direct_text || "",
+  };
+}
+
+function readoutBody(ro) {
+  const n = (v) => (String(v).trim() === "" ? null : Number(v));
+  return {
+    enabled: !!ro.enabled,
+    recipients: textToLines(ro.recipients),
+    learning_min_events: n(ro.learning_min_events),
+    frequency_refresh_at: n(ro.frequency_refresh_at),
+    optimization_actions: textToLines(ro.optimization_actions),
+    form_open_actions: textToLines(ro.form_open_actions),
+    audience_contains: textToLines(ro.audience_contains),
+    member_direct_text: ro.member_direct_text,
+  };
+}
+
 function stagesFrom(cfg) {
   const out = {};
   LIST_KEYS.forEach((k) => { out[k] = linesToText(cfg?.[k]); });
@@ -61,6 +105,7 @@ function stagesFrom(cfg) {
   out.verdict = Object.fromEntries(VERDICT_FIELDS.map(([k]) => [k, cfg?.verdict?.[k] ?? ""]));
   out.meta_actions = Object.fromEntries(META_STEPS.map(([k]) => [
     k, linesToText(cfg?.meta_actions?.[k] ?? META_DEFAULTS[k])]));
+  out.weekly_readout = readoutFrom(cfg);
   return out;
 }
 
@@ -83,6 +128,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
   const [leadText, setLeadText] = useState(linesToText(counting.actions || counting.default || ["lead"]));
   const [leadCustom, setLeadCustom] = useState(!!counting.custom);
   const [stages, setStages] = useState(() => stagesFrom(funnelConfig));
+  const setReadout = (k, v) => setStages((s) => ({ ...s, weekly_readout: { ...s.weekly_readout, [k]: v } }));
   const [funnelCustom, setFunnelCustom] = useState(!!funnel.custom);
   const [msg, setMsg] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -159,6 +205,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
     body.verdict = Object.fromEntries(Object.entries(stages.verdict)
       .filter(([, v]) => String(v).trim() !== "").map(([k, v]) => [k, Number(v)]));
     body.meta_actions = Object.fromEntries(META_STEPS.map(([k]) => [k, textToLines(stages.meta_actions[k])]));
+    body.weekly_readout = readoutBody(stages.weekly_readout);
     return body;
   }
 
@@ -421,6 +468,40 @@ export default function SettingsScreen({ data, account, onSaved }) {
               <Field key={k} label={label} id={`meta-${k}`} value={stages.meta_actions[k]}
                      onChange={(v) => setStages((s) => ({ ...s, meta_actions: { ...s.meta_actions, [k]: v } }))} />
             ))}
+          </fieldset>
+          <fieldset className="ax-stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
+            <legend className="ax-label">Weekly read-out</legend>
+            <span className="ax-meta">
+              Last week and everything since the ads started, by ad set and ad, emailed on Monday
+              mornings. Off until switched on, and sent only to the addresses below: nobody else,
+              not owners or admins. The recommendations are sentences to weigh; nothing changes in
+              Meta. Preview any week under Performance.
+            </span>
+            <label className="ax-text" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input type="checkbox" checked={stages.weekly_readout.enabled}
+                     onChange={(e) => setReadout("enabled", e.target.checked)} />
+              Email the weekly read-out on Monday mornings
+            </label>
+            <Field label="Recipients" id="readout-recipients" value={stages.weekly_readout.recipients}
+                   hint="One email address per line. Empty sends nothing, even when switched on."
+                   onChange={(v) => setReadout("recipients", v)} />
+            {[["learning_min_events", "Optimization events an ad set needs in 7 days to leave learning"],
+              ["frequency_refresh_at", "Suggest a creative refresh above this many views a day per person"]].map(([k, label]) => (
+              <label key={k} className="ax-stack" style={{ gap: 4 }} htmlFor={`readout-${k}`}>
+                <span className="ax-meta">{label}</span>
+                <input id={`readout-${k}`} className="ax-input" inputMode="decimal" style={{ maxWidth: 160 }}
+                       placeholder={String(funnel.readout_defaults?.[k] ?? READOUT_DEFAULTS[k])}
+                       value={stages.weekly_readout[k]}
+                       onChange={(e) => setReadout(k, e.target.value)} />
+              </label>
+            ))}
+            {READOUT_LISTS.map(([k, label, hint]) => (
+              <Field key={k} label={label} id={`readout-${k}`} value={stages.weekly_readout[k]} hint={hint}
+                     onChange={(v) => setReadout(k, v)} />
+            ))}
+            <Field label="Member-direct path" id="readout-member-direct" value={stages.weekly_readout.member_direct_text}
+                   hint="A note shown as written under the recommendations, e.g. how members buy a guest seat without an ad."
+                   onChange={(v) => setReadout("member_direct_text", v)} />
           </fieldset>
           {notice?.scope === "funnel" && <p className="ax-text" role="status">{notice.text}</p>}
         </div>

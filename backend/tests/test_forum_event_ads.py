@@ -132,8 +132,10 @@ def test_the_migration_is_the_single_head_and_fits_the_version_column():
     assert mod.down_revision == "0118_forum_event_scope"
     assert len(mod.revision) <= 32
     assert ForumEvent.__table__.c["ads_settings"].nullable
-    heads = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_heads()
-    assert heads == [mod.revision]
+    script = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
+    heads = script.get_heads()
+    assert len(heads) == 1                                  # one head, with this revision on its path
+    assert mod.revision in {r.revision for r in script.iterate_revisions(heads[0], "base")}
     text = MIGRATION.read_text().upper()
     for word in ("DROP TABLE", "DELETE FROM", "TRUNCATE", "UPDATE "):
         assert word not in text

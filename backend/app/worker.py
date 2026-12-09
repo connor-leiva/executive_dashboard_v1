@@ -488,6 +488,30 @@ async def ads_digest_tick():
             print(f"[ads_digest] {tid}: {type(e).__name__}: {e}", flush=True)
 
 
+async def ads_readout_tick():
+    """The Forum weekly read-out, Monday morning. Does nothing for an account unless its
+    weekly_readout setting is switched on AND names recipients (off by default), and sends only
+    to those recipients. One stored copy and one email per account and week."""
+    from .models import AdAccount
+    from .services.forum_readout import deliver
+    async with SessionLocal() as s:
+        rows = (await s.execute(select(AdAccount.id, AdAccount.tenant_id).where(
+            AdAccount.status == "active"))).all()
+    for account_id, tid in rows:
+        try:
+            async with SessionLocal() as s:
+                account = await s.get(AdAccount, account_id)
+                if account is None:
+                    continue
+                result = await deliver(s, account)
+                await s.commit()
+                if result.get("status") not in ("off", "no_recipients"):
+                    print(f"[ads_readout] {tid}: {result.get('status')} {result.get('week_start', '')}",
+                          flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[ads_readout] {tid}: {type(e).__name__}: {e}", flush=True)
+
+
 async def marketing_delivery_tick():
     """Drain the marketing-request delivery queue. Intranet Phase 3.
 
@@ -677,6 +701,9 @@ def build_scheduler() -> AsyncIOScheduler:
     # brand is switched on, and it still cannot write without ads_management.
     sched.add_job(beat(ads_autopilot_tick), "cron", hour=6, minute=0, timezone=_tz)
     sched.add_job(beat(ads_digest_tick), "cron", hour=6, minute=20, timezone=_tz)
+    # Mondays, after the digest. Registered everywhere but inert: each account stays silent until
+    # its weekly_readout setting is switched on and names recipients.
+    sched.add_job(beat(ads_readout_tick), "cron", day_of_week="mon", hour=6, minute=40, timezone=_tz)
     if settings.ZOOM_ACCOUNT_ID and settings.ZOOM_CLIENT_ID and settings.ZOOM_CLIENT_SECRET:
         # First boot after the credentials land runs the sprint backfill. Later boots
         # only refresh the last few days, because backfilled_at is set.
