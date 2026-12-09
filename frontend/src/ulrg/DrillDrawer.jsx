@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api.js";
 import { T, NUM, FONT, LBL } from "./l10tokens.jsx";
 import { fmtMoney, titleCase, recordLabel, drawerSummary } from "./scorecardMath.js";
+import { Note } from "../leadsources/kit.jsx";
 
 const muted = { fontSize: 13, color: T.muted, padding: "8px 0" };
 
@@ -48,7 +49,7 @@ function RecordLine({ x, attach, vendor }) {
         </span>
       </div>
       <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 3, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-        {attach && <Tag on={x.captured} label={x.captured ? vendor : "Other"} />}
+        {attach && <Tag on={x.captured} label={x.captured ? vendor : (x.flag_off || "Other")} />}
         {x.side === "sell" && <Tag on={false} label="Listing" />}
         <span>{[x.side && x.side !== "sell" ? recordLabel(x.side) : null, x.detail ? recordLabel(x.detail) : null, x.sale_price != null ? fmtDate(x.date) : null].filter(Boolean).join(" · ") || "—"}{x.address ? ` · ${x.address}` : ""}{x.agent ? ` · ${recordLabel(x.agent)}` : ""}</span>
       </div>
@@ -63,6 +64,9 @@ function Records({ r, ws, we }) {
   const [summary, setSummary] = useState(null);
   const [groups, setGroups] = useState([]);
   const [excluded, setExcluded] = useState([]);
+  // The server's framing for a drill that needs it (the Follow Up Boss tracking rows): notes shown
+  // above the list, what the flag on each row means, how the left-out rows are headed, the A→Z key.
+  const [extra, setExtra] = useState({});
   const [sort, setSort] = useState("name");   // alphabetical by default; toggle to date
   useEffect(() => {
     let ok = true;
@@ -75,6 +79,8 @@ function Records({ r, ws, we }) {
         setSummary(d.summary || null);
         setGroups(d.groups || []);
         setExcluded(d.excluded || []);
+        setExtra({ notes: d.notes || [], flag: d.flag_label, heading: d.flag_heading, order: d.order,
+                   exLabel: d.excluded_label, exNote: d.excluded_note });
       } })
       .catch(() => { if (ok) setRecs([]); });
     return () => { ok = false; };
@@ -82,33 +88,41 @@ function Records({ r, ws, we }) {
 
   if (recs === null) return <div style={muted}>Loading Records…</div>;
   if (restricted) return <div style={muted}>The agent-level detail behind this number is limited to leadership.</div>;
+  const notes = (extra.notes || []).length > 0 && (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
+      {extra.notes.map((n) => <Note key={n}>{n}</Note>)}
+    </div>
+  );
   if (!recs.length && !groups.length && !excluded.length) {
-    return <div style={muted}>{summary ? drawerSummary(summary) : `No records from ${src} in this window.`}</div>;
+    return <>{notes}<div style={muted}>{summary ? drawerSummary(summary) : `No records from ${src} in this window.`}</div></>;
   }
   // attach-rate drill → the denominator deals, each flagged `captured` (the numerator subset), so the
   // list reads back as the rate. Count metrics have no `captured` field → plain "N records".
   const attach = recs.length > 0 && "captured" in recs[0];
-  const vendor = /sympli/i.test(r.measurable) ? "Sympli" : /meraki/i.test(r.measurable) ? "Meraki" : "Attached";
+  const vendor = extra.flag || (/sympli/i.test(r.measurable) ? "Sympli" : /meraki/i.test(r.measurable) ? "Meraki" : "Attached");
   const capped = recs.filter((x) => x.captured).length;
   const pct = recs.length ? Math.round((capped / recs.length) * 1000) / 10 : 0;
   // Why the denominator differs from Homes Sold: Sympli is buyer-side only (you can't attach a mortgage
   // to a listing); Meraki (title) applies to every closing. Stated so the two drawers reconcile.
-  const denomNote = !attach ? null
+  const denomNote = !attach || extra.notes?.length ? null
     : /sympli/i.test(r.measurable) ? "Buyer-side closings — a listing has no buyer to finance"
     : /meraki/i.test(r.measurable) ? "Closings that recorded a title company"
     : null;
+  // A→Z, blanks last. A drill the server marks `order: "agent"` lists by agent, then client: never by a count.
+  const byAgent = extra.order === "agent";
+  const az = (a, b) => String(a || "~").localeCompare(String(b || "~"), undefined, { sensitivity: "base" });
   const sorted = [...recs].sort((a, b) =>
     sort === "date"
       ? String(b.date || "").localeCompare(String(a.date || ""))            // newest first
-      : String(a.client || "~").localeCompare(String(b.client || "~"), undefined, { sensitivity: "base" }));  // A→Z, blanks last
+      : (byAgent && az(a.agent, b.agent)) || az(a.client, b.client));
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
         <div style={LBL}>{attach
-          ? `${capped} of ${recs.length} Used ${vendor} · ${pct}%`
+          ? `${capped} of ${recs.length} ${extra.heading || `Used ${vendor}`} · ${pct}%`
           : titleCase(`${recs.length} ${recs.length === 1 ? "record" : "records"} · from ${src}`)}</div>
         <div style={{ display: "flex", gap: 2, background: T.shell, borderRadius: 6, padding: 2, flexShrink: 0 }}>
-          {[["name", "Name"], ["date", "Date"]].map(([k, label]) => (
+          {[["name", byAgent ? "Agent" : "Name"], ["date", "Date"]].map(([k, label]) => (
             <button key={k} onClick={() => setSort(k)} style={{
               fontFamily: FONT, fontSize: 12, border: "none", cursor: "pointer",
               padding: "3px 9px", borderRadius: 4, fontWeight: sort === k ? 600 : 500,
@@ -117,6 +131,7 @@ function Records({ r, ws, we }) {
           ))}
         </div>
       </div>
+      {notes}
       {summary && <div style={{ fontSize: 13, color: T.ink, marginTop: -2, marginBottom: 10 }}>{drawerSummary(summary)}</div>}
       {denomNote && <div style={{ fontSize: 12, color: T.muted, marginTop: -2, marginBottom: 8 }}>{denomNote}</div>}
       {groups.length ? groups.map((g) => (
@@ -133,8 +148,8 @@ function Records({ r, ws, we }) {
       )) : sorted.map((x) => <RecordLine key={`${x.id}-${x.date}`} x={x} attach={attach} vendor={vendor} />)}
       {excluded.length > 0 && (
         <div style={{ marginTop: 16 }}>
-          <div style={LBL}>Excluded From the Total</div>
-          <div style={{ fontSize: 12, color: T.muted, margin: "4px 0 6px" }}>Journal entries and transfers are listed here and left out of the cell.</div>
+          <div style={LBL}>{extra.exLabel ? `${extra.exLabel} · ${excluded.length}` : "Excluded From the Total"}</div>
+          <div style={{ fontSize: 12, color: T.muted, margin: "4px 0 6px" }}>{extra.exNote || "Journal entries and transfers are listed here and left out of the cell."}</div>
           {excluded.map((x) => <RecordLine key={`x-${x.id}-${x.date}`} x={x} attach={false} vendor={vendor} />)}
         </div>
       )}

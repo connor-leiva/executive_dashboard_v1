@@ -269,7 +269,8 @@ async def drill(key, s, tenant_id, ws, we, group=None, limit=500) -> dict | None
     return {"records": _alphabetical(recs)[:limit], "excluded": _alphabetical(excluded)[:limit],
             "excluded_label": "Not Linked to a Follow Up Boss Lead",
             "excluded_note": "Left out of the rate: Axcion can't see this deal's tags without its lead.",
-            "notes": notes, "flag_label": flag, "order": "agent", "source_label": "Sisu and Follow Up Boss"}
+            "notes": notes, "flag_label": flag, "flag_heading": f"Tagged {'Intro Made' if key == INTRO_KEY else 'ZHL'}",
+            "order": "agent", "source_label": "Sisu and Follow Up Boss"}
 
 
 # ── loan destination (office and lead-source counts; no agent or client names) ───────────────────

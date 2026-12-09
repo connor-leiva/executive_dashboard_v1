@@ -45,6 +45,8 @@ class FakeFub:
         self.ignore_tags = False            # accept `tags` and filter nothing by it
         self.refuse_tags = False            # 400 on `tags`
         self.omit_tags_field = False        # answer people without a `tags` field
+        self.next_link_host = None          # send `nextLink` on this host instead, as a foreign link would
+        self.hosts: list[str] = []          # the host of every request, to show none left FUB's
         self.ignore_sort_order = False  # accept `-created` but answer oldest first
         self.identity = {"account": {"id": 777, "domain": "acme"},
                          "user": {"id": 1, "name": "Owner", "email": "owner@acme.test"}}
@@ -58,6 +60,7 @@ class FakeFub:
         path = request.url.path.removeprefix("/v1")
         params = dict(request.url.params)
         self.calls.append((path, params))
+        self.hosts.append(request.url.host)
         if self.refuse_key:
             return httpx.Response(401, json={"errorMessage": "Invalid API key"})
         if self.throttle.get(path):
@@ -81,7 +84,8 @@ class FakeFub:
             rows = self._people(params)
             rows = ([{k: v for k, v in p.items() if k != "tags"} for p in rows] if self.omit_tags_field
                     else [{**p, "tags": list(p.get("tags") or [])} for p in rows])
-            return self._page("people", rows, params, request.url if self.next_link else None)
+            link = request.url.copy_with(host=self.next_link_host) if self.next_link_host else request.url
+            return self._page("people", rows, params, link if self.next_link else None)
         if path == "/smartLists":
             return self._page("smartlists", self.smart_lists, params)
         if path.lstrip("/") in self.activity:

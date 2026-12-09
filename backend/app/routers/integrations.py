@@ -21,7 +21,7 @@ from ..tenancy import tenant_app_url
 import httpx
 
 from ..integrations import fub, qbo, skyslope, stripe_legacy
-from ..services import legacy_export, roles, skyslope_purge, skyslope_sample, skyslope_sync, sync_jobs
+from ..services import legacy_export, roles, skyslope_purge, skyslope_sample, skyslope_sync, sync_jobs, tracking_tags
 from ..services.integrations_view import build_integrations_view
 from ..schemas import IntegrationsOut
 
@@ -738,3 +738,62 @@ async def legacy_mark_imported(user: User = Depends(require_role("owner", "admin
         await s.commit()
     return {"ok": True, "marked": n,
             "through": new_wm.isoformat() if new_wm else (through.isoformat() if through else None)}
+
+
+# ── Follow Up Boss tracking tags (docs/specs/axcion_fub_tags_spec.md §4, §6.1) ──────────────────
+# Which FUB tag marks a ZHL lead and which marks a Sympli introduction. Owner/admin only. The tag
+# text is the workspace's own, entered here once Connor and Sara confirm it: nothing is defaulted.
+# Axcion only reads tags from Follow Up Boss; nothing here writes to it.
+
+def _tracking_view(integ: Integration | None) -> dict:
+    cfg = tracking_tags.config_of(integ)
+    status = tracking_tags.key_status(integ)
+    st = tracking_tags.state_of(integ)
+    return {
+        "connected": bool(integ and integ.status == "connected"),
+        "enabled": cfg["enabled"],
+        "match": cfg["match"],
+        "filter": st.get("filter"),
+        "team_lead_sources": cfg["team_lead_sources"],
+        "zillow_sources": cfg["zillow_sources"],
+        "tags": [{"key": k, "label": cfg["tags"][k]["label"], "fub_tag": cfg["tags"][k]["fub_tag"],
+                  **{f: status[k][f] for f in ("status", "ready", "count", "read_at")}}
+                 for k in tracking_tags.KEYS],
+    }
+
+
+@router.get("/settings/integrations/fub/tracking-tags")
+async def get_tracking_tags(user: User = Depends(require_role("owner", "admin")),
+                            s: AsyncSession = Depends(get_session)):
+    return _tracking_view(await tracking_tags.fub_integration(s, user.tenant_id))
+
+
+@router.put("/settings/integrations/fub/tracking-tags")
+async def put_tracking_tags(body: dict, user: User = Depends(require_role("owner", "admin")),
+                            s: AsyncSession = Depends(get_session)):
+    integ = await tracking_tags.fub_integration(s, user.tenant_id)
+    if integ is None:
+        raise HTTPException(409, "Connect Follow Up Boss first: tracking tags are read from it.")
+    old = tracking_tags.config_of(integ)
+    # A save from the card sends the switch and the two tags. The source lists it doesn't send are
+    # kept as they were, so saving a tag never wipes a definition set elsewhere.
+    body = dict(body or {})
+    for field in ("team_lead_sources", "zillow_sources"):
+        body.setdefault(field, old[field])
+    try:
+        new = tracking_tags.validate(body)
+    except tracking_tags.TagConfigError as e:
+        raise HTTPException(422, {"message": str(e), "field": e.field})
+    changed = tracking_tags.changed_keys(old, new)
+    stored = tracking_tags.with_revisions(old, new)
+    # A renamed, cleared or switched-off tag forgets the people found under the old one now, and the
+    # next sync reads the new one from the start (its revision moved).
+    cleared = await tracking_tags.clear_flags(s, user.tenant_id, changed)
+    integ.config = {**(integ.config or {}), tracking_tags.CONFIG_KEY: stored}
+    # Keys and counts only: a tag is free text the workspace chose, so it stays out of the log.
+    audit(s, user.tenant_id, user.id, "integration.tracking_tags_updated", "integration", integ.id,
+          {"enabled": stored["enabled"], "set": [k for k in tracking_tags.KEYS if stored["tags"][k]["fub_tag"]],
+           "changed": sorted(changed), "flags_cleared": cleared},
+          category="Integrations", summary="Follow Up Boss tracking tags updated")
+    await s.commit()
+    return _tracking_view(integ)

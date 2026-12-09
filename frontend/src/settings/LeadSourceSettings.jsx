@@ -439,6 +439,140 @@ function FubSourcesCard({ bizKey, group, bizName, onChanged, bare }) {
   );
 }
 
+/* ── Follow Up Boss tracking tags (docs/specs/axcion_fub_tags_spec.md §6.1) ─────────────────
+   Which Follow Up Boss tag marks a ZHL lead and which marks a Sympli introduction. The names are the
+   workspace's own and start empty: nothing is guessed. Counts only, never names; the people behind a
+   rate are on the Sympli board's drill, which is leadership-only. */
+
+const TAG_STATUS = {
+  not_set: ["muted", "Not set"],
+  off: ["muted", "Off"],
+  reading: ["good", "Reading"],
+  no_people: ["warn", "No people found"],
+};
+
+function TagStatus({ status }) {
+  const [tone, text] = TAG_STATUS[status] || TAG_STATUS.not_set;
+  return <Pill tone={tone}>{text}</Pill>;
+}
+
+function TrackingTagsCard() {
+  const [view, setView] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);            // { text, field }
+  const [saved, setSaved] = useState(false);
+
+  const adopt = (v) => {
+    setView(v);
+    setDraft({ enabled: v.enabled, tags: Object.fromEntries(v.tags.map((t) => [t.key, t.fub_tag || ""])) });
+  };
+  useEffect(() => {
+    getJSON("/settings/integrations/fub/tracking-tags")
+      .then(adopt)
+      .catch((e) => setErr({ text: errOf(e, "Couldn't load the tracking tags.") }));
+  }, []);
+
+  async function save() {
+    setBusy(true); setErr(null); setSaved(false);
+    try {
+      adopt(await putJSON("/settings/integrations/fub/tracking-tags", {
+        enabled: draft.enabled,
+        tags: Object.fromEntries(Object.entries(draft.tags).map(([k, v]) => [k, { fub_tag: v.trim() || null }])),
+      }));
+      setSaved(true);
+    } catch (e) {
+      const d = e && e.detail;
+      setErr(d && typeof d === "object" && d.message ? { text: d.message, field: d.field }
+        : { text: errOf(e, "Couldn't save the tracking tags.") });
+    } finally { setBusy(false); }
+  }
+
+  if (!view || !draft) {
+    return <Card><div style={h2}>Tracking tags</div>
+      <div style={{ ...lede, color: err ? T.poppyText : T.muted }}>{err ? err.text : "Loading…"}</div></Card>;
+  }
+
+  const th = { fontSize: 12, fontWeight: 600, color: T.muted, padding: "8px 12px", textAlign: "left", whiteSpace: "nowrap" };
+  const td = { padding: "8px 12px", borderTop: `1px solid ${T.line}`, verticalAlign: "middle" };
+  const numCell = { ...td, textAlign: "right", fontFamily: FM, color: T.ink, fontVariantNumeric: "tabular-nums" };
+  const dirty = draft.enabled !== view.enabled || view.tags.some((t) => (draft.tags[t.key] || "").trim() !== (t.fub_tag || ""));
+  const fallback = ["ignored", "refused", "no_field"].includes(view.filter);
+  const set = (key) => (e) => { setSaved(false); setDraft((d) => ({ ...d, tags: { ...d.tags, [key]: e.target.value } })); };
+
+  return (
+    <Card>
+      <div style={h2}>Tracking tags</div>
+      <div style={lede}>
+        The Follow Up Boss tag that marks a ZHL lead and the one that marks a Sympli introduction. The Sympli board's
+        intro and ZHL rows read them, matched exactly with case ignored, and stay empty until a tag is set here.
+      </div>
+      <Note>Tag names are set per account. Axcion only reads tags from Follow Up Boss; it never writes them.</Note>
+      {!view.connected && (
+        <Note tone="plain">Follow Up Boss isn't connected, so no tag can be read yet. <Link to="/settings/integrations" style={{ color: T.teal, fontWeight: 600 }}>Connect it in Integrations</Link>.</Note>
+      )}
+      {view.connected && fallback && (
+        <Note tone="plain">
+          {view.filter === "no_field"
+            ? "Follow Up Boss returned people without their tags, so none can be read. Check that the API key's user can see tags."
+            : "Follow Up Boss didn't filter people by tag, so Axcion reads tags as its daily pass over every person reaches them. The rows fill in when that pass finishes."}
+        </Note>
+      )}
+
+      <label style={{ ...check, marginTop: 16 }}>
+        <input type="checkbox" checked={draft.enabled} disabled={!view.connected}
+          onChange={(e) => { setSaved(false); setDraft((d) => ({ ...d, enabled: e.target.checked })); }} />
+        Read these tags from Follow Up Boss
+      </label>
+
+      <div style={{ marginTop: 12, border: `1px solid ${T.line}`, borderRadius: 10, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: FB, fontSize: 13 }}>
+          <thead style={{ background: T.parchment }}>
+            <tr>
+              <th style={th}>Tracks</th>
+              <th style={th}>Tag, as Follow Up Boss spells it</th>
+              <th style={th}>Status</th>
+              <th style={{ ...th, textAlign: "right" }}>People with the tag</th>
+              <th style={th}>Last read</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.tags.map((t) => {
+              const bad = err && err.field === t.key;
+              return (
+                <tr key={t.key}>
+                  <td style={{ ...td, color: T.ink, fontWeight: 600, whiteSpace: "nowrap" }}>{t.label}</td>
+                  <td style={{ ...td, minWidth: 220 }}>
+                    <input style={{ ...input, marginTop: 0, fontFamily: FM, ...(bad ? { borderColor: T.poppyText } : {}) }}
+                      value={draft.tags[t.key]} onChange={set(t.key)} maxLength={80} placeholder="Not set"
+                      aria-label={`${t.label} tag`} aria-invalid={bad || undefined}
+                      aria-describedby={bad ? `tt-err-${t.key}` : undefined} />
+                    {bad && <div id={`tt-err-${t.key}`} role="alert" style={fieldErrText}>{err.text}</div>}
+                  </td>
+                  <td style={td}><TagStatus status={t.status} /></td>
+                  <td style={numCell} title={t.count == null ? "Not read yet" : undefined}>{count(t.count)}</td>
+                  <td style={{ ...td, ...meta }}>{t.read_at ? dayLabel(t.read_at.slice(0, 10)) : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ ...meta, fontFamily: FB, marginTop: 8, lineHeight: 1.5 }}>
+        Changing a tag forgets the people found under the old one, and the next Follow Up Boss sync reads the new one.
+        Tags are re-read daily, so a tag removed in Follow Up Boss can take a day to drop off.
+        {!view.team_lead_sources ? " Team leads are not defined yet, so the board counts every deal that isn't from Zillow as a team lead." : ""}
+      </div>
+
+      {err && !err.field && <div style={errText} role="alert">{err.text}</div>}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+        <SBtn kind="primary" disabled={busy || !dirty || !view.connected} onClick={save}>{busy ? "Saving…" : "Save tracking tags"}</SBtn>
+        {saved && <span style={savedText}>Saved. The next Follow Up Boss sync reads the tags.</span>}
+      </div>
+    </Card>
+  );
+}
+
 /* ── QuickBooks spend ───────────────────────────────────────────────────────────────────── */
 
 function SpendCard({ bizKey, group, bizName, bare }) {
@@ -727,6 +861,7 @@ export default function LeadSourceSettings() {
           {tab === "digest" && <DigestCard bare bizKey={bizKey} group={group} />}
         </Card>
       )}
+      {data.can_edit && <TrackingTagsCard />}
     </>
   );
 }
