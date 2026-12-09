@@ -98,7 +98,8 @@ def test_break_even_math_and_the_do_not_exceed_line_only_when_set():
 def test_settings_defaults_and_validation():
     assert clean_ads_settings(None) == {
         "ads_brand_group": None, "ads_start_on": None, "member_conversion_rate": None,
-        "member_annual_value": None, "seat_margin_pct": 100, "min_paid_seats_for_trend": 5}
+        "member_annual_value": None, "seat_margin_pct": 100, "min_paid_seats_for_trend": 5,
+        "scope_to_event": False, "opportunity_sources": []}
     ok = clean_ads_settings({"ads_brand_group": "  Forum   Springfield ", "ads_start_on": "2026-11-15",
                              "member_conversion_rate": "0.25", "seat_margin_pct": 40,
                              "min_paid_seats_for_trend": 3}, strict=True)

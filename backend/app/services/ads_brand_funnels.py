@@ -124,8 +124,10 @@ from .forum_people import (  # noqa: E402
     load_catalog,
     load_sources,
     person_card,
+    STAGE_KEYS,
     stage_hit,
     step_labels,
+    step_stage_hit,
 )
 
 __all__ = ["DEFAULT_FORUM_FUNNEL", "apply_forum_override", "clean_forum_block",
@@ -148,18 +150,18 @@ def forum_sources_exist(src: dict, cfg: dict) -> dict:
     """Whether each step has a source at all. Missing is shown as blank, never as zero."""
     events, recruiting = src.get("events") or [], src.get("recruiting") or []
 
-    def ever(needles) -> bool:
-        if not needles:
+    def ever(step) -> bool:
+        id_key, name_key = STAGE_KEYS[step]
+        if not (cfg.get(id_key) or cfg.get(name_key)):
             return False
-        return any(stage_hit((r.meta or {}).get("to_stage") or (r.meta or {}).get("stage"), needles)
-                   for r in [*events, *recruiting])
+        return any(step_stage_hit(r, cfg, step) for r in [*events, *recruiting])
 
     tagged = any(has_paid_tag((r.meta or {}).get("forum_tags") or (r.meta or {}).get("tags"), cfg)
                  for r in [*recruiting, *(src.get("guests") or [])])
     return {
         "requests": bool(events or recruiting),
-        "booked": bool(src.get("appts") or src.get("bookings")) or ever(cfg.get("booked_stages")),
-        "paid": bool(src.get("payments")) or tagged or ever(cfg.get("paid_stages")),
+        "booked": bool(src.get("appts") or src.get("bookings")) or ever("booked"),
+        "paid": bool(src.get("payments")) or tagged or ever("paid"),
         "seats": bool(events),
     }
 
@@ -222,9 +224,11 @@ async def build_brand_funnels(s: AsyncSession, tenant_id, business_id,
     booking = await booking_sync_status(s, tenant_id, business_id) if business_id else None
     src = await load_sources(s, tenant_id, business_id)
     if people is None:
+        from .forum_event_ads import scope_for
         catalog = await load_catalog(s, tenant_id)
         location_id = await ghl_location_id(s, tenant_id, business_id) if business_id else None
-        people = build_people(src, cfg, start, end, catalog, location_id)
+        people = build_people(src, cfg, start, end, catalog, location_id,
+                              scope=await scope_for(s, tenant_id, business_id))
     exists = forum_sources_exist(src, cfg)
     q_people = [ladder_card(p, "requests") for p in people if "requests" in p["steps"]]
     b_people = [ladder_card(p, "booked") for p in people if "booked" in p["steps"]]
@@ -499,10 +503,12 @@ async def forum_audience(s: AsyncSession, tenant_id, business_id, start, end, ov
     if not business_id:
         return empty
     if people is None:
+        from .forum_event_ads import scope_for
         src = await load_sources(s, tenant_id, business_id)
         people = build_people(src, forum_funnel_config(override), start, end,
                               await load_catalog(s, tenant_id),
-                              await ghl_location_id(s, tenant_id, business_id))
+                              await ghl_location_id(s, tenant_id, business_id),
+                              scope=await scope_for(s, tenant_id, business_id))
     return {step: [person_card(p, step) for p in people if step in (p.get("steps") or {})]
             for step in empty}
 

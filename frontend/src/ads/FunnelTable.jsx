@@ -87,6 +87,11 @@ export default function FunnelTable({ table, level, setLevel, state }) {
           </p>
         )}
         {table?.booking_sync?.summary && <p className="ax-meta">{table.booking_sync.summary}</p>}
+        {(table?.stage_check?.warnings || []).length > 0 && (
+          <p className="ax-meta" role="status">
+            At the last GoHighLevel sync: {table.stage_check.warnings.join(" ")} Fix it in Ads › Settings › Forum funnel.
+          </p>
+        )}
         {table && table.connected_crm === false && (
           <p className="ax-meta">This ad account is not linked to a business with GoHighLevel, so only Meta&apos;s numbers show.</p>
         )}

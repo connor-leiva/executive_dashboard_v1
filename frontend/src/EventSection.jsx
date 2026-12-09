@@ -133,13 +133,20 @@ function stageText(map) {
 }
 
 const ADS_DEFAULTS = { ads_brand_group: "", ads_start_on: "", member_conversion_rate: "",
-  member_annual_value: "", seat_margin_pct: 100, min_paid_seats_for_trend: 5 };
+  member_annual_value: "", seat_margin_pct: 100, min_paid_seats_for_trend: 5,
+  scope_to_event: false, opportunity_sources: "" };
 const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
 
-function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist, adsGroups }) {
+function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist, adsGroups, adsSources }) {
   const [f, setF] = useState(() => ({ ...cfg }));
-  const [ads, setAds] = useState(() => ({ ...ADS_DEFAULTS, ...Object.fromEntries(
-    Object.entries(cfg.ads_settings || {}).map(([k, v]) => [k, v ?? ""])) }));
+  const [ads, setAds] = useState(() => {
+    const saved = cfg.ads_settings || {};
+    return { ...ADS_DEFAULTS, ...Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, v ?? ""])),
+             scope_to_event: saved.scope_to_event === true,
+             opportunity_sources: (saved.opportunity_sources || []).join("\n") };
+  });
+  const sourceLines = String(ads.opportunity_sources || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const addSource = (src) => setAds((p) => ({ ...p, opportunity_sources: [...sourceLines, src].join("\n") }));
   const setAd = (k) => (e) => setAds((p) => ({ ...p, [k]: e.target.value }));
   const [stages, setStages] = useState(() => stageText(cfg.stage_map));
   const [busy, setBusy] = useState(false);
@@ -170,6 +177,8 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist, adsGro
           member_annual_value: numOrNull(ads.member_annual_value),
           seat_margin_pct: numOrNull(ads.seat_margin_pct) ?? 100,
           min_paid_seats_for_trend: numOrNull(ads.min_paid_seats_for_trend) ?? 5,
+          scope_to_event: !!ads.scope_to_event,
+          opportunity_sources: sourceLines,
         },
         stage_map: {
           ...(f.stage_map || {}),
@@ -290,6 +299,35 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist, adsGro
           <Field label="Margin kept (%)" help="Break-even per seat = ticket price + share who join × yearly value × margin. Shown only when all three and the ticket price are set.">
             <input type="number" min="0" max="100" value={ads.seat_margin_pct ?? ""} onChange={setAd("seat_margin_pct")} />
           </Field>
+          <p className="ev-field-h" style={{ marginTop: 8 }}>
+            Whose people the Ads funnel counts. GoHighLevel&apos;s stage names are shared by every
+            event, so turn this on to count only this event&apos;s opportunities: those whose
+            opportunity source is listed below, or contacts with this event&apos;s guest, member or
+            paid tags. Off counts everyone in the picked stages, as before.
+          </p>
+          <label className="ev-field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={!!ads.scope_to_event}
+                   onChange={(e) => setAds((p) => ({ ...p, scope_to_event: e.target.checked }))} />
+            <span className="ev-field-l">Count only this event&apos;s people in Ads</span>
+          </label>
+          <Field label="GoHighLevel opportunity sources"
+                 help="One per line, as GoHighLevel shows the opportunity's source. Capitals and spacing are ignored.">
+            <textarea rows={2} value={ads.opportunity_sources || ""} onChange={setAd("opportunity_sources")} />
+          </Field>
+          {(adsSources || []).some((x) => !sourceLines.some((l) => l.toLowerCase() === x.source.toLowerCase())) && (
+            <div className="ev-field">
+              <span className="ev-field-h">Sources on synced opportunities (click to add):</span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {(adsSources || [])
+                  .filter((x) => !sourceLines.some((l) => l.toLowerCase() === x.source.toLowerCase()))
+                  .slice(0, 12).map((x) => (
+                    <button key={x.source} type="button" className="ev-btn" onClick={() => addSource(x.source)}>
+                      {x.source} ({x.opportunities})
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
           {err && <div className="ev-err">{err}</div>}
           <div className="ev-actions">
             <button className="ev-btn" onClick={onClose}>Cancel</button>
@@ -637,7 +675,7 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
                 onClose={() => setMetric(null)} />
         {settings && (
           <SettingsDrawer businessKey={businessKey} cfg={ev} canPersist={canPersist}
-                          adsGroups={data.ads?.groups}
+                          adsGroups={data.ads?.groups} adsSources={data.ads?.sources}
                           onSaved={onSaved} onClose={() => setSettings(false)} />
         )}
       </div>

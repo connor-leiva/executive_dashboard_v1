@@ -60,6 +60,9 @@ export default {
     over_break_even: null,
     break_even_note: null,
     groups: ["Forum", "Forum Dallas", "Forum Scottsdale", "beCollective / The Shift", "Edge Webinar", "Other"],
+    // GoHighLevel opportunity sources on synced opportunities, for the scope suggestions. Invented.
+    sources: [{ source: "Sample guest seat opt-in", opportunities: 14 },
+              { source: "Sample webinar registration", opportunities: 6 }],
   },
   registration: {
     goal: 60,

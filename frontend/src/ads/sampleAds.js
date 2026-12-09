@@ -100,6 +100,11 @@ export const sampleAdsOverview = {
     warnings: ["No calendar or team member matched 'Sample Closer'."],
     summary: "Last booking sync: matched 1 target, 0 appointments. No calendar or team member matched 'Sample Closer'.",
   },
+  stage_check: {
+    checked_at: "2026-12-08T13:05:00Z",
+    warnings: ["Seat request stage name “Dallas VIP: Opt-In (cart open)” matches no stage in GoHighLevel, so new seat requests by stage read 0. Pick the stage instead."],
+    notes: [],
+  },
   forum_funnel: {
     custom: false,
     config: {
@@ -110,6 +115,9 @@ export const sampleAdsOverview = {
       paid_amount: 997,
       booking_calendar_ids: ["calSample01"],
       booking_user_ids: [],
+      seat_request_stage_ids: [],
+      booked_stage_ids: ["stgSample02"],
+      paid_stage_ids: [],
       exclude_tags: [],
       exclude_email_contains: ["+test"],
       labels: {},
@@ -565,7 +573,9 @@ export function sampleAdsFunnelTable(level = "campaign") {
     step_labels: { requests: "Seat request", booked: "Booked call", paid: "Paid seat", seats: "VIP guest seat" },
     hidden: { count: 2, reasons: { "email contains “+test”": 2 } },
     learning: { ends_on: null, active: false },
-    note: "Sample data. Spend and leads are Meta's; seat requests, booked calls and paid seats are people in GoHighLevel. 2 test contacts hidden.",
+    note: "Sample data. Spend and leads are Meta's; seat requests, booked calls and paid seats are people in GoHighLevel. 2 test contacts hidden. Counting only Sample event's people: an opportunity source set on the event, or the event's tags. 1 other person hidden.",
+    scope: { events: ["Sample event"], sources: ["sample guest seat opt-in"], out_of_scope: 1 },
+    stage_check: { checked_at: "2026-12-08T13:05:00Z", warnings: ["Seat request stage name “Dallas VIP: Opt-In (cart open)” matches no stage in GoHighLevel, so new seat requests by stage read 0. Pick the stage instead."], notes: [] },
   };
 }
 
@@ -580,5 +590,17 @@ export const sampleBookingOptions = {
     { id: "usrSample01", name: "Sample Closer" },
     { id: "usrSample02", name: "Sample Setter" },
   ],
+  pipelines: [
+    { id: "pipeSample", name: "Sample sales pipeline", stages: [
+      { id: "stgSample01", name: "VIP: Opt-In (Abandoned Cart)" },
+      { id: "stgSample02", name: "VIP: Call Booked" },
+      { id: "stgSample03", name: "VIP: Seat Confirmed" },
+      { id: "stgSample04", name: "Won: Onboarded" },
+    ] },
+  ],
   warnings: [],
+  checks: {
+    warnings: ["Seat request stage name “Dallas VIP: Opt-In (cart open)” matches no stage in GoHighLevel, so new seat requests by stage read 0. Pick the stage instead."],
+    notes: [],
+  },
 };

@@ -58,7 +58,7 @@ def _adset_key(camp_ext: str, adset_ext: str | None, adset_name: str | None) -> 
 def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, ad_insights: list,
                people: list[dict], rules=None, lead_actions=None, brand: str | None = None,
                campaign_id=None, cfg: dict | None = None, thresholds: dict | None = None,
-               today: dt.date | None = None) -> dict:
+               today: dt.date | None = None, include_untied: bool | None = None) -> dict:
     """The table, from rows already loaded. Pure, so tests can drive it without a database.
 
     `cfg` is the account's Forum funnel config: it names the steps (labels), and carries the
@@ -142,7 +142,8 @@ def table_from(level: str, *, campaigns: list, ads: list, camp_insights: list, a
 
     # People. Each lands on the row its tie reaches at this level, or on a partial row that
     # names what is missing, or on "Not tied to an ad" with the reason.
-    forum_scope = not brand or R.is_forum_group(brand)
+    forum_scope = (include_untied if include_untied is not None
+                   else not brand or R.is_forum_group(brand))
     untied: dict[str, dict] = {}
     for p in people:
         ad = ad_by_ext.get(str(p.get("ad") or ""))
@@ -313,18 +314,26 @@ async def funnel_table(s: AsyncSession, acct: AdAccount, start: dt.date, end: dt
         AdInsightDaily.occurred_on >= start, AdInsightDaily.occurred_on <= end))).scalars())
     people: list[dict] = []
     cfg = forum_funnel_config(acct.funnel_override)
-    stats: dict = {"hidden": 0, "hidden_reasons": {}}
+    stats: dict = {"hidden": 0, "hidden_reasons": {}, "out_of_scope": 0}
+    scope = None
+    include_untied = None
     if acct.business_id:
+        from .forum_event_ads import linked_brand_groups, scope_for
+        scope = await scope_for(s, tenant_id, acct.business_id, brand=brand)
+        # A brand group an active event is linked to (Event settings) is a Forum group for this
+        # table, so its people with no ad show, as they do for the groups named in ads_rules.
+        if brand and " ".join(brand.lower().split()) in await linked_brand_groups(s, tenant_id, acct.business_id):
+            include_untied = True
         src = await load_sources(s, tenant_id, acct.business_id)
         people = build_people(src, cfg, start, end, catalog_from(ads, campaigns),
-                              await ghl_location_id(s, tenant_id, acct.business_id), stats)
+                              await ghl_location_id(s, tenant_id, acct.business_id), stats, scope)
     out = table_from(level, campaigns=campaigns, ads=ads,
                      camp_insights=insights if lvl == "campaign" else [],
                      ad_insights=insights if lvl == "ad" else [],
                      people=people, rules=acct.group_rules or None,
                      lead_actions=acct.lead_actions, brand=brand, campaign_id=campaign_id,
                      cfg=cfg, thresholds=acct.thresholds or None,
-                     today=A.account_today(acct.timezone_name))
+                     today=A.account_today(acct.timezone_name), include_untied=include_untied)
     out["range"] = {"start": start.isoformat(), "end": end.isoformat()}
     out["connected_crm"] = bool(acct.business_id)
     out["hidden"] = {"count": stats["hidden"], "reasons": stats["hidden_reasons"]}
@@ -337,6 +346,20 @@ async def funnel_table(s: AsyncSession, acct: AdAccount, start: dt.date, end: dt
     if stats["hidden"]:
         n = stats["hidden"]
         out["note"] += f" {n} test contact{'' if n == 1 else 's'} hidden."
+    out["scope"] = None
+    if scope is not None:
+        n = stats["out_of_scope"]
+        names = ", ".join(scope.get("events") or []) or "the event"
+        out["scope"] = {"events": scope.get("events") or [], "sources": scope.get("sources") or [],
+                        "out_of_scope": n}
+        out["note"] += (f" Counting only {names}'s people: an opportunity source set on the event, "
+                        f"or the event's tags.")
+        if n:
+            out["note"] += f" {n} other {'person' if n == 1 else 'people'} hidden."
+    out["stage_check"] = None
+    if acct.business_id:
+        from .forum_people import stage_check_status
+        out["stage_check"] = await stage_check_status(s, tenant_id, acct.business_id, acct.id)
     if acct.business_id and not out["totals"]["counts"].get("booked"):
         from .forum_people import booking_sync_status
         status = await booking_sync_status(s, tenant_id, acct.business_id)

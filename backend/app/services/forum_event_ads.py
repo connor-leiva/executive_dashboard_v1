@@ -25,6 +25,12 @@ DEFAULT_ADS_SETTINGS: dict = {
     "member_annual_value": None,      # dollars one member is worth in a year
     "seat_margin_pct": 100,           # 0-100: share of the money kept
     "min_paid_seats_for_trend": 5,    # below this many paid seats, cost per seat reads "Too early"
+    # Which people the Ads funnel counts for this event. GoHighLevel stage names are shared by
+    # every event ("VIP: Call Booked"), so with this on, an opportunity counts only when its
+    # opportunity source is one of `opportunity_sources` or the contact carries one of this
+    # event's tags. Off by default: counts stay exactly as they were.
+    "scope_to_event": False,
+    "opportunity_sources": [],
 }
 ADS_SETTING_KEYS = tuple(DEFAULT_ADS_SETTINGS)
 
@@ -93,7 +99,126 @@ def clean_ads_settings(raw, *, strict: bool = False) -> dict:
         n = _number(raw.get("min_paid_seats_for_trend"), "Minimum paid seats", 1, 10_000, strict)
         out["min_paid_seats_for_trend"] = (DEFAULT_ADS_SETTINGS["min_paid_seats_for_trend"]
                                            if n is None else int(n))
+    if "scope_to_event" in raw:
+        val = raw.get("scope_to_event")
+        if strict and val not in (None, True, False):
+            raise ValueError("Scope to this event must be on or off")
+        out["scope_to_event"] = val is True
+    if "opportunity_sources" in raw:
+        out["opportunity_sources"] = _sources(raw.get("opportunity_sources"), strict)
     return out
+
+
+def _sources(raw, strict: bool) -> list[str]:
+    """GoHighLevel opportunity sources as typed, spacing collapsed, duplicates (any case) dropped."""
+    if raw in (None, ""):
+        return []
+    if isinstance(raw, str):
+        raw = raw.splitlines()
+    if not isinstance(raw, list):
+        if strict:
+            raise ValueError("Opportunity sources must be a list")
+        return []
+    out: list[str] = []
+    for item in raw:
+        text = " ".join(str(item or "").split())
+        if not text:
+            continue
+        if len(text) > 120:
+            if strict:
+                raise ValueError("Opportunity sources must be 120 characters or fewer")
+            continue
+        if text.lower() not in (o.lower() for o in out):
+            out.append(text)
+    if len(out) > 30:
+        if strict:
+            raise ValueError("Opportunity sources has too many entries")
+        out = out[:30]
+    return out
+
+
+# ── which people count for an event ──────────────────────────────────────────────────────────
+def event_scope(ev) -> dict | None:
+    """The people scope for one event, or None when its scope is off (count everyone).
+
+    In scope: an opportunity whose GoHighLevel source is one of the event's
+    `opportunity_sources`, or a contact carrying one of the event's own tags (guest tags as
+    substrings, member and paid tags exactly, as the Event tab matches them)."""
+    cfg = clean_ads_settings(getattr(ev, "ads_settings", None))
+    if not cfg.get("scope_to_event"):
+        return None
+    from .forum_event import _norm_tags, effective_paid_tags
+    from .forum_people import make_scope
+    return make_scope(sources=cfg.get("opportunity_sources") or [],
+                      guest_tags=_norm_tags(getattr(ev, "guest_tags", None)),
+                      exact_tags=[*_norm_tags(getattr(ev, "member_tags", None)), *effective_paid_tags(ev)],
+                      events=[getattr(ev, "name", None)])
+
+
+async def scope_for(s: AsyncSession, tenant_id, business_id, brand: str | None = None) -> dict | None:
+    """The scope an Ads view counts people by.
+
+    A brand group that active events with their scope on are linked to (`ads_brand_group`)
+    uses those events' scope. Any other view uses every active event whose scope is on,
+    together. None when no active event has its scope on: everyone counts, as before."""
+    if not business_id:
+        return None
+    from ..models import ForumEvent
+    from .forum_people import _norm, merge_scopes
+    events = (await s.execute(select(ForumEvent).where(
+        ForumEvent.tenant_id == tenant_id, ForumEvent.business_id == business_id,
+        ForumEvent.is_active.is_(True)))).scalars().all()
+    scoped = [(ev, sc) for ev in events if (sc := event_scope(ev))]
+    if not scoped:
+        return None
+    if brand:
+        want = _norm(brand)
+        linked = [sc for ev, sc in scoped
+                  if _norm(clean_ads_settings(ev.ads_settings).get("ads_brand_group")) == want]
+        if linked:
+            return merge_scopes(linked)
+    return merge_scopes([sc for _, sc in scoped])
+
+
+async def linked_brand_groups(s: AsyncSession, tenant_id, business_id) -> set[str]:
+    """The brand groups (lower case, spacing collapsed) that an active event names as its
+    `ads_brand_group`."""
+    if not business_id:
+        return set()
+    from ..models import ForumEvent
+    events = (await s.execute(select(ForumEvent).where(
+        ForumEvent.tenant_id == tenant_id, ForumEvent.business_id == business_id,
+        ForumEvent.is_active.is_(True)))).scalars().all()
+    out = set()
+    for ev in events:
+        group = clean_ads_settings(getattr(ev, "ads_settings", None)).get("ads_brand_group")
+        if group:
+            out.add(" ".join(group.lower().split()))
+    return out
+
+
+async def sources_seen(s: AsyncSession, tenant_id, business_id, limit: int = 40) -> list[dict]:
+    """The GoHighLevel opportunity sources on the synced Forum opportunities, most common first,
+    for the settings drawer's suggestions. Stored rows only: no GoHighLevel call."""
+    if not business_id:
+        return []
+    from ..models import MetricRecord
+    rows = (await s.execute(select(MetricRecord.external_id, MetricRecord.meta).where(
+        MetricRecord.tenant_id == tenant_id, MetricRecord.business_id == business_id,
+        MetricRecord.source == "ghl",
+        MetricRecord.kind.in_(("recruiting", "forum_stage_event"))))).all()
+    opps: dict[str, set] = {}
+    shown: dict[str, str] = {}
+    for ext, meta in rows:
+        meta = meta or {}
+        text = " ".join(str(meta.get("opp_source") or "").split())
+        if not text:
+            continue
+        key = text.lower()
+        shown.setdefault(key, text)
+        opps.setdefault(key, set()).add(str(meta.get("opp_id") or ext))
+    ranked = sorted(opps, key=lambda k: (-len(opps[k]), k))[:limit]
+    return [{"source": shown[k], "opportunities": len(opps[k])} for k in ranked]
 
 
 def break_even(seat_price, cfg: dict) -> float | None:
@@ -213,8 +338,9 @@ async def event_ads(s: AsyncSession, tenant_id, ev, guests: list, paid_map: dict
     group_of = {c.id: classify_campaign(c.name or "", rules.get(c.ad_account_id)) for c in campaigns}
     groups = sorted(set(group_of.values()))
     group = cfg.get("ads_brand_group")
+    sources = await sources_seen(s, tenant_id, ev.business_id)
     if not group:
-        return {"enabled": False, "settings": cfg, "groups": groups}
+        return {"enabled": False, "settings": cfg, "groups": groups, "sources": sources}
 
     start = _day(cfg.get("ads_start_on")) or ev.window_start
     q = select(AdInsightDaily).where(
@@ -237,7 +363,8 @@ async def event_ads(s: AsyncSession, tenant_id, ev, guests: list, paid_map: dict
         src = await load_sources(s, tenant_id, ev.business_id)
         window_start = start or (today - dt.timedelta(days=365))
         people = build_people(src, forum_funnel_config(override), window_start, today,
-                              catalog_from(ads, campaigns), await ghl_location_id(s, tenant_id, ev.business_id))
+                              catalog_from(ads, campaigns), await ghl_location_id(s, tenant_id, ev.business_id),
+                              scope=event_scope(ev))
         tied_contacts = {str(p.get("contact_id") or "").strip().lower() for p in people
                          if p.get("contact_id") and (p.get("ad") or p.get("adset") or p.get("campaign"))}
     paid_ids = [str(c) for c in paid_map]
@@ -255,4 +382,5 @@ async def event_ads(s: AsyncSession, tenant_id, ev, guests: list, paid_map: dict
                     recent_paid=recent, today=today, sales_close=ev.window_end or ev.starts_on,
                     seat_price=ev.vip_price, start_on=start, accounts=len(accounts))
     out["groups"] = groups
+    out["sources"] = sources
     return out

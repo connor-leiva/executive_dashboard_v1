@@ -1026,7 +1026,8 @@ async def materialize_vip_seat_proxies(s: AsyncSession, tenant_id, business_id) 
         fresh.append(dict(
             tenant_id=tenant_id, business_id=business_id, source="ghl", kind="forum_stage_event",
             external_id=ext, name=r.name, status="entered", segment="vip_guest_seat", occurred_on=on,
-            meta={"opp_id": r.external_id, "to_stage": meta.get("stage"), "proxy": True,
+            meta={"opp_id": r.external_id, "to_stage": meta.get("stage"),
+                  **({"to_stage_id": str(meta["stage_id"])} if meta.get("stage_id") else {}), "proxy": True,
                   "proxy_note": "lastStageChangeAt; GHL search has no stage history"}))
         have.add(ext)
     if fresh:
@@ -1073,6 +1074,12 @@ async def _record_forum_stage_changes(s: AsyncSession, tenant_id, biz, opps: lis
         on = _local_date(meta.get("last_stage_change_at"), tz) or today
         sig = forum_opp_signals(o)
         base_meta = {"opp_id": o["external_id"], "from_stage": before, "to_stage": stage, **sig}
+        # The stage ids too, so a stage renamed in GoHighLevel still matches the stage picked in
+        # Ads Settings. Rows written before this carry names only; the funnel's names cover them.
+        if stage_id:
+            base_meta["to_stage_id"] = str(stage_id)
+        if before_id:
+            base_meta["from_stage_id"] = str(before_id)
         # Who it is and which pipeline, so a booked call or a payment can be tied back to
         # this person without the opportunity snapshot, which forgets closed deals.
         for key in ("contact_id", "email", "pipeline", "forum_tags"):
@@ -1370,6 +1377,40 @@ async def sync_forum_bookings(s: AsyncSession, tenant_id, biz, token: str, locat
     }
 
 
+async def _record_forum_stage_check(s: AsyncSession, tenant_id, biz, integ: Integration,
+                                    pipelines: list[dict], opps: list[dict],
+                                    now: dt.datetime | None = None) -> dict | None:
+    """Log which Forum stage settings match GoHighLevel's stages, for each ad account on this
+    business, and keep the result beside the booked-call diagnostics (one key on the
+    integration's config). Reads what the sync already fetched: no extra GoHighLevel call."""
+    from collections import Counter
+
+    from ..models import AdAccount
+    from .forum_people import (STAGE_CHECK_KEY, check_settings, forum_funnel_config,
+                               stage_check_lines, step_labels)
+    accts = (await s.execute(select(AdAccount).where(
+        AdAccount.tenant_id == tenant_id, AdAccount.business_id == biz))).scalars().all()
+    if not accts:
+        return None
+    open_by_stage = Counter(str(o.get("pipelineStageId")) for o in opps
+                            if o.get("status") == "open" and o.get("pipelineStageId"))
+    out = {}
+    for a in accts:
+        cfg = forum_funnel_config(a.funnel_override)
+        check = check_settings(cfg, pipelines=pipelines, open_by_stage=open_by_stage)
+        who = a.name or "ad account"
+        for line in stage_check_lines(check, step_labels(cfg)):
+            print(f"[ghl] forum stages ({who}): {line}", flush=True)
+        for warning in check["warnings"]:
+            print(f"[ghl] forum stages ({who}) WARNING: {warning}", flush=True)
+        out[str(a.id)] = {"stages": check["stages"], "warnings": check["warnings"],
+                          "notes": check["notes"]}
+    stored = {"checked_at": (now or dt.datetime.now(dt.timezone.utc)).isoformat(), "accounts": out}
+    integ.config = {**dict(integ.config or {}), STAGE_CHECK_KEY: stored}
+    await s.commit()
+    return stored
+
+
 async def _store_booking_sync(s: AsyncSession, integ: Integration, diag: dict) -> None:
     """Keep the latest booked-call diagnostics on the GoHighLevel integration's config, beside
     the settings it already holds. Only this one key is written."""
@@ -1541,6 +1582,14 @@ async def sync_ghl(s: AsyncSession, tenant_id: uuid.UUID, integ: Integration):
                                             # One click, whole: never one source's campaign
                                             # beside another source's ad name.
                                             **{k: click.get(k) for k in _UTM_KEYS}}})
+        # Which Forum stage settings still match a GoHighLevel stage (a renamed stage stops
+        # matching its typed name). Logged and kept for Ads Settings. Isolated like the step below.
+        try:
+            await _record_forum_stage_check(s, tenant_id, biz, integ, pipelines, opps)
+        except Exception as e:  # noqa: BLE001
+            await s.rollback()
+            await s.refresh(integ)
+            print(f"[ghl] forum stage check skipped: {e}", flush=True)
         # Stage-change events for the Spring B scorecard, read against the PRIOR 'recruiting'
         # snapshot — so this must run before that snapshot is replaced just below. Isolated: a
         # failure here must never cost the Forum its own snapshot.

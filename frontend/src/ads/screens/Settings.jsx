@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { API_BASE, patchJSON, postJSON } from "../../api";
-import BookingPicker from "../BookingPicker.jsx";
+import GhlPickers, { STAGE_STEPS } from "../GhlPickers.jsx";
 import GroupingRules from "../GroupingRules.jsx";
 import { Banner, Btn, Card, MoneyInput, PageTitle } from "../ui.jsx";
 
@@ -18,6 +18,9 @@ const DEFAULT_FUNNEL = {
   paid_amount: 997,
   booking_calendar_ids: [],
   booking_user_ids: [],
+  seat_request_stage_ids: [],
+  booked_stage_ids: [],
+  paid_stage_ids: [],
   exclude_tags: [],
   exclude_email_contains: [],
   labels: {},
@@ -48,6 +51,7 @@ function stagesFrom(cfg) {
   out.paid_amount = cfg?.paid_amount ?? 997;
   out.booking_calendar_ids = [...(cfg?.booking_calendar_ids || [])];
   out.booking_user_ids = [...(cfg?.booking_user_ids || [])];
+  STAGE_STEPS.forEach(([, key]) => { out[key] = [...(cfg?.[key] || [])]; });
   out.labels = Object.fromEntries(LABEL_FIELDS.map(([k]) => [k, cfg?.labels?.[k] || ""]));
   out.learning_ends_on = cfg?.learning_ends_on || "";
   out.verdict = Object.fromEntries(VERDICT_FIELDS.map(([k]) => [k, cfg?.verdict?.[k] ?? ""]));
@@ -143,6 +147,7 @@ export default function SettingsScreen({ data, account, onSaved }) {
     body.paid_amount = stages.paid_amount === "" ? null : Number(stages.paid_amount);
     body.booking_calendar_ids = stages.booking_calendar_ids;
     body.booking_user_ids = stages.booking_user_ids;
+    STAGE_STEPS.forEach(([, key]) => { body[key] = stages[key]; });
     body.labels = Object.fromEntries(Object.entries(stages.labels).filter(([, v]) => String(v).trim()));
     body.learning_ends_on = stages.learning_ends_on || null;
     body.verdict = Object.fromEntries(Object.entries(stages.verdict)
@@ -320,30 +325,37 @@ export default function SettingsScreen({ data, account, onSaved }) {
             </>}>
         <div className="ax-stack">
           <p className="ax-text">
-            One entry per line. Stage, pipeline and calendar names match wherever they appear in
-            GoHighLevel, ignoring capitals. Each person is counted once per step, on the day the
-            step happened. Saving re-counts every window; nothing in GoHighLevel changes.
+            Stages, calendars and team members are picked from GoHighLevel by id. Boxes take one
+            entry per line. Each person is counted once per step, on the day the step happened.
+            Saving re-counts every window; nothing in GoHighLevel changes. Which event&apos;s people
+            count is set on the event (Event settings, Ads).
           </p>
-          <Field label="Pipeline" id="pipelines" value={stages.pipelines}
-                 hint="The stages below count only inside this pipeline."
-                 onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
-          <Field label="Seat request stages" id="seat-stages" value={stages.seat_request_stages}
-                 hint="An opt-in from forummastermind.com/invitation lands here."
-                 onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+          <GhlPickers accountId={data.account?.id} picks={stages} sync={data.booking_sync}
+                      stageCheck={data.stage_check}
+                      labels={Object.fromEntries(LABEL_FIELDS.map(([k]) => [k, stages.labels[k]]))}
+                      onChange={(patch) => setStages((s) => ({ ...s, ...patch }))} />
           <Field label="Pages that count as a seat request" id="seat-paths" value={stages.seat_request_paths}
                  onChange={(v) => setStages((s) => ({ ...s, seat_request_paths: v }))} />
-          <Field label="Booked call stages" id="booked-stages" value={stages.booked_stages}
-                 onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
-          <BookingPicker accountId={data.account?.id}
-                         calendarIds={stages.booking_calendar_ids} userIds={stages.booking_user_ids}
-                         sync={data.booking_sync}
-                         onChange={({ calendarIds, userIds }) => setStages((s) => ({
-                           ...s, booking_calendar_ids: calendarIds, booking_user_ids: userIds }))} />
-          <Field label="Booking calendars or team members, by name" id="booking-calendars" value={stages.booking_calendars}
-                 hint="Fallback for anything not picked above. Matches the calendar or team member name, ignoring capitals and punctuation. With nothing picked and no names, every Forum appointment counts."
-                 onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
-          <Field label="Paid seat stages" id="paid-stages" value={stages.paid_stages}
-                 onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+          <details className="ax-stack" style={{ gap: 8 }}>
+            <summary className="ax-label" style={{ cursor: "pointer" }}>Older name settings (fallback)</summary>
+            <p className="ax-meta">
+              Used for rows synced before stage ids were stored, and for any step with no stage
+              picked above. Names match wherever they appear in GoHighLevel, ignoring capitals.
+              A name GoHighLevel no longer has is flagged above.
+            </p>
+            <Field label="Pipeline" id="pipelines" value={stages.pipelines}
+                   hint="Stage names count only inside this pipeline. Picked stages need no pipeline."
+                   onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
+            <Field label="Seat request stage names" id="seat-stages" value={stages.seat_request_stages}
+                   onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+            <Field label="Booked call stage names" id="booked-stages" value={stages.booked_stages}
+                   onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
+            <Field label="Booking calendars or team members, by name" id="booking-calendars" value={stages.booking_calendars}
+                   hint="Matches the calendar or team member name, ignoring capitals and punctuation. With nothing picked and no names, every Forum appointment counts."
+                   onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
+            <Field label="Paid seat stage names" id="paid-stages" value={stages.paid_stages}
+                   onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+          </details>
           <Field label="Paid seat tags" id="paid-tags" value={stages.paid_tags}
                  hint="A contact with one of these tags is a paid seat, even before the payment syncs."
                  onChange={(v) => setStages((s) => ({ ...s, paid_tags: v }))} />
