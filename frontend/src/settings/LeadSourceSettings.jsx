@@ -544,7 +544,7 @@ function TrackingTagsCard() {
                   <td style={{ ...td, color: T.ink, fontWeight: 600, whiteSpace: "nowrap" }}>{t.label}</td>
                   <td style={{ ...td, minWidth: 220 }}>
                     <input style={{ ...input, marginTop: 0, fontFamily: FM, ...(bad ? { borderColor: T.poppyText } : {}) }}
-                      value={draft.tags[t.key]} onChange={set(t.key)} maxLength={80} placeholder="Not set"
+                      value={draft.tags[t.key]} onChange={set(t.key)} maxLength={80} placeholder="Exact tag text"
                       aria-label={`${t.label} tag`} aria-invalid={bad || undefined}
                       aria-describedby={bad ? `tt-err-${t.key}` : undefined} />
                     {bad && <div id={`tt-err-${t.key}`} role="alert" style={fieldErrText}>{err.text}</div>}

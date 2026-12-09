@@ -235,10 +235,10 @@ async def drill(key, s, tenant_id, ws, we, group=None, limit=500) -> dict | None
                 for t in deals]
         unknown = sum(1 for b in c["bucket"].values() if b == "unknown")
         notes = []
-        if deals:
+        if unknown:
             notes.append(f"{_plural(unknown, 'deal')} of {len(deals)} {'has' if unknown == 1 else 'have'} no lender "
-                         "recorded in Sisu (or a placeholder such as Mortgage (Other)). They stay in the total, "
-                         "so the rate is not inflated by missing data.")
+                         "recorded in Sisu, or only a placeholder such as Mortgage (Other). They stay in the "
+                         "total, so the rate is not inflated by missing data.")
         if c["classes"].provisional:
             notes.append(PROVISIONAL_NOTE)
         return {"records": _alphabetical(recs)[:limit], "excluded": [], "notes": notes,

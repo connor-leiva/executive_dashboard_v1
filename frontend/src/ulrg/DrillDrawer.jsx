@@ -110,7 +110,9 @@ function Records({ r, ws, we }) {
     : null;
   // A→Z, blanks last. A drill the server marks `order: "agent"` lists by agent, then client: never by a count.
   const byAgent = extra.order === "agent";
-  const az = (a, b) => String(a || "~").localeCompare(String(b || "~"), undefined, { sensitivity: "base" });
+  // Blanks are placed explicitly: locale collation sorts punctuation such as "~" before letters.
+  const az = (a, b) => (!a || !b) ? (!a) - (!b)
+    : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
   const sorted = [...recs].sort((a, b) =>
     sort === "date"
       ? String(b.date || "").localeCompare(String(a.date || ""))            // newest first
