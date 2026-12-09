@@ -1,0 +1,54 @@
+Weekly ads read-out: Fake account
+Week of Mon Nov 30, 2026 to Sun Dec 6, 2026
+Built from stored Meta and GoHighLevel rows. Read-only: nothing was changed in Meta.
+2 test contacts hidden.
+
+Springfield guest night — ads in “Forum Springfield” since 2026-11-16
+Hold until learning ends. Meta is still learning:
+  Broad agents: 3 optimization events last week; Meta needs about 50 in 7 days to leave learning.
+  Past guests list: 12 optimization events last week; Meta needs about 50 in 7 days to leave learning.
+
+Last week
+  Spend $450 · daily reach added up 2,100 · frequency 3.71 a day
+  Meta leads: 15 at $30.00 each
+  Abandoned carts: 3 at $150 each
+  Booked calls: 1 at $450 each
+  Paid seats: 1 tied to an ad / 2 in all · $450 per tied paid seat · break-even $1,500: too early to judge (needs 2 paid)
+  Not tied to an ad: 1 paid seat (for example a member buying a guest seat, or someone who never clicked an ad). The tied cost divides spend by only the person an ad can be credited with.
+  Meta saw 15 / GoHighLevel has 3 abandoned carts
+  Meta saw 0 / GoHighLevel has 1 booked call
+  Meta saw 0 / GoHighLevel has 2 paid seats
+  By ad set
+    Past guests list: $300 · reach 1,200 · freq 5.00/day · 12 leads ($25.00) · 2 abandoned carts ($150) · 1 booked call ($300) · 1 paid seat ($300) [Working]
+    Broad agents: $150 · reach 900 · freq 2.00/day · 3 leads ($50.00) · 1 abandoned cart ($150) · 0 booked calls (—) · 0 paid seats (—) [Working]
+    Not tied to an ad: 1 paid seat. The GoHighLevel contact has no ad details (no UTMs on the link or the contact).
+  By ad
+    Hook Story: $300 · reach 1,200 · freq 5.00/day · 12 leads ($25.00) · 2 abandoned carts ($150) · 1 booked call ($300) · 1 paid seat ($300) [Working]
+    Hook Proof: $150 · reach 900 · freq 2.00/day · 3 leads ($50.00) · 1 abandoned cart ($150) · 0 booked calls (—) · 0 paid seats (—) [Working]
+
+Since 2026-11-16
+  Spend $650 · daily reach added up 2,600 · frequency 3.38 a day
+  Meta leads: 21 at $30.95 each
+  Abandoned carts: 4 at $162 each
+  Booked calls: 1 at $650 each
+  Paid seats: 2 tied to an ad / 3 in all · $325 per tied paid seat · break-even $1,500: under break-even
+  Not tied to an ad: 1 paid seat (for example a member buying a guest seat, or someone who never clicked an ad). The tied cost divides spend by only the person an ad can be credited with.
+  Meta saw 21 / GoHighLevel has 4 abandoned carts
+  Meta saw 0 / GoHighLevel has 1 booked call
+  Meta saw 0 / GoHighLevel has 3 paid seats
+  By ad set
+    Past guests list: $500 · reach 1,700 · freq 4.12/day · 18 leads ($27.78) · 3 abandoned carts ($167) · 1 booked call ($500) · 2 paid seats ($250) · under break-even [Working]
+    Broad agents: $150 · reach 900 · freq 2.00/day · 3 leads ($50.00) · 1 abandoned cart ($150) · 0 booked calls (—) · 0 paid seats (—) [Working]
+    Not tied to an ad: 1 paid seat. The GoHighLevel contact has no ad details (no UTMs on the link or the contact).
+  By ad
+    Hook Story: $500 · reach 1,700 · freq 4.12/day · 18 leads ($27.78) · 3 abandoned carts ($167) · 1 booked call ($500) · 2 paid seats ($250) · under break-even [Working]
+    Hook Proof: $150 · reach 900 · freq 2.00/day · 3 leads ($50.00) · 1 abandoned cart ($150) · 0 booked calls (—) · 0 paid seats (—) [Working]
+
+Recommendations (read-only; nothing is changed in Meta)
+  - Hold until learning ends: Shift budget toward the ad set “Broad agents”: lowest cost per abandoned cart since 2026-11-16 ($150, 1 abandoned cart).
+  - Hold until learning ends: Shift budget toward the ad set “Past guests list”: lowest cost per paid seat since 2026-11-16 ($250, 2 paid seats).
+  - Hold until learning ends: Refresh the creative on “Hook Story” in Past guests list: each person it reached saw it 5.0 times a day last week, above 4.
+  - Hold until learning ends: Build a retargeting audience from people who opened the seat form and did not submit it: Meta saw 15 form opens last week and GoHighLevel has 3 abandoned carts.
+
+Member-direct path
+  Members can buy a guest seat directly.

@@ -3418,6 +3418,24 @@ class AdDigest(Base):
     )
 
 
+class AdReadout(Base):
+    """The Forum weekly read-out for one account and one week (Monday to Sunday, in the ad
+    account's timezone). Written only by the Monday job, and only when the account's
+    weekly_readout setting is switched on and names recipients. The email is a copy of `body`."""
+    __tablename__ = "ad_readout"
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenant.id", ondelete="CASCADE"), index=True)
+    ad_account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("ad_account.id", ondelete="CASCADE"), index=True)
+    week_start: Mapped[date] = mapped_column(Date, index=True)
+    body: Mapped[dict] = mapped_column(JSONType, default=dict)
+    emailed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("ad_account_id", "week_start", name="uq_ad_readout_week"),
+    )
+
+
 class AttendanceSync(Base):
     """One row per workspace. Rules are the session-type map; null means the code defaults."""
     __tablename__ = "attendance_sync"

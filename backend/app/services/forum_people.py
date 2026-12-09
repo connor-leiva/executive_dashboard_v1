@@ -74,6 +74,9 @@ DEFAULT_FORUM_FUNNEL = {
     # Which Meta action types stand for each step, for "Meta saw N / GoHighLevel has M". A step
     # left out keeps meta_actions.DEFAULT_META_ACTIONS; an empty list stops comparing it.
     "meta_actions": {},
+    # The Monday weekly read-out (services/forum_readout.py). Off, and to nobody, until set:
+    # enabled, recipients, and its thresholds. Empty means forum_readout.DEFAULT_READOUT.
+    "weekly_readout": {},
 }
 _KNOWN_KEYS = tuple(DEFAULT_FORUM_FUNNEL)
 _LIST_KEYS = tuple(k for k, v in DEFAULT_FORUM_FUNNEL.items() if isinstance(v, list))
@@ -118,7 +121,14 @@ def forum_funnel_view(override) -> dict:
         "defaults": {key: _copy(value) for key, value in DEFAULT_FORUM_FUNNEL.items()},
         # The verdict thresholds in force when a box is left blank, for the Settings hints.
         "verdict_defaults": _verdict_defaults(),
+        # The weekly read-out's settings in force when a box is left blank.
+        "readout_defaults": _readout_defaults(),
     }
+
+
+def _readout_defaults() -> dict:
+    from .forum_readout import DEFAULT_READOUT
+    return {k: _copy(v) for k, v in DEFAULT_READOUT.items()}
 
 
 def _verdict_defaults() -> dict:
@@ -304,6 +314,9 @@ def clean_forum_block(raw, base: dict | None = None) -> dict:
     if "meta_actions" in raw:
         from .meta_actions import clean_meta_actions
         out["meta_actions"] = clean_meta_actions(raw.get("meta_actions"))
+    if "weekly_readout" in raw:
+        from .forum_readout import clean_readout_settings
+        out["weekly_readout"] = clean_readout_settings(raw.get("weekly_readout"))
     return out
 
 

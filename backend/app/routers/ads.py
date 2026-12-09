@@ -685,6 +685,30 @@ async def funnel_table(account: str | None = Query(None), period: str = Query("3
     return out
 
 
+@router.get("/ads/readout")
+async def readout_preview(account: str | None = Query(None), week: dt.date | None = None,
+                         user: User = Depends(require_tab("ads")),
+                         s: AsyncSession = Depends(get_session)):
+    """The Forum weekly read-out for the week holding `week` (default: the last full Monday to
+    Sunday week in the ad account's timezone), built from stored rows. A preview: it emails
+    nobody and stores nothing. Read-only."""
+    acct = await _account(s, user.tenant_id, account) if account else await _first_account(s, user.tenant_id)
+    if acct is None:
+        raise HTTPException(404, "No ad account")
+    from ..models import AdReadout
+    from ..services import forum_readout as FR
+    today = A.account_today(acct.timezone_name)
+    start = FR.week_of(week)[0] if week else FR.last_full_week(today)[0]
+    body = await FR.compose(s, acct, start, today)
+    stored = (await s.execute(select(AdReadout).where(
+        AdReadout.ad_account_id == acct.id, AdReadout.week_start == start))).scalar_one_or_none()
+    return {"body": body, "subject": FR.subject(body), "text": FR.render_text(body),
+            "html": FR.render_html(body),
+            "stored": None if stored is None else {
+                "emailed": bool(stored.emailed),
+                "created_at": stored.created_at.isoformat() if stored.created_at else None}}
+
+
 @router.get("/ads/booking-options")
 async def booking_options(account: str | None = Query(None),
                           user: User = Depends(require_role("owner", "admin")),

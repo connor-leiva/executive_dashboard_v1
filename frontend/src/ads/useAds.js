@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 
 import { getJSON } from "../api";
 import { sampleAdsOverview, sampleAdsCreatives, sampleAdsFunnelTable, sampleAdsWrites } from "./sampleAds.js";
+import { sampleReadout } from "./sampleReadout.js";
 
 const API = import.meta.env.VITE_API_BASE;
 
@@ -73,4 +74,11 @@ export function useAdsCreatives({ account, period, campaign, brand, sort, limit 
 export function useAdsFunnelTable({ account, period, campaign, brand, level, enabled }) {
   const path = enabled ? `/ads/funnel-table?${qs({ account, period, campaign, brand, level })}` : null;
   return useEndpoint(path, sampleAdsFunnelTable(level), [account, period, campaign, brand, level, enabled]);
+}
+
+/* The Forum weekly read-out, as the Monday email would show it. A preview: the route emails
+   nobody and stores nothing. `enabled` keeps it from loading until the preview is opened. */
+export function useAdsReadout({ account, week, enabled }) {
+  const path = enabled ? `/ads/readout?${qs({ account, week })}` : null;
+  return useEndpoint(path, sampleReadout, [account, week, enabled]);
 }
