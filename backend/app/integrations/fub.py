@@ -53,6 +53,10 @@ PERSON_FIELDS = ",".join((
     # One number, for What's Working's median-price row (lead-source spec phase 5). Not a reason
     # to keep anything else from the person payload.
     "price",
+    # Read only to tell which of the workspace's CONFIGURED tracking tags a person carries
+    # (services/tracking_tags). The list itself is never stored, logged or returned: tags are free
+    # text an agent typed, notes included. map_person keeps the matching config keys and drops it.
+    "tags",
 ))
 
 
@@ -257,9 +261,16 @@ def _assigned_name(p: dict) -> str | None:
     return clip(str(v).strip(), 120) if v not in (None, "", 0) else None
 
 
-def map_person(p: dict, tz: dt.tzinfo = dt.timezone.utc, link_base: str | None = None) -> dict:
+def map_person(p: dict, tz: dt.tzinfo = dt.timezone.utc, link_base: str | None = None,
+               tags: dict | None = None) -> dict:
     """One FUB person as the lead row's fields. `link_base` is the account's people URL
-    (`https://{domain}.followupboss.com/2/people/view`), known once `/identity` has been read."""
+    (`https://{domain}.followupboss.com/2/people/view`), known once `/identity` has been read.
+
+    `tags` is the workspace's tracking-tag config (Integration.config["tracking_tags"]). With it,
+    `tracking_tags` is the list of config KEYS whose tag this person carries -- never the tags
+    themselves. It is None, meaning "leave what is stored alone", when no config is passed, tracking
+    is off, no tag is set, or the payload carries no `tags` list."""
+    from ..services import tracking_tags as _tt     # the matcher; imported late to stay a leaf here
     assigned = p.get("assignedUserId")
     created = parse_ts(p.get("created") or p.get("createdAt"))
     name = p.get("name") or f'{p.get("firstName") or ""} {p.get("lastName") or ""}'.strip()
@@ -282,6 +293,7 @@ def map_person(p: dict, tz: dt.tzinfo = dt.timezone.utc, link_base: str | None =
         "price": coerce_price(p.get("price")),
         "assigned_name": _assigned_name(p),
         "src_url": clip(f"{link_base}/{p.get('id')}", 255) if link_base and p.get("id") else None,
+        "tracking_tags": _tt.match(p, _tt.active(tags)) if tags is not None else None,
     }
 
 

@@ -107,6 +107,10 @@ class Settings(BaseSettings):
     # program start is a few dozen pages, so its first backfill finishes in one run; the budget only
     # spreads a long history over several.
     FUB_LEAD_SOURCE_PAGES_PER_RUN: int = 100
+    # The tag-scoped pass (services/fub_sync._tracking_tags): pages of 100 people a run, across every
+    # tracking tag an admin has set in Settings. Tagged people are a small slice of the CRM, so a
+    # walk usually ends in a few pages; the budget only spreads a long first read over several runs.
+    FUB_TRACKING_TAG_PAGES_PER_RUN: int = 100
     # Sisu, for the same people: contact lookups (/v1/contact/external) and the commission lines of
     # their closed deals (commission-info + edit-client), each bounded per run.
     SISU_CONTACT_LOOKUPS_PER_RUN: int = 150

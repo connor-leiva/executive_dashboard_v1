@@ -34,6 +34,29 @@ GET_TEAM_CLIENTS = "/v1/team/get-team-clients"
 GET_TEAM_VENDORS = "/v1/team/get-team-vendors"
 SIDE = {"b": "buy", "s": "sell"}
 _CASH_RE = re.compile(r"cash|seller finance|no lender", re.I)
+# Sisu's own placeholder mortgage vendors. A deal can carry one as its vendor id, and every one of
+# them contains "mortgage", so resolve_vendor_config lists them beside the real lenders. They mean
+# nobody recorded a lender, so they read as Unknown, never as a named competitor.
+_UNKNOWN_LENDERS = frozenset({"mortgage (other)", "no mortgage vendor selected", "mortgage (none)"})
+
+
+def is_unknown_lender(name: str | None) -> bool:
+    """True for a blank vendor name or one of Sisu's placeholders ("Mortgage (Other)" and kin)."""
+    return " ".join(str(name or "").split()).casefold() in _UNKNOWN_LENDERS or not str(name or "").strip()
+
+
+def is_cash_lender(name: str | None) -> bool:
+    """Cash, seller finance, no lender: not a lender at all, whatever the vendor list says."""
+    return bool(_CASH_RE.search(str(name or "")))
+
+
+# Zillow Home Loans, by vendor name, the way resolve_vendor_config finds Sympli by name. Not yet
+# checked against a live vendor list: a team that records ZHL under another name reads it as "other".
+_ZHL_RE = re.compile(r"zillow|\bzhl\b", re.I)
+
+
+def is_zhl_lender(name: str | None) -> bool:
+    return bool(_ZHL_RE.search(str(name or "")))
 
 
 @dataclass(frozen=True)

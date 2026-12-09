@@ -733,7 +733,7 @@ async def resolver_records(s, tenant_id, business_id, key: str, week_start: dt.d
         return (detail or {}).get("records") or []
     if key in ROSTER_KEYS:
         return await _roster_records(key, s, tenant_id, business_id, week_start, week_end, group, limit)
-    if key and key.startswith("sympli_"):
+    if scorecard_sympli.is_sympli_key(key):
         return await scorecard_sympli.records(key, s, tenant_id, business_id, week_start, week_end, group, limit)
     if key == "forum_members_added":
         return await _forum_member_records(s, tenant_id, business_id, week_start, week_end, limit)

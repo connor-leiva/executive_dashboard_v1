@@ -416,14 +416,17 @@ async def agents_introducing(s, tenant_id, business_id, week_start, week_end, gr
 
 # ── drill-downs ───────────────────────────────────────────────────────────────────────────────────
 # Rows that name agents or Utah Life's clients: leadership only, enforced in the router.
+# The Follow Up Boss tracking rows (sympli_tracking) name agents and clients too.
+TRACKING_KEYS = frozenset({"sympli_intro_rate", "sympli_attach_team_leads", "zhl_tag_rate"})
 AGENT_LEVEL_KEYS = frozenset({"sympli_attach", "sympli_attach_realtor", "sympli_attach_zillow",
                               "sympli_attach_sphere", "sympli_lender_recorded",
-                              "sympli_agents_introducing"})
+                              "sympli_agents_introducing"}) | TRACKING_KEYS
 SISU_KEYS = AGENT_LEVEL_KEYS
 
 
 def is_sympli_key(key: str | None) -> bool:
-    return bool(key) and key.startswith("sympli_")
+    # zhl_tag_rate lives on the lending board beside the Sympli intro rate, so it counts as one.
+    return bool(key) and (key.startswith("sympli_") or key in TRACKING_KEYS)
 
 
 def source_label(key: str) -> str:
@@ -447,6 +450,9 @@ def _deal_row(t, names, when, **extra):
 async def records(key, s, tenant_id, business_id, ws, we, group=None, limit=500) -> list[dict] | None:
     """What a figure counted, in the drawer's record shape. As-of figures read the window's last day.
     None for an unknown key; [] when it can't look."""
+    if key in TRACKING_KEYS:
+        detail = await sympli_tracking.drill(key, s, tenant_id, ws, we, group, limit)
+        return (detail or {}).get("records") or []
     if key in ("sympli_attach", "sympli_attach_realtor", "sympli_attach_zillow", "sympli_attach_sphere"):
         cap = await _capture(s, tenant_id, ws, we, group)
         if cap is UNAVAILABLE:
@@ -510,3 +516,7 @@ async def records(key, s, tenant_id, business_id, ws, we, group=None, limit=500)
         return None
     rows = sorted(rows, key=lambda x: x[1] or dt.date.min, reverse=True)[:limit]
     return [_loan_row(l, when) for l, when in rows]
+
+
+# Registers the Follow Up Boss tracking rows. Last, because that module imports from this one.
+from . import sympli_tracking  # noqa: E402

@@ -110,6 +110,9 @@ class _Run:
     agents: dict = field(default_factory=dict)       # FUB user id -> agent row id
     users_read: bool = False
     stats: dict = field(default_factory=dict)
+    # The workspace's tracking-tag settings as this run found them (services/tracking_tags). Every
+    # people walk reads `tags`, and map_person keeps only the configured keys a person carries.
+    tag_cfg: dict | None = None
 
     def bump(self, key: str, n: int = 1) -> None:
         self.stats[key] = self.stats.get(key, 0) + n
@@ -120,9 +123,30 @@ async def _run_for(s: AsyncSession, c: httpx.AsyncClient, tenant_id, integ: Inte
     tenant = await s.get(Tenant, tenant_id)
     agents = dict((await s.execute(select(Agent.external_id, Agent.id).where(
         Agent.tenant_id == tenant_id, Agent.source == "fub"))).all())
+    from . import tracking_tags
     return _Run(s=s, c=c, integ=integ, tenant_id=tenant_id, business_id=integ.business_id,
                 tz=await _workspace_tz(s, tenant_id), now=dt.datetime.now(dt.timezone.utc),
-                rules=follow_ups.settings_for(tenant), state=state_of(integ), agents=agents)
+                rules=follow_ups.settings_for(tenant), state=state_of(integ), agents=agents,
+                tag_cfg=tracking_tags.config_of(integ))
+
+
+async def _fresh_config(run: _Run) -> None:
+    """Re-read what this run does not own before it writes the integration row back.
+
+    The session keeps objects after a commit, so `integ.config` is the copy the run loaded when it
+    started, minutes ago. Every `_save` writes that whole copy back with the new `fub_state` -- which
+    reverted anything Settings saved in between: an admin's tracking tags, saved mid-sync, would
+    silently come undone. The run owns `fub_state` only; every other key is taken as it is now."""
+    with run.s.no_autoflush:
+        fresh = (await run.s.execute(select(Integration.config).where(
+            Integration.id == run.integ.id))).scalar_one_or_none()
+    if fresh is None:
+        return
+    current = dict(run.integ.config or {})
+    merged = {**dict(fresh), "fub_state": current.get("fub_state", (fresh or {}).get("fub_state"))}
+    if merged != current:
+        run.integ.config = merged
+        flag_modified(run.integ, "config")
 
 
 # ── identity and users ───────────────────────────────────────────────────────────────────
@@ -189,25 +213,39 @@ async def _know_users(run: _Run, ids) -> None:
 
 # ── people ───────────────────────────────────────────────────────────────────────────────
 
-async def _write_people(run: _Run, rows: list[dict]) -> None:
-    link = fub.link_base(run.state.get("account_domain"))
-    mapped = [fub.map_person(p, run.tz, link) for p in rows]
-    await _know_users(run, [p["agent_external_id"] for p in mapped])
-    await upsert(run.s, Lead, [
-        {"id": uuid.uuid4(), "tenant_id": run.tenant_id, "business_id": run.business_id,
-         "source": "fub", "external_id": p["external_id"], "stage": p["stage"],
-         "agent_id": run.agents.get(p["agent_external_id"]),
-         "created_at_src": p["created_at_src"], "name": p["name"], "origin": p["origin"],
-         "email": p["email"],
-         "contacted": p["contacted"], "src_created_at": p["src_created_at"],
-         "src_updated_at": p["src_updated_at"], "last_activity_at": p["last_activity_at"],
-         "price": p["price"], "assigned_name": p["assigned_name"], "src_url": p["src_url"],
-         "synced_at": run.now}
-        for p in mapped],
-        keys=["tenant_id", "source", "external_id"],
-        update=["stage", "agent_id", "created_at_src", "name", "origin", "email", "contacted",
+_LEAD_UPDATE = ["stage", "agent_id", "created_at_src", "name", "origin", "email", "contacted",
                 "src_created_at", "src_updated_at", "last_activity_at", "price", "assigned_name",
-                "src_url", "synced_at"])
+                "src_url", "synced_at"]
+
+
+async def _write_people(run: _Run, rows: list[dict]) -> None:
+    """Upsert people as lead rows. A person whose payload was read for tracking tags also gets
+    `tracking_tags` (the configured keys they carry, NULL for none) and `tracking_tags_at`; one
+    whose payload was not -- tracking off, no tag set, no `tags` field -- keeps what is stored, so a
+    payload that never said cannot clear a flag."""
+    await _fresh_config(run)
+    link = fub.link_base(run.state.get("account_domain"))
+    mapped = [fub.map_person(p, run.tz, link, run.tag_cfg) for p in rows]
+    await _know_users(run, [p["agent_external_id"] for p in mapped])
+
+    def row(p):
+        return {"id": uuid.uuid4(), "tenant_id": run.tenant_id, "business_id": run.business_id,
+                "source": "fub", "external_id": p["external_id"], "stage": p["stage"],
+                "agent_id": run.agents.get(p["agent_external_id"]),
+                "created_at_src": p["created_at_src"], "name": p["name"], "origin": p["origin"],
+                "email": p["email"],
+                "contacted": p["contacted"], "src_created_at": p["src_created_at"],
+                "src_updated_at": p["src_updated_at"], "last_activity_at": p["last_activity_at"],
+                "price": p["price"], "assigned_name": p["assigned_name"], "src_url": p["src_url"],
+                "synced_at": run.now}
+
+    keys = ["tenant_id", "source", "external_id"]
+    await upsert(run.s, Lead, [row(p) for p in mapped if p["tracking_tags"] is None],
+                 keys=keys, update=_LEAD_UPDATE)
+    await upsert(run.s, Lead, [{**row(p), "tracking_tags": p["tracking_tags"] or None,
+                                "tracking_tags_at": run.now}
+                               for p in mapped if p["tracking_tags"] is not None],
+                 keys=keys, update=_LEAD_UPDATE + ["tracking_tags", "tracking_tags_at"])
     await run.s.commit()
 
 
@@ -597,6 +635,207 @@ def _log_lead_sources(run: _Run) -> None:
              (" " + " | ".join(errors))[:600] if errors else "")
 
 
+# ── tracking tags: the people carrying a configured tag, wherever their source ─────────────
+#
+# The lead-source walk only reaches people inside an active lead-source group, so a ZHL-tagged
+# Zillow lead or an intro-tagged sphere lead would wait for the whole-CRM backfill. This asks FUB
+# for each configured tag directly. The settings, the matcher and the privacy rule are in
+# services/tracking_tags: only config KEYS are stored on a lead, never a tag's text, and the run's
+# saved state and log line carry counts and keys only.
+
+TAG_REREAD_BATCHES = MISSING_PEOPLE_BATCHES
+
+
+def _resume_token(token) -> str | None:
+    """Where to resume, as FUB's opaque `next` token. A `nextLink` is the whole URL -- the tag text
+    included -- so only its `next` parameter is kept in the saved state."""
+    if isinstance(token, str) and token.startswith(("http://", "https://")):
+        try:
+            return httpx.URL(token).params.get("next") or None
+        except (httpx.InvalidURL, ValueError):
+            return None
+    return token or None
+
+
+def _tag_verdict(rows: list[dict], wanted: str) -> str:
+    """Whether FUB applied `tags=`: "ok" when every person returned carries the tag (compared as the
+    matcher compares, trimmed and case folded), "no_field" when people come back without a `tags`
+    list at all, else "ignored"."""
+    from .tracking_tags import norm
+    for p in rows:
+        tags = p.get("tags")
+        if not isinstance(tags, list):
+            return "no_field"
+        if wanted not in {norm(t) for t in tags if isinstance(t, str)}:
+            return "ignored"
+    return "ok"
+
+
+async def _tracking_tags(run: _Run) -> None:
+    """Every person carrying one of the workspace's configured tracking tags, read by tag.
+
+    For each configured key: `GET /people?tags=<the tag>&fields=...&includeTrash=true`, paged with
+    the same `next`/`nextLink` handling and 429/5xx retries as every walk, under a page budget a run
+    shared by every key (FUB_TRACKING_TAG_PAGES_PER_RUN), resumed from its cursor when the budget
+    runs out. Each page is upserted with the same mapper, so a person's flags are set by what they
+    actually carry. A walk that ends starts again on the next full sync: tagged people are few.
+
+    CHECKED, NOT TRUSTED, like `updatedAfter`: if FUB returns a person without the tag it ignored
+    the filter; a 400 or 422 means it refused it; people with no `tags` field mean tags can't be
+    read this way. Each is recorded in fub_state (`filter`) and the pass stands down, so the
+    whole-CRM backfill -- which reads every person's tags once a day -- carries the flags instead.
+    It is asked again a day later.
+
+    A CHANGED SETTING starts over: each key's saved state carries a fingerprint of its tag and
+    revision (never the text). A mismatch clears that key's flags first, so a person flagged under
+    the old tag -- even by a sync that was running when the admin saved -- is not counted under
+    the new one.
+
+    CLEARING. A person whose tag is removed no longer comes back from the filter, so once a day
+    every flagged lead this run did not re-read is read again by id, and loses the flag if the tag
+    is gone. Flags can therefore be up to a day stale.
+    """
+    from . import tracking_tags as tt
+    act = tt.active(run.tag_cfg)
+    summary = {"keys": 0, "pages": 0, "people_fetched": 0, "reread": 0, "cleared": 0, "errors": []}
+    run.stats["tracking_tags"] = summary
+    if not act:
+        summary["note"] = "off"
+        return
+    st = dict(run.state.get(tt.STATE_KEY) or {})
+    keys_state = {k: dict(v) for k, v in (st.get("keys") or {}).items() if k in act}
+    st["keys"] = keys_state
+    checked = fub.parse_ts(st.get("filter_at"))
+    if st.get("filter") not in (None, "ok") and (checked is None or run.now - checked >= REWALK_EVERY):
+        st.pop("filter", None)                       # a day on: ask FUB again
+
+    def save():
+        run.state[tt.STATE_KEY] = st
+        _save(run.integ, run.state)
+
+    budget = [settings.FUB_TRACKING_TAG_PAGES_PER_RUN]
+    for key in tt.KEYS:
+        if key not in act:
+            continue
+        summary["keys"] += 1
+        fp = tt.key_fingerprint(run.tag_cfg, key)
+        ks = keys_state.get(key) or {}
+        if ks.get("fp") != fp:
+            await tt.clear_flags(run.s, run.tenant_id, {key})
+            await run.s.commit()
+            ks = {"fp": fp, "since": _iso(run.now)}
+        keys_state[key] = ks
+        save()
+        if st.get("filter") not in (None, "ok"):
+            continue
+        try:
+            await _walk_tag(run, key, run.tag_cfg["tags"][key]["fub_tag"], act[key], ks, st,
+                            budget, summary, save)
+        except httpx.HTTPStatusError as e:
+            code = e.response.status_code
+            if code in (401, 403):
+                raise
+            if code in (400, 422):
+                st.update({"filter": "refused", "filter_at": _iso(run.now)})
+                ks.update({"walking": False, "next": None})
+            else:
+                summary["errors"].append(f"{key}: HTTP {code}")
+        except httpx.HTTPError as e:
+            summary["errors"].append(f"{key}: {type(e).__name__}")
+        save()
+    await _reread_flagged(run, st, summary)
+    for key in act:
+        keys_state[key]["flagged"] = await _count_flagged(run, key)
+        keys_state[key]["last_at"] = _iso(run.now)
+    summary["filter"] = st.get("filter") or "ok"
+    save()
+    await run.s.commit()
+
+
+async def _walk_tag(run: _Run, key: str, tag: str, wanted: str, ks: dict, st: dict, budget: list,
+                    summary: dict, save) -> None:
+    if budget[0] <= 0:
+        return
+    if not ks.get("walking"):
+        ks.update({"walking": True, "next": None, "walk_started": _iso(run.now), "seen": 0})
+    params = {"fields": fub.PERSON_FIELDS, "tags": tag, "includeTrash": "true"}
+    token = ks.get("next")
+    async for rows, token in fub.pages(run.c, "/people", "people", params, start=ks.get("next"),
+                                       max_pages=budget[0], follow_link=True):
+        budget[0] -= 1
+        summary["pages"] += 1
+        summary["people_fetched"] += len(rows)
+        if rows:
+            await _write_people(run, rows)
+        verdict = _tag_verdict(rows, wanted)
+        if verdict != "ok":
+            st.update({"filter": verdict, "filter_at": _iso(run.now)})
+            ks.update({"walking": False, "next": None})
+            return
+        st.update({"filter": "ok", "filter_at": _iso(run.now)})
+        ks["seen"] = ks.get("seen", 0) + len(rows)
+        ks["next"] = _resume_token(token)
+        save()
+    if token is None:
+        ks.update({"walking": False, "next": None, "complete_at": ks["walk_started"],
+                   "found": ks.get("seen", 0)})
+
+
+async def _reread_flagged(run: _Run, st: dict, summary: dict) -> None:
+    """Once a day, every flagged lead this run did not read again, re-read by id (`id=1,2,3`), so a
+    tag removed in FUB clears here. A person FUB no longer returns (merged, deleted) keeps the flag
+    it had: the introduction was still made."""
+    last = fub.parse_ts(st.get("reread_at"))
+    if last is not None and run.now - last < REWALK_EVERY:
+        return
+    from sqlalchemy import or_
+    ids = sorted((await run.s.execute(select(Lead.external_id).where(
+        Lead.tenant_id == run.tenant_id, Lead.source == "fub", Lead.tracking_tags.is_not(None),
+        or_(Lead.tracking_tags_at.is_(None), Lead.tracking_tags_at < run.now)))).scalars())
+    ids = ids[:100 * TAG_REREAD_BATCHES]
+    for i in range(0, len(ids), 100):
+        await _walk_people(run, {"id": ",".join(ids[i:i + 100]), "includeTrash": "true"},
+                           "people_tag_reread")
+    still = 0
+    if ids:
+        still = len((await run.s.execute(select(Lead.id).where(
+            Lead.tenant_id == run.tenant_id, Lead.source == "fub", Lead.external_id.in_(ids),
+            Lead.tracking_tags.is_not(None)))).all())
+    summary["reread"] = len(ids)
+    summary["cleared"] = len(ids) - still
+    st["reread_at"] = _iso(run.now)
+
+
+async def _count_flagged(run: _Run, key: str) -> int:
+    """How many people Axcion holds with this key now. A count, for Settings."""
+    from sqlalchemy import String, cast, func
+    return int((await run.s.execute(select(func.count()).select_from(Lead).where(
+        Lead.tenant_id == run.tenant_id, Lead.source == "fub", Lead.tracking_tags.is_not(None),
+        cast(Lead.tracking_tags, String).like(f'%"{key}"%')))).scalar() or 0)
+
+
+def _log_tracking_tags(run: _Run) -> None:
+    """One line a run, counts and keys only: a tag's text is never logged."""
+    t = run.stats.get("tracking_tags") or {}
+    errors = list(t.get("errors") or [])
+    if run.stats.get("tracking_tags_error"):
+        errors.append(f"tracking_tags_error: {run.stats['tracking_tags_error']}")
+    if t.get("note") == "off" and not errors:
+        return
+    log.info("fub tracking tags tenant=%s keys=%s pages=%s people_fetched=%s reread=%s cleared=%s "
+             "filter=%s errors=%d%s", run.tenant_id, t.get("keys", 0), t.get("pages", 0),
+             t.get("people_fetched", 0), t.get("reread", 0), t.get("cleared", 0),
+             t.get("filter", "-"), len(errors), (" " + " | ".join(errors))[:600] if errors else "")
+
+
+def _safe_error(e: Exception) -> str:
+    """An error as its type and HTTP status only. A request error's text carries its URL, and the
+    tag pass's URLs carry the tag."""
+    if isinstance(e, httpx.HTTPStatusError):
+        return f"{type(e).__name__} {e.response.status_code}"
+    return type(e).__name__
+
+
 # ── tasks ────────────────────────────────────────────────────────────────────────────────
 
 def _day_start(day: dt.date, tz: dt.tzinfo) -> dt.datetime:
@@ -698,10 +937,20 @@ async def full_sync(s: AsyncSession, tenant_id, integ: Integration, creds: fub.F
                 await s.rollback()
                 run.stats["activity_error"] = f"{type(e).__name__}: {e}"[:300]
             _log_lead_sources(run)
+            # The people carrying a configured tracking tag, after the quick passes and the
+            # lead-source walk, in a try of its own so it can block neither. Its error is recorded
+            # as a type and status only: the request's URL would carry the tag.
+            try:
+                await _tracking_tags(run)
+            except Exception as e:  # noqa: BLE001 -- recorded on the run, the sync carries on
+                await s.rollback()
+                run.stats["tracking_tags_error"] = _safe_error(e)
+            _log_tracking_tags(run)
             await _backfill(run)
         run.state["quick"] = {"at": _iso(run.now), "ok": True}
         run.state["last_run"] = {"at": _iso(run.now), **run.stats}
         _save(integ, run.state)
+        await _fresh_config(run)
         await s.commit()
     return sum(v for k, v in run.stats.items()
                if isinstance(v, int) and not isinstance(v, bool)
@@ -730,5 +979,6 @@ async def quick_refresh(s: AsyncSession, tenant_id, integ: Integration,
                 raise
         run.state["quick"] = {"at": _iso(run.now), "ok": True, **run.stats}
         _save(integ, run.state)
+        await _fresh_config(run)
         await s.commit()
         return run.stats
