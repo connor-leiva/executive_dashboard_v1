@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 
 import { getJSON } from "../api";
 import { sampleAdsOverview, sampleAdsCreatives, sampleAdsFunnelTable, sampleAdsWrites } from "./sampleAds.js";
-import { sampleReadout } from "./sampleReadout.js";
+import { sampleReadout } from "../sampleReadout.js";
 
 const API = import.meta.env.VITE_API_BASE;
 

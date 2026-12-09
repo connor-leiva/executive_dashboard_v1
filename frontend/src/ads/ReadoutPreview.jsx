@@ -4,6 +4,7 @@
  * default). The email's HTML is shown in a sandboxed frame, so nothing in it can run. */
 import { useState } from "react";
 
+import { C } from "./adsTokens.js";
 import { useAdsReadout } from "./useAds.js";
 import { Btn, Card, ErrorNote } from "./ui.jsx";
 
@@ -48,8 +49,8 @@ export default function ReadoutPreview({ account }) {
       {readout.error && <ErrorNote onRetry={readout.retry}>The read-out did not load.</ErrorNote>}
       {data && (
         <iframe title="Weekly read-out email" sandbox="" srcDoc={data.html}
-                style={{ width: "100%", height: 900, border: "1px solid rgba(0,0,0,0.12)",
-                         borderRadius: 8, background: "#fff" }} />
+                style={{ width: "100%", height: 900, border: `1px solid ${C.line}`,
+                         borderRadius: 8, background: C.surface }} />
       )}
     </Card>
   );

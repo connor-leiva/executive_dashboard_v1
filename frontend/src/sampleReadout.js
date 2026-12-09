@@ -1,7 +1,8 @@
 /* A sample weekly read-out for the preview button when no API is configured. Generated from the
  * invented "Springfield" fixture in backend/tests/test_forum_readout.py by the backend's own
  * renderer, so the sample looks exactly like the email. Every name and number is made up. The
- * body is trimmed to the fields the preview reads. */
+ * body is trimmed to the fields the preview reads. It lives outside src/ads because the email's
+ * own inline colours are hex values, and only adsTokens.js may hold one there. */
 export const sampleReadout = {
  "body": {
   "account": "Sample account",
