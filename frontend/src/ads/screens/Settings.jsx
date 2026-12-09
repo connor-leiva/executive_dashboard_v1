@@ -336,25 +336,27 @@ export default function SettingsScreen({ data, account, onSaved }) {
                       onChange={(patch) => setStages((s) => ({ ...s, ...patch }))} />
           <Field label="Pages that count as a seat request" id="seat-paths" value={stages.seat_request_paths}
                  onChange={(v) => setStages((s) => ({ ...s, seat_request_paths: v }))} />
-          <details className="ax-stack" style={{ gap: 8 }}>
+          <details>
             <summary className="ax-label" style={{ cursor: "pointer" }}>Older name settings (fallback)</summary>
-            <p className="ax-meta">
-              Used for rows synced before stage ids were stored, and for any step with no stage
-              picked above. Names match wherever they appear in GoHighLevel, ignoring capitals.
-              A name GoHighLevel no longer has is flagged above.
-            </p>
-            <Field label="Pipeline" id="pipelines" value={stages.pipelines}
-                   hint="Stage names count only inside this pipeline. Picked stages need no pipeline."
-                   onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
-            <Field label="Seat request stage names" id="seat-stages" value={stages.seat_request_stages}
-                   onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
-            <Field label="Booked call stage names" id="booked-stages" value={stages.booked_stages}
-                   onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
-            <Field label="Booking calendars or team members, by name" id="booking-calendars" value={stages.booking_calendars}
-                   hint="Matches the calendar or team member name, ignoring capitals and punctuation. With nothing picked and no names, every Forum appointment counts."
-                   onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
-            <Field label="Paid seat stage names" id="paid-stages" value={stages.paid_stages}
-                   onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+            <div className="ax-stack" style={{ marginTop: 10 }}>
+              <p className="ax-meta">
+                Used for rows synced before stage ids were stored, and for any step with no stage
+                picked above. Names match wherever they appear in GoHighLevel, ignoring capitals.
+                A name GoHighLevel no longer has is flagged above.
+              </p>
+              <Field label="Pipeline" id="pipelines" value={stages.pipelines}
+                     hint="Stage names count only inside this pipeline. Picked stages need no pipeline."
+                     onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
+              <Field label="Seat request stage names" id="seat-stages" value={stages.seat_request_stages}
+                     onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+              <Field label="Booked call stage names" id="booked-stages" value={stages.booked_stages}
+                     onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
+              <Field label="Booking calendars or team members, by name" id="booking-calendars" value={stages.booking_calendars}
+                     hint="Matches the calendar or team member name, ignoring capitals and punctuation. With nothing picked and no names, every Forum appointment counts."
+                     onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
+              <Field label="Paid seat stage names" id="paid-stages" value={stages.paid_stages}
+                     onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+            </div>
           </details>
           <Field label="Paid seat tags" id="paid-tags" value={stages.paid_tags}
                  hint="A contact with one of these tags is a paid seat, even before the payment syncs."

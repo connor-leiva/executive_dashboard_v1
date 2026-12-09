@@ -305,7 +305,7 @@ function SettingsDrawer({ businessKey, cfg, onSaved, onClose, canPersist, adsGro
             opportunity source is listed below, or contacts with this event&apos;s guest, member or
             paid tags. Off counts everyone in the picked stages, as before.
           </p>
-          <label className="ev-field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <label className="ev-check">
             <input type="checkbox" checked={!!ads.scope_to_event}
                    onChange={(e) => setAds((p) => ({ ...p, scope_to_event: e.target.checked }))} />
             <span className="ev-field-l">Count only this event&apos;s people in Ads</span>
@@ -497,6 +497,9 @@ export default function EventSection({ data, usingSample, role, businessKey = "s
           font-family:var(--font-text); font-size:13px; padding:7px 10px; border:1px solid ${T.line};
           border-radius:8px; color:${T.ink}; background:${T.white}; }
         .evt .ev-field-h { display:block; font-size:12px; color:${T.muted}; margin-top:4px; line-height:1.45; }
+        .evt .ev-check { display:flex; align-items:center; gap:8px; margin-bottom:12px; cursor:pointer; }
+        .evt .ev-check input { width:auto; margin:0; }
+        .evt .ev-check .ev-field-l { margin:0; }
         .evt .ev-row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
         .evt .ev-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
         .evt .ev-btn { border:1px solid ${T.line}; background:${T.white}; border-radius:9px; height:32px;

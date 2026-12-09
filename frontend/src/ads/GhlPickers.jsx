@@ -1,8 +1,8 @@
 /* Pick, by GoHighLevel id, the stages each Forum step counts and the calendars and team members
-   whose appointments are booked calls. An id survives a rename ("Dallas VIP: Call Booked" became
-   "VIP: Call Booked"), where a typed name stops matching. The lists come from a read-only route
-   (GET against GoHighLevel), which also checks the SAVED settings against them; the picks are
-   saved with the rest of the Forum funnel. Nothing in GoHighLevel changes. */
+   whose appointments are booked calls. An id survives a rename (an event-prefixed "City VIP: Call
+   Booked" becoming "VIP: Call Booked"), where a typed name stops matching. The lists come from a
+   read-only route (GET against GoHighLevel), which also checks the SAVED settings against them;
+   the picks are saved with the rest of the Forum funnel. Nothing in GoHighLevel changes. */
 import { useState } from "react";
 
 import { API_BASE, getJSON } from "../api";
