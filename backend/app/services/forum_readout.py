@@ -400,7 +400,7 @@ async def _events_for(s: AsyncSession, account, week_start: dt.date) -> list[dic
     """The events whose ads this account carries: active, an ads brand group set, the account
     among the event's accounts, and sales not closed before the week began."""
     from ..models import ForumEvent
-    from .forum_event_ads import _accounts, break_even, clean_ads_settings
+    from .forum_event_ads import _accounts, break_even, clean_ads_settings, event_scope
     out = []
     rows = (await s.execute(select(ForumEvent).where(
         ForumEvent.tenant_id == account.tenant_id, ForumEvent.is_active.is_(True)))).scalars()
@@ -419,6 +419,8 @@ async def _events_for(s: AsyncSession, account, week_start: dt.date) -> list[dic
             "start_on": _day(ads_cfg.get("ads_start_on")) or ev.window_start or week_start,
             "break_even": break_even(ev.vip_price, ads_cfg),
             "min_paid": int(ads_cfg.get("min_paid_seats_for_trend") or 1),
+            # Whose people count for this event (Event settings). None counts everyone.
+            "scope": event_scope(ev),
         })
     return sorted(out, key=lambda e: (e["start_on"], e["name"].lower()))
 
@@ -468,8 +470,10 @@ async def compose(s: AsyncSession, account, week_start: dt.date, today: dt.date 
     for ev in events:
         people_week, people_since, stats = [], [], {"hidden": 0, "hidden_reasons": {}}
         if src is not None:
-            people_week = build_people(src, cfg, week_start, week_end, catalog, location)
-            people_since = build_people(src, cfg, ev["start_on"], week_end, catalog, location, stats)
+            people_week = build_people(src, cfg, week_start, week_end, catalog, location,
+                                       scope=ev.get("scope"))
+            people_since = build_people(src, cfg, ev["start_on"], week_end, catalog, location, stats,
+                                        scope=ev.get("scope"))
         hidden = max(hidden, stats["hidden"])
         body["sections"].append(section_from(
             ev, campaigns=campaigns, ads=ads, insights=insights, people_week=people_week,

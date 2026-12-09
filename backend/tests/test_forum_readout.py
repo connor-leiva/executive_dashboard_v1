@@ -455,6 +455,38 @@ async def test_the_job_is_registered_and_listed():
     assert any(e["job"] == "ads_readout_tick" for e in jobs.catalog())
 
 
+async def test_each_event_counts_only_its_own_people_once_scoped(springfield, monkeypatch):
+    """An event set to count only its own people (Event settings) passes that scope to the counts;
+    an event left alone counts everyone, as before."""
+    from app.services import forum_people as FP
+    seen, real = [], FP.build_people
+
+    def spy(*a, **kw):
+        seen.append(kw.get("scope"))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(FP, "build_people", spy)
+    async with SessionLocal() as s:
+        acct = await s.get(AdAccount, springfield["acct"])
+        await FR.compose(s, acct, WEEK[0], today=TODAY)
+    assert seen and all(x is None for x in seen)
+
+    seen.clear()
+    async with SessionLocal() as s:
+        ev = (await s.execute(select(ForumEvent).where(
+            ForumEvent.tenant_id == springfield["tid"]))).scalar_one()
+        ev.ads_settings = {**ev.ads_settings, "scope_to_event": True,
+                           "opportunity_sources": ["Springfield Guest Seat Opt-In"]}
+        await s.commit()
+        acct = await s.get(AdAccount, springfield["acct"])
+        await FR.compose(s, acct, WEEK[0], today=TODAY)
+    assert len(seen) == 2
+    for scope in seen:
+        assert scope["sources"] == ["springfield guest seat opt-in"]
+        assert scope["guest_tags"] == ["springfield guest"]
+        assert scope["events"] == ["Springfield guest night"]
+
+
 # ── the preview route: emails nobody, stores nothing ──────────────────────────────────────
 async def test_the_preview_route_returns_text_and_html_and_stores_nothing(outbox):
     from app.seed import seed
