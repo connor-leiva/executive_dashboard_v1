@@ -71,6 +71,9 @@ DEFAULT_FORUM_FUNNEL = {
     # Thresholds for the Working / Not working / Too early chip. Empty means the defaults in
     # ads_rules.DEFAULT_VERDICT.
     "verdict": {},
+    # Which Meta action types stand for each step, for "Meta saw N / GoHighLevel has M". A step
+    # left out keeps meta_actions.DEFAULT_META_ACTIONS; an empty list stops comparing it.
+    "meta_actions": {},
 }
 _KNOWN_KEYS = tuple(DEFAULT_FORUM_FUNNEL)
 _LIST_KEYS = tuple(k for k, v in DEFAULT_FORUM_FUNNEL.items() if isinstance(v, list))
@@ -298,6 +301,9 @@ def clean_forum_block(raw, base: dict | None = None) -> dict:
         out["learning_ends_on"] = _clean_day(raw.get("learning_ends_on"), kind="Learning ends on")
     if "verdict" in raw:
         out["verdict"] = _clean_verdict(raw.get("verdict"))
+    if "meta_actions" in raw:
+        from .meta_actions import clean_meta_actions
+        out["meta_actions"] = clean_meta_actions(raw.get("meta_actions"))
     return out
 
 

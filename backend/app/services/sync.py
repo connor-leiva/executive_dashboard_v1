@@ -829,10 +829,13 @@ def explain_match(utms: dict | None, catalog: list[dict] | None) -> dict:
     term = _norm_utm_label(utms.get("utm_term"))
     content = _norm_utm_label(utms.get("utm_content"))
     if not pool:
-        if not (campaign_id or campaign_name) and term:
-            named = [a for a in catalog if _norm_utm_label(a.get("name")) == term]
-            if len({a["external_id"] for a in named}) == 1:
-                return _full(named[0], "ad name on the link")
+        if not (campaign_id or campaign_name) and (term or content):
+            # No utm_id and no utm_campaign: the names alone carry the tie. The ad name, narrowed
+            # by the ad set name when two ads share it; failing that, an ad set name that only one
+            # ad set in the account has.
+            found = _tie_without_campaign(utms, catalog, term, content, out, _full)
+            if found is not None:
+                return found
         if not looks_like_meta(utms):
             src = utms.get("utm_source")
             out["reason"] = (f"Not from a Meta ad: the link says utm_source {_quoted(src)}."
@@ -841,8 +844,15 @@ def explain_match(utms: dict | None, catalog: list[dict] | None) -> dict:
         elif campaign_name or campaign_id:
             label = _quoted(utms.get("utm_campaign")) if campaign_name else f"id {campaign_id}"
             out["reason"] = f"The campaign on the link ({label}) is not in the synced Meta account."
+        elif term:
+            out["reason"] = (f"The link has no campaign (no utm_id or utm_campaign), and no synced ad is "
+                             f"named {_quoted(utms.get('utm_term'))}. The ad may have been renamed after "
+                             "it was published.")
+        elif content:
+            out["reason"] = (f"The link has no campaign (no utm_id or utm_campaign) and no ad name, and no "
+                             f"synced ad set is named {_quoted(utms.get('utm_content'))}.")
         else:
-            out["reason"] = "The link names no campaign, so the ad cannot be found."
+            out["reason"] = "The link names no campaign, ad set or ad, so it cannot be tied to an ad."
         return out
 
     camps = {str(a.get("campaign_external_id") or "") for a in pool}
@@ -883,6 +893,53 @@ def explain_match(utms: dict | None, catalog: list[dict] | None) -> dict:
     else:
         out["reason"] = "The link names the campaign but not the ad set or the ad."
     return out
+
+
+def _tie_without_campaign(utms: dict, catalog: list[dict], term: str, content: str, out: dict, full):
+    """Tie a click whose link names no campaign (no utm_id, no utm_campaign) by names alone.
+
+    Returns the finished match, a partial one (campaign or ad set, with the reason the ad could
+    not be named), or None when the names match nothing and the caller should explain that."""
+    named = [a for a in catalog if term and _norm_utm_label(a.get("name")) == term]
+    in_set = [a for a in catalog if content and _norm_utm_label(a.get("adset_name")) == content]
+    if named:
+        narrowed = [a for a in named if a in in_set] or named
+        if len({a["external_id"] for a in narrowed}) == 1:
+            return full(narrowed[0], "ad name on the link")
+        _partial_from(narrowed, out, "ad name on the link (no campaign on it)")
+        out["reason"] = (f"The link has no campaign (no utm_id or utm_campaign), and "
+                         f"{len({a['external_id'] for a in narrowed})} synced ads are named "
+                         f"{_quoted(utms.get('utm_term'))}, so the ad cannot be told apart.")
+        return out
+    if not in_set:
+        return None
+    sets = {str(a.get("adset_external_id") or "") for a in in_set}
+    if len(sets) != 1 or not next(iter(sets)):
+        out["reason"] = (f"The link has no campaign (no utm_id or utm_campaign), and "
+                         f"{len(sets)} ad sets are named {_quoted(utms.get('utm_content'))}.")
+        return out
+    if not term and len({a["external_id"] for a in in_set}) == 1:
+        return full(in_set[0], "the only ad in the ad set on the link")
+    _partial_from(in_set, out, "ad set name on the link (no campaign on it)")
+    if term:
+        out["reason"] = (f"No ad in the ad set on the link is named {_quoted(utms.get('utm_term'))}. "
+                         "The ad may have been renamed after it was published.")
+    else:
+        out["reason"] = ("The link names the ad set but no campaign and no ad, and that ad set has "
+                         f"{len({a['external_id'] for a in in_set})} ads.")
+    return out
+
+
+def _partial_from(ads: list[dict], out: dict, method: str) -> None:
+    """Fill the campaign and ad set a group of candidate ads agree on, and nothing they do not."""
+    camps = {str(a.get("campaign_external_id") or "") for a in ads}
+    sets = {str(a.get("adset_external_id") or "") for a in ads}
+    if len(camps) == 1 and next(iter(camps)):
+        out["campaign"] = next(iter(camps))
+        out["method"] = method
+    if len(sets) == 1 and next(iter(sets)):
+        out["adset"] = next(iter(sets))
+        out["method"] = method
 
 
 def match_ad(utms: dict | None, catalog: list[dict] | None) -> str | None:

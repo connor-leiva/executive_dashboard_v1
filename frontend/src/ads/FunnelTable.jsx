@@ -153,6 +153,11 @@ export default function FunnelTable({ table, level, setLevel, state }) {
                     {totals.counts?.[k] > (totals.tied?.[k] || 0) && (
                       <span className="ax-meta" style={{ display: "block" }}>{num(totals.tied?.[k] || 0)} tied to an ad</span>
                     )}
+                    {totals.meta_lines?.[k] && (
+                      <span className="ax-meta" style={{ display: "block" }} title={totals.meta_lines[k]}>
+                        Meta saw {num(totals.meta?.[k] || 0)}
+                      </span>
+                    )}
                   </td>,
                   <td key={`${k}-c`} className="num" data-label={costLabel}>
                     {money(totals.cost_per?.[k])}
@@ -168,6 +173,26 @@ export default function FunnelTable({ table, level, setLevel, state }) {
       </div>
       {totals?.tied_note && rows.length > 0 && (
         <p className="ax-meta" style={{ padding: "var(--ax-3) var(--ax-pad)", maxWidth: "80ch" }}>{totals.tied_note}</p>
+      )}
+      {rows.length > 0 && Object.values(totals?.meta_lines || {}).some(Boolean) && (
+        <div className="ax-stack" style={{ padding: "0 var(--ax-pad) var(--ax-3)", gap: 2 }}>
+          {STEPS.filter(([k]) => totals.meta_lines?.[k]).map(([k]) => (
+            <span key={k} className="ax-meta">{totals.meta_lines[k]}.</span>
+          ))}
+        </div>
+      )}
+      {Object.keys(table?.meta_seen || {}).length > 0 && (
+        <details className="ax-meta" style={{ padding: "0 var(--ax-pad) var(--ax-3)" }}>
+          <summary>Meta action types in these rows</summary>
+          <p className="ax-meta" style={{ margin: "6px 0" }}>
+            What Meta returned, so the types compared with each step (Ads &gt; Settings) can be
+            chosen from real names. Custom pixel events arrive together as
+            offsite_conversion.fb_pixel_custom, without their names.
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {Object.entries(table.meta_seen).map(([type, n]) => <li key={type}><code>{type}</code> {num(n)}</li>)}
+          </ul>
+        </details>
       )}
 
       {open && (
@@ -187,6 +212,9 @@ function PeopleList({ open, people, requestsLabel }) {
   return (
     <div className="ax-stack" style={{ gap: 10 }}>
       {open.step === "leads" && open.row.lead_note && <p className="ax-meta">{open.row.lead_note}</p>}
+      {open.step !== "leads" && open.row.meta_lines?.[open.step] && (
+        <p className="ax-meta">{open.row.meta_lines[open.step]} on this row.</p>
+      )}
       {open.step === "leads" && list.length > 0 && (
         <div className="ax-label">{requestsLabel || "Seat requests"} tied to this row</div>
       )}
