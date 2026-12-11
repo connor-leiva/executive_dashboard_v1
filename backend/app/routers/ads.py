@@ -187,8 +187,10 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
     campaigns.sort(key=lambda c: c["spend"], reverse=True)
     # The Forum people for this window, read once: the campaign drawers and the Forum ladder
     # both use this list, so they cannot disagree.
+    from ..services.forum_event_ads import scope_for
     from ..services.forum_people import forum_people
-    people = await forum_people(s, tenant_id, acct.business_id, s_day, e_day, acct.funnel_override)
+    people = await forum_people(s, tenant_id, acct.business_id, s_day, e_day, acct.funnel_override,
+                                scope=await scope_for(s, tenant_id, acct.business_id))
     await _attach_campaign_who(s, tenant_id, acct, s_day, e_day, campaigns, camps, people=people)
 
     groups, unmatched = R.group_campaigns(campaigns, rules)
@@ -264,6 +266,8 @@ async def build_overview(s: AsyncSession, tenant_id, acct: AdAccount, period, st
         "brand_funnels": await _brand_funnels(s, tenant_id, acct, s_day, e_day, campaigns, people),
         "lead_counting": A.lead_counting_view(acct.lead_actions),
         "forum_funnel": _forum_funnel_view(acct.funnel_override),
+        "booking_sync": await _booking_sync(s, tenant_id, acct),
+        "stage_check": await _stage_check(s, tenant_id, acct),
         "freshness": {"last_synced_at": acct.last_synced_at.isoformat() if acct.last_synced_at else None,
                       "last_error": acct.last_error},
     }
@@ -460,6 +464,16 @@ async def _attach_campaign_who(s, tenant_id, acct, start, end, campaigns, camps,
             ad_tagged=bool(tagged.get(ext)), scope="campaign")
 
 
+async def _booking_sync(s, tenant_id, acct):
+    from ..services.forum_people import booking_sync_status
+    return await booking_sync_status(s, tenant_id, acct.business_id)
+
+
+async def _stage_check(s, tenant_id, acct):
+    from ..services.forum_people import stage_check_status
+    return await stage_check_status(s, tenant_id, acct.business_id, acct.id)
+
+
 def _forum_funnel_view(override):
     from ..services.ads_brand_funnels import forum_funnel_view
     return forum_funnel_view(override)
@@ -585,7 +599,8 @@ async def creatives(account: str | None = Query(None), period: str = Query("30d"
             MetricRecord.source == "ghl", MetricRecord.kind == "forum_stage_event",
             MetricRecord.segment == "vip_guest_seat",
             MetricRecord.occurred_on >= s_day, MetricRecord.occurred_on <= e_day))).scalars()
-            if is_confirmed_seat((r.meta or {}).get("to_stage"), (r.meta or {}).get("stage_id"))]
+            if is_confirmed_seat((r.meta or {}).get("to_stage"),
+                                 (r.meta or {}).get("to_stage_id") or (r.meta or {}).get("stage_id"))]
     ad_ids = {a.external_id for a in ad_rows.values() if a.external_id}
     from ..services.ads_brand_funnels import _catalog_from, forum_audience, who_for_ids
     from ..integrations.meta_ads import has_ad_level_tagging
@@ -668,6 +683,68 @@ async def funnel_table(account: str | None = Query(None), period: str = Query("3
     out["range"]["label"] = label
     out["connected"] = True
     return out
+
+
+@router.get("/ads/booking-options")
+async def booking_options(account: str | None = Query(None),
+                          user: User = Depends(require_role("owner", "admin")),
+                          s: AsyncSession = Depends(get_session)):
+    """The GoHighLevel pipelines (with their stages), calendars and team members on the business
+    this ad account reports on, for the stage and booked-call pick lists in Ads Settings, and a
+    check of the saved settings against them. GET only against GoHighLevel; nothing is written.
+    Ids and names only: no emails or phone numbers leave this route."""
+    acct = await _account(s, user.tenant_id, account) if account else await _first_account(s, user.tenant_id)
+    if acct is None:
+        raise HTTPException(404, "No ad account")
+    from ..services.forum_people import (booking_sync_status, check_settings, forum_funnel_config,
+                                         stage_check_status)
+    status = await booking_sync_status(s, user.tenant_id, acct.business_id)
+    stage_check = await stage_check_status(s, user.tenant_id, acct.business_id, acct.id)
+    integ = None
+    if acct.business_id:
+        integ = (await s.execute(select(Integration).where(
+            Integration.tenant_id == user.tenant_id, Integration.provider == "ghl",
+            Integration.business_id == acct.business_id).limit(1))).scalar_one_or_none()
+    location_id = (integ.config or {}).get("location_id") if integ is not None else None
+    if integ is None or not integ.access_token_enc or not location_id:
+        return {"available": False, "calendars": [], "users": [], "pipelines": [], "warnings": [
+            "This ad account's business has no GoHighLevel connection, so there is nothing to pick."],
+            "booking_sync": status, "stage_check": stage_check, "checks": None}
+    from ..integrations import ghl
+    from ..security import dec
+    from ..services.sync import _list_warning, ghl_calendars_and_users
+    token = dec(integ.access_token_enc)
+    try:
+        found = await ghl_calendars_and_users(token, str(location_id))
+    except Exception as exc:  # noqa: BLE001 - a GoHighLevel outage is a message, not a 500
+        return {"available": False, "calendars": [], "users": [], "pipelines": [],
+                "warnings": [f"GoHighLevel did not answer ({type(exc).__name__})."],
+                "booking_sync": status, "stage_check": stage_check, "checks": None}
+    warnings = []
+    if found["calendars_status"] != 200:
+        warnings.append(_list_warning("Calendars", found["calendars_status"], "calendars.readonly"))
+    if found["users_status"] != 200:
+        warnings.append(_list_warning("Team members", found["users_status"], "users.readonly"))
+    pipelines = None
+    try:
+        raw = await ghl.get_pipelines(token, str(location_id))
+        pipelines = [{"id": str(p.get("id")), "name": str(p.get("name") or ""),
+                      "stages": [{"id": str(st.get("id")), "name": str(st.get("name") or "")}
+                                 for st in (p.get("stages") or []) if st and st.get("id")]}
+                     for p in raw or [] if p and p.get("id")]
+    except Exception as exc:  # noqa: BLE001 - the calendars still work without the stages
+        warnings.append(f"GoHighLevel did not list its pipelines ({type(exc).__name__}), so stages "
+                        "cannot be picked. The opportunities.readonly scope covers them.")
+    checks = check_settings(
+        forum_funnel_config(acct.funnel_override), pipelines=pipelines,
+        calendars=found["calendars"] if found["calendars_status"] == 200 else None,
+        users=found["users"] if found["users_status"] == 200 else None)
+    by_name = lambda x: (x["name"] or "").lower()  # noqa: E731
+    return {"available": True, "calendars": sorted(found["calendars"], key=by_name),
+            "users": sorted(found["users"], key=by_name), "pipelines": pipelines or [],
+            "warnings": warnings,
+            "calendars_status": found["calendars_status"], "users_status": found["users_status"],
+            "booking_sync": status, "stage_check": stage_check, "checks": checks}
 
 
 @router.post("/ads/accounts")

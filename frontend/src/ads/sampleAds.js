@@ -94,6 +94,17 @@ export const sampleAdsOverview = {
   account: { id: "sample", name: "Spring B · Meta", external_id: "act_587749862890426",
              currency: "USD", timezone_name: "America/Denver" },
   lead_counting: { actions: ["lead"], custom: false, default: ["lead"] },
+  booking_sync: {
+    ran_at: "2026-12-08T13:05:00Z", appointments: 0,
+    targets: [{ id: "calSample01", label: "Sample discovery calendar", kind: "calendar", events: 0 }],
+    warnings: ["No calendar or team member matched 'Sample Closer'."],
+    summary: "Last booking sync: matched 1 target, 0 appointments. No calendar or team member matched 'Sample Closer'.",
+  },
+  stage_check: {
+    checked_at: "2026-12-08T13:05:00Z",
+    warnings: ["Seat request stage name “Dallas VIP: Opt-In (cart open)” matches no stage in GoHighLevel, so new seat requests by stage read 0. Pick the stage instead."],
+    notes: [],
+  },
   forum_funnel: {
     custom: false,
     config: {
@@ -102,7 +113,19 @@ export const sampleAdsOverview = {
       booked_stages: ["call booked"],
       paid_stages: [],
       paid_amount: 997,
+      booking_calendar_ids: ["calSample01"],
+      booking_user_ids: [],
+      seat_request_stage_ids: [],
+      booked_stage_ids: ["stgSample02"],
+      paid_stage_ids: [],
+      exclude_tags: [],
+      exclude_email_contains: ["+test"],
+      labels: {},
+      learning_ends_on: null,
+      verdict: {},
     },
+    verdict_defaults: { min_spend: 25, min_impressions: 1000, min_leads: 3, min_requests: 3, min_paid: 5,
+                        target_cost_per_request: null, target_cost_per_paid: null },
     defaults: {
       seat_request_stages: ["Dallas VIP: Opt-In (cart open)"],
       seat_request_paths: ["/vip", "/guest-application", "/invitation"],
@@ -513,7 +536,21 @@ export function sampleAdsFunnelTable(level = "campaign") {
     ? [row("ad:1", "Matt – Testimonial v2", { adset: "Dallas – Agents 30-55", spend: 412.5, leads: 6, cpl: 68.75,
         requests: ["p1"], booked: ["p1"], paid: [], counts: { requests: 1, booked: 1, paid: 0 },
         cost_per: { requests: 412.5, booked: 412.5, paid: null },
+        verdict: { key: "too_early", label: "Too early", hold: false,
+                   reason: "Only 6 Meta leads and 1 seat request so far." },
         lead_note: "Meta reported 6 leads; 1 seat request is tied to this row in GoHighLevel." }),
+       row("ad:2", "Matt – Hook v3", { adset: "Dallas – Agents 30-55", spend: 318, leads: 9, cpl: 35.33,
+        requests: [], booked: [], paid: [], counts: { requests: 0, booked: 0, paid: 0 },
+        cost_per: { requests: null, booked: null, paid: null },
+        verdict: { key: "working", label: "Working", hold: false,
+                   reason: "Cost per lead $35.33 is in the good band ($100 or less)." },
+        lead_note: "Meta reported 9 leads; none is tied to this row in GoHighLevel yet." }),
+       row("ad:3", "Matt – Carousel v1", { adset: "Dallas – Agents 30-55", spend: 249.5, leads: 0, cpl: null,
+        requests: [], booked: [], paid: [], counts: { requests: 0, booked: 0, paid: 0 },
+        cost_per: { requests: null, booked: null, paid: null },
+        verdict: { key: "not_working", label: "Not working", hold: false,
+                   reason: "Spent $250, more than $200, with no Meta leads and no seat requests." },
+        lead_note: null }),
        row("partial:1", "Ad set and ad not identified", { partial: true, spend: 0, leads: 0, cpl: null,
         note: people.p2.why, requests: ["p2"], booked: [], paid: ["p2"],
         counts: { requests: 1, booked: 0, paid: 1 }, cost_per: { requests: null, booked: null, paid: null } })]
@@ -529,7 +566,41 @@ export function sampleAdsFunnelTable(level = "campaign") {
     connected: true, level, rows, people, connected_crm: true,
     range: { start: "2026-12-01", end: "2026-12-07", label: "Dec 1 – 7" },
     totals: { spend: 980, leads: 11, cpl: 89.09, counts: { requests: 3, booked: 1, paid: 1 },
-              tied: { requests: 2, booked: 1, paid: 1 }, cost_per: { requests: 326.67, booked: 980, paid: 980 } },
-    note: "Sample data. Spend and leads are Meta's; seat requests, booked calls and paid seats are people in GoHighLevel.",
+              tied: { requests: 2, booked: 1, paid: 1 }, untied: { requests: 1, booked: 0, paid: 0 },
+              cost_per: { requests: 326.67, booked: 980, paid: 980 },
+              cost_per_tied: { requests: 490, booked: 980, paid: 980 },
+              tied_note: "Not tied to an ad: 1 seat request (for example a member buying a guest seat, or someone who never clicked an ad). The tied cost divides spend by only the people an ad can be credited with." },
+    step_labels: { requests: "Seat request", booked: "Booked call", paid: "Paid seat", seats: "VIP guest seat" },
+    hidden: { count: 2, reasons: { "email contains “+test”": 2 } },
+    learning: { ends_on: null, active: false },
+    note: "Sample data. Spend and leads are Meta's; seat requests, booked calls and paid seats are people in GoHighLevel. 2 test contacts hidden. Counting only Sample event's people: an opportunity source set on the event, or the event's tags. 1 other person hidden.",
+    scope: { events: ["Sample event"], sources: ["sample guest seat opt-in"], out_of_scope: 1 },
+    stage_check: { checked_at: "2026-12-08T13:05:00Z", warnings: ["Seat request stage name “Dallas VIP: Opt-In (cart open)” matches no stage in GoHighLevel, so new seat requests by stage read 0. Pick the stage instead."], notes: [] },
   };
 }
+
+// The pick lists in Ads > Settings, offline. Invented ids and names.
+export const sampleBookingOptions = {
+  available: true,
+  calendars: [
+    { id: "calSample01", name: "Sample discovery calendar" },
+    { id: "calSample02", name: "Sample event check-in" },
+  ],
+  users: [
+    { id: "usrSample01", name: "Sample Closer" },
+    { id: "usrSample02", name: "Sample Setter" },
+  ],
+  pipelines: [
+    { id: "pipeSample", name: "Sample sales pipeline", stages: [
+      { id: "stgSample01", name: "VIP: Opt-In (Abandoned Cart)" },
+      { id: "stgSample02", name: "VIP: Call Booked" },
+      { id: "stgSample03", name: "VIP: Seat Confirmed" },
+      { id: "stgSample04", name: "Won: Onboarded" },
+    ] },
+  ],
+  warnings: [],
+  checks: {
+    warnings: ["Seat request stage name “Dallas VIP: Opt-In (cart open)” matches no stage in GoHighLevel, so new seat requests by stage read 0. Pick the stage instead."],
+    notes: [],
+  },
+};

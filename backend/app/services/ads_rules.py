@@ -217,3 +217,119 @@ def group_campaigns(rows: list[dict], rules: list[dict] | None = None,
             unmatched += 1
         out.setdefault(g, []).append(row)
     return out, unmatched
+
+
+# ── Working / Not working / Too early ────────────────────────────────────────────────────────
+# A LABEL, never an action. It sits beside a row in the funnel table and in the weekly read-out
+# and changes nothing in Meta. The safe defaults are here and only here; every one of them can
+# be overridden per account in Ads Settings (funnel_override.forum.verdict). The delivery floor
+# is ads_recommend.DEFAULT_GUARD's, so a label and a recommendation never disagree about what
+# "enough delivery" means.
+DEFAULT_VERDICT: dict = {
+    "min_leads": 3,                  # Meta leads before cost per lead is read as a trend
+    "min_requests": 3,               # seat requests before cost per request is read as one
+    "min_paid": 5,                   # paid seats before cost per paid seat is read as one
+    "target_cost_per_request": None, # unset: no request target, cost per lead bands decide
+    "target_cost_per_paid": None,    # unset: no paid-seat target
+}
+VERDICT_LABELS = {"working": "Working", "not_working": "Not working", "too_early": "Too early"}
+
+
+def verdict_settings(saved: dict | None = None) -> dict:
+    """The thresholds in force: DEFAULT_GUARD's delivery floor, DEFAULT_VERDICT, then saved."""
+    from .ads_recommend import DEFAULT_GUARD          # ads_recommend imports this module
+    out = {"min_spend": DEFAULT_GUARD["min_spend"], "min_impressions": DEFAULT_GUARD["min_impressions"],
+           **DEFAULT_VERDICT}
+    for key, value in (saved or {}).items():
+        if key in out and value is not None:
+            out[key] = value
+    return out
+
+
+def _day(value):
+    import datetime as _dt
+    if value in (None, ""):
+        return None
+    if isinstance(value, _dt.date):
+        return value
+    try:
+        return _dt.date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def in_learning(learning_ends_on, today) -> bool:
+    """True while Meta's learning phase has not ended. No date set means not known to be learning."""
+    end = _day(learning_ends_on)
+    return bool(end and today and today < end)
+
+
+def _usd(n) -> str:
+    n = float(n)
+    return f"${n:,.2f}" if n < 100 else f"${n:,.0f}"
+
+
+def row_verdict(row: dict, settings: dict | None = None, *, thresholds: dict | None = None,
+                learning_ends_on=None, today=None, labels: dict | None = None) -> dict | None:
+    """Working, Not working or Too early for one funnel-table row, with the one-line reason.
+
+    None for a row with no spend of its own (the "Not tied to an ad" rows): there is nothing to
+    judge. One paid seat is never a trend: costs are read only past the minimum counts."""
+    if row.get("spend") is None or row.get("untied"):
+        return None
+    cfg = verdict_settings(settings)
+    spend = float(row.get("spend") or 0)
+    impressions = int(row.get("impressions") or 0)
+    leads = int(row.get("leads") or 0)
+    counts = row.get("counts") or {}
+    cost = row.get("cost_per") or {}
+    n_req, n_paid = int(counts.get("requests") or 0), int(counts.get("paid") or 0)
+    labels = labels or {}
+    req_word = (labels.get("requests") or "seat request").lower()
+    paid_word = (labels.get("paid") or "paid seat").lower()
+
+    def out(key: str, reason: str) -> dict:
+        hold = in_learning(learning_ends_on, today)
+        return {"key": key, "label": VERDICT_LABELS[key], "reason": reason, "hold": hold}
+
+    if in_learning(learning_ends_on, today):
+        so_far = (f" So far {n_req} {req_word}{'' if n_req == 1 else 's'}"
+                  + (f" at {_usd(cost['requests'])} each" if cost.get("requests") else "") + ".")
+        return out("too_early", f"Meta is still learning until {_day(learning_ends_on).isoformat()}. "
+                                f"Hold until learning ends.{so_far}")
+    if spend < float(cfg["min_spend"]) or impressions < int(cfg["min_impressions"]):
+        return out("too_early", f"Below the minimum delivery ({_usd(cfg['min_spend'])} and "
+                                f"{int(cfg['min_impressions']):,} impressions).")
+    target_paid = cfg.get("target_cost_per_paid")
+    if target_paid and n_paid >= int(cfg["min_paid"]) and cost.get("paid") is not None:
+        if cost["paid"] <= float(target_paid):
+            return out("working", f"{n_paid} {paid_word}s at {_usd(cost['paid'])} each, "
+                                  f"under the {_usd(target_paid)} target.")
+        return out("not_working", f"{_usd(cost['paid'])} per {paid_word}, over the {_usd(target_paid)} target.")
+    target_req = cfg.get("target_cost_per_request")
+    if target_req and n_req >= int(cfg["min_requests"]) and cost.get("requests") is not None:
+        if cost["requests"] <= float(target_req):
+            return out("working", f"{n_req} {req_word}s at {_usd(cost['requests'])} each, "
+                                  f"under the {_usd(target_req)} target.")
+        return out("not_working", f"{_usd(cost['requests'])} per {req_word}, over the {_usd(target_req)} target.")
+    if leads == 0 and n_req == 0:
+        cpl_cfg = (thresholds or DEFAULT_THRESHOLDS).get("cpl") or DEFAULT_THRESHOLDS["cpl"]
+        bar = float(target_req or cpl_cfg.get("warn") or 0)
+        if bar and spend >= bar:
+            return out("not_working", f"Spent {_usd(spend)}, more than {_usd(bar)}, with no Meta leads "
+                                      f"and no {req_word}s.")
+        return out("too_early", f"No Meta leads or {req_word}s yet after {_usd(spend)}.")
+    if leads >= int(cfg["min_leads"]) and row.get("cpl") is not None:
+        b = band("cpl", row.get("cpl"), thresholds)
+        cpl_cfg = (thresholds or DEFAULT_THRESHOLDS).get("cpl") or {}
+        if b == "good":
+            return out("working", f"Cost per lead {_usd(row['cpl'])} is in the good band "
+                                  f"({_usd(cpl_cfg.get('good'))} or less).")
+        if b == "bad":
+            return out("not_working", f"Cost per lead {_usd(row['cpl'])} is in the bad band "
+                                      f"(over {_usd(cpl_cfg.get('warn'))}).")
+        if b == "warn":
+            return out("too_early", f"Cost per lead {_usd(row['cpl'])} is between the good and bad "
+                                    "bands. Not clearly working yet.")
+    return out("too_early", f"Only {leads} Meta lead{'' if leads == 1 else 's'} and {n_req} "
+                            f"{req_word}{'' if n_req == 1 else 's'} so far.")

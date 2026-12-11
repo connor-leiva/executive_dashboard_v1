@@ -15,6 +15,8 @@ classification is made on copies at read time, so changing a setting re-answers 
 from __future__ import annotations
 
 import datetime as dt
+import re
+import unicodedata
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,9 +46,41 @@ DEFAULT_FORUM_FUNNEL = {
     "paid_stages": [],
     "paid_tags": ["forum dallas feb 2027 guest paid"],
     "paid_amount": 997.0,
+    # GoHighLevel ids picked in Ads Settings. Read by id, so a calendar whose name does not
+    # contain the person's name ("... Discovery Call with ...") is still found. Names above stay
+    # as a fallback. Empty by default: nobody's calendar is assumed.
+    "booking_calendar_ids": [],
+    "booking_user_ids": [],
+    # GoHighLevel stage ids picked in Ads Settings, one list per step. A row that carries a
+    # stage id is judged by these once its step has any, so a renamed stage keeps counting.
+    # The stage names above stay as the fallback: for rows synced before stage ids were
+    # stored, and for a step with nothing picked. Empty by default.
+    "seat_request_stage_ids": [],
+    "booked_stage_ids": [],
+    "paid_stage_ids": [],
+    # Test contacts. A person with one of these tags, or whose email contains one of these
+    # pieces ("+test", "@example"), is left out of every step. Empty by default.
+    "exclude_tags": [],
+    "exclude_email_contains": [],
+    # What the steps are called on screen, e.g. {"requests": "Abandoned cart"}. Empty keeps
+    # STEP_LABELS.
+    "labels": {},
+    # Meta's learning phase. Until this date the verdicts say "Too early" and the read-out
+    # says "Hold until learning ends". None means no date was set.
+    "learning_ends_on": None,
+    # Thresholds for the Working / Not working / Too early chip. Empty means the defaults in
+    # ads_rules.DEFAULT_VERDICT.
+    "verdict": {},
 }
 _KNOWN_KEYS = tuple(DEFAULT_FORUM_FUNNEL)
 _LIST_KEYS = tuple(k for k, v in DEFAULT_FORUM_FUNNEL.items() if isinstance(v, list))
+_ID_KEYS = ("booking_calendar_ids", "booking_user_ids",
+            "seat_request_stage_ids", "booked_stage_ids", "paid_stage_ids")
+# Each step's picked stage ids, and the typed stage names that are its fallback.
+STAGE_KEYS = {"requests": ("seat_request_stage_ids", "seat_request_stages"),
+              "booked": ("booked_stage_ids", "booked_stages"),
+              "paid": ("paid_stage_ids", "paid_stages")}
+LABEL_KEYS = ("requests", "booked", "paid", "seats")
 
 _CANCELLED_APPT = frozenset({"cancelled", "canceled", "invalid", "noshow_cancelled"})
 _OPT_IN_SEGMENTS = frozenset({"vip_guest", "dallas_vip"})
@@ -55,7 +89,11 @@ _PAY_SOURCES = ("ghl", "stripe_legacy")
 
 # ── settings ─────────────────────────────────────────────────────────────────────────────────
 def _copy(value):
-    return list(value) if isinstance(value, list) else value
+    if isinstance(value, list):
+        return list(value)
+    if isinstance(value, dict):
+        return dict(value)
+    return value
 
 
 def forum_funnel_config(override) -> dict:
@@ -75,7 +113,14 @@ def forum_funnel_view(override) -> dict:
         "config": forum_funnel_config(override),
         "custom": custom,
         "defaults": {key: _copy(value) for key, value in DEFAULT_FORUM_FUNNEL.items()},
+        # The verdict thresholds in force when a box is left blank, for the Settings hints.
+        "verdict_defaults": _verdict_defaults(),
     }
+
+
+def _verdict_defaults() -> dict:
+    from .ads_rules import verdict_settings
+    return verdict_settings(None)
 
 
 def _clean_lines(raw, *, kind: str, lower: bool = False) -> list[str]:
@@ -130,7 +175,98 @@ _LABELS = {
     "pipelines": "Pipelines", "seat_request_stages": "Seat request stages",
     "booked_stages": "Booked call stages", "booking_calendars": "Booking calendars",
     "paid_stages": "Paid seat stages", "paid_tags": "Paid seat tags",
+    "booking_calendar_ids": "Booking calendar ids", "booking_user_ids": "Booking team member ids",
+    "seat_request_stage_ids": "Seat request stage ids", "booked_stage_ids": "Booked call stage ids",
+    "paid_stage_ids": "Paid seat stage ids",
+    "exclude_tags": "Test contact tags", "exclude_email_contains": "Test email pieces",
 }
+
+_GHL_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _clean_ids(raw, *, kind: str) -> list[str]:
+    """GoHighLevel ids, case kept. An id is letters, digits, dashes and underscores."""
+    out = []
+    for text in _clean_lines(raw, kind=kind):
+        if _GHL_ID.fullmatch(text) is None:
+            raise ValueError(f"'{text}' is not a GoHighLevel id")
+        if text not in out:
+            out.append(text)
+    return out
+
+
+def _clean_excludes(raw, *, kind: str) -> list[str]:
+    out = []
+    for text in _clean_lines(raw, kind=kind, lower=True):
+        if len(text) < 2:
+            raise ValueError(f"{kind} entries need at least two characters")
+        out.append(text)
+    return out
+
+
+def _clean_labels(raw) -> dict:
+    """{step: label}. A blank label drops back to the default."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Step labels must be an object")
+    out = {}
+    for key, value in raw.items():
+        if key not in LABEL_KEYS:
+            raise ValueError(f"'{key}' is not a funnel step")
+        text = " ".join(str(value or "").split())
+        if not text:
+            continue
+        if len(text) > 40:
+            raise ValueError("Step labels must be 40 characters or fewer")
+        out[key] = text
+    return out
+
+
+def _clean_day(raw, *, kind: str) -> str | None:
+    if raw in (None, ""):
+        return None
+    try:
+        return dt.date.fromisoformat(str(raw)[:10]).isoformat()
+    except ValueError:
+        raise ValueError(f"{kind} must be a date (YYYY-MM-DD)") from None
+
+
+# Verdict thresholds that can be saved, with their bounds. The defaults live in
+# ads_rules.DEFAULT_VERDICT; a key left out keeps its default.
+_VERDICT_KEYS = {
+    "min_spend": (0, 1_000_000), "min_impressions": (0, 100_000_000),
+    "min_leads": (1, 100_000), "min_requests": (1, 100_000), "min_paid": (1, 100_000),
+    "target_cost_per_request": (0, 1_000_000), "target_cost_per_paid": (0, 1_000_000),
+}
+
+
+def _clean_verdict(raw) -> dict:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Verdict thresholds must be an object")
+    out = {}
+    for key, value in raw.items():
+        if key not in _VERDICT_KEYS:
+            raise ValueError(f"'{key}' is not a verdict threshold")
+        if value in (None, ""):
+            continue
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} must be a number") from None
+        lo, hi = _VERDICT_KEYS[key]
+        if not (lo <= num <= hi):
+            raise ValueError(f"{key} must be between {lo:,} and {hi:,}")
+        out[key] = int(num) if key.startswith("min_") and key != "min_spend" else round(num, 2)
+    return out
+
+
+def step_labels(cfg: dict | None) -> dict:
+    """The on-screen name of each step: the saved label, else the default."""
+    saved = (cfg or {}).get("labels") if isinstance((cfg or {}).get("labels"), dict) else {}
+    return {k: (saved.get(k) or STEP_LABELS[k]) for k in STEPS}
 
 
 def clean_forum_block(raw, base: dict | None = None) -> dict:
@@ -147,11 +283,21 @@ def clean_forum_block(raw, base: dict | None = None) -> dict:
             continue
         if key == "seat_request_paths":
             out[key] = _clean_paths(raw.get(key))
+        elif key in _ID_KEYS:
+            out[key] = _clean_ids(raw.get(key), kind=_LABELS.get(key, key))
+        elif key in ("exclude_tags", "exclude_email_contains"):
+            out[key] = _clean_excludes(raw.get(key), kind=_LABELS.get(key, key))
         else:
             out[key] = _clean_lines(raw.get(key), kind=_LABELS.get(key, key),
                                     lower=(key == "paid_tags"))
     if "paid_amount" in raw:
         out["paid_amount"] = _clean_amount(raw.get("paid_amount"))
+    if "labels" in raw:
+        out["labels"] = _clean_labels(raw.get("labels"))
+    if "learning_ends_on" in raw:
+        out["learning_ends_on"] = _clean_day(raw.get("learning_ends_on"), kind="Learning ends on")
+    if "verdict" in raw:
+        out["verdict"] = _clean_verdict(raw.get("verdict"))
     return out
 
 
@@ -207,6 +353,28 @@ def _stage_of(row) -> str:
     return str(meta.get("to_stage") or meta.get("stage") or "")
 
 
+def _stage_id_of(row) -> str:
+    """The GoHighLevel id of the stage a row is in: `to_stage_id` on a stage change (stored
+    since stage ids were added), `stage_id` on the opportunity snapshot. Empty when unknown."""
+    meta = row.meta or {}
+    return str(meta.get("to_stage_id") or meta.get("stage_id") or "").strip()
+
+
+def step_stage_hit(row, cfg, step: str) -> bool:
+    """Whether an opportunity row sits in one of the stages set for `step`.
+
+    By id first: once a step has stage ids picked, a row that carries a stage id counts only
+    when its id is picked, whatever the stage is called now. A row with no stage id (synced
+    before ids were stored), or a step with no ids picked, falls back to the typed stage
+    names inside the configured pipeline, exactly as before."""
+    id_key, name_key = STAGE_KEYS[step]
+    ids = {str(x) for x in (cfg.get(id_key) or []) if x}
+    sid = _stage_id_of(row)
+    if ids and sid:
+        return sid in ids
+    return stage_hit(_stage_of(row), cfg.get(name_key)) and _pipeline_ok(row.meta or {}, cfg)
+
+
 def _path_hit(meta, paths) -> bool:
     blob = f"{(meta or {}).get('opp_source') or ''} {(meta or {}).get('page_url') or ''}".lower()
     return any(len(str(p or "").strip()) >= 2 and str(p).strip().lower() in blob for p in (paths or []))
@@ -226,30 +394,94 @@ def is_seat_request(row, cfg) -> bool:
     from one of the listed pages does. Sisu registrations stay on Justin's side.
     """
     meta = row.meta or {}
-    if stage_hit(_stage_of(row), cfg.get("seat_request_stages")) and _pipeline_ok(meta, cfg):
+    if step_stage_hit(row, cfg, "requests"):
         return True
     if vip_channel(meta) == "sisu":
         return False
     if not _is_opt_in_context(row):
         return False
-    if is_confirmed_seat(meta.get("to_stage") or meta.get("stage"), meta.get("stage_id")):
+    if is_confirmed_seat(meta.get("to_stage") or meta.get("stage"), _stage_id_of(row)):
         return False
     return _path_hit(meta, cfg.get("seat_request_paths")) or (
         vip_channel(meta) == "spring" and any(
             p in ("/vip", "/guest-application") for p in (cfg.get("seat_request_paths") or [])))
 
 
+def norm_name(value) -> str:
+    """A name as it is compared: lower case, accents and punctuation dropped, spaces collapsed.
+
+    "The Forum: Discovery-Call with  Matt" -> "the forum discovery call with matt". GoHighLevel
+    names carry colons, dashes and double spaces that nobody types into a settings box."""
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+    text = re.sub(r"[^\w\s]|_", " ", text)
+    return " ".join(text.split())
+
+
 def booking_matches(row, cfg, users: dict | None = None) -> bool:
-    """A calendar appointment that counts as a booked call."""
-    wanted = [_norm(w) for w in (cfg.get("booking_calendars") or []) if _norm(w)]
-    if not wanted:
+    """A calendar appointment that counts as a booked call.
+
+    A picked calendar id or team-member id matches exactly. A typed name matches when it
+    appears, normalised, inside the calendar or team-member name. Nothing set at all means
+    every synced appointment counts, as before."""
+    names = [n for n in (norm_name(w) for w in (cfg.get("booking_calendars") or [])) if n]
+    cal_ids = {str(x) for x in (cfg.get("booking_calendar_ids") or []) if x}
+    user_ids = {str(x) for x in (cfg.get("booking_user_ids") or []) if x}
+    if not (names or cal_ids or user_ids):
         return True
     meta = row.meta or {}
-    hay = " | ".join(_norm(x) for x in (
+    if cal_ids and str(meta.get("calendar_id") or "") in cal_ids:
+        return True
+    if user_ids and (str(meta.get("assigned_user_id") or "") in user_ids
+                     or str(meta.get("user_id") or "") in user_ids):
+        return True
+    if not names:
+        return False
+    hay = " | ".join(norm_name(x) for x in (
         meta.get("calendar_name"), meta.get("calendar_id"), meta.get("assigned_user"),
         meta.get("assigned_user_id"), (users or {}).get(str(meta.get("assigned_user_id") or "")),
         meta.get("user_name"), meta.get("user_id")) if x)
-    return any(w in hay for w in wanted)
+    return any(w in hay for w in names)
+
+
+def _person_tags(rows) -> set[str]:
+    out: set[str] = set()
+    for row in rows:
+        meta = row.meta or {}
+        for bag in (meta.get("tags"), meta.get("forum_tags")):
+            if isinstance(bag, str):
+                bag = [bag]
+            for t in bag or []:
+                low = _norm(t)
+                if low:
+                    out.add(low)
+    return out
+
+
+def _person_emails(rows) -> set[str]:
+    out: set[str] = set()
+    for row in rows:
+        for raw in (getattr(row, "email", None), (row.meta or {}).get("email")):
+            low = str(raw or "").strip().lower()
+            if low:
+                out.add(low)
+    return out
+
+
+def excluded_reason(rows, cfg) -> str | None:
+    """Why a person is a test contact, or None. Read from every row the person was joined from."""
+    tags = {_norm(t) for t in (cfg.get("exclude_tags") or []) if _norm(t)}
+    if tags:
+        hit = sorted(tags & _person_tags(rows))
+        if hit:
+            return f"tag “{hit[0]}”"
+    pieces = [str(p).strip().lower() for p in (cfg.get("exclude_email_contains") or []) if str(p or "").strip()]
+    if pieces:
+        for email in sorted(_person_emails(rows)):
+            piece = next((p for p in pieces if p in email), None)
+            if piece:
+                return f"email contains “{piece}”"
+    return None
 
 
 def _net(row) -> float | None:
@@ -286,6 +518,61 @@ def has_paid_tag(tags, cfg) -> bool:
     wanted = [_norm(t) for t in (cfg.get("paid_tags") or []) if _norm(t)]
     have = [_norm(t) for t in (tags or []) if t]
     return any(w == h for w in wanted for h in have)
+
+
+# ── event scope ──────────────────────────────────────────────────────────────────────────────
+# Stage names are shared by every event now ("VIP: Call Booked" with no event prefix), so a
+# stage alone cannot say which event an opportunity is for. A scope does: the GoHighLevel
+# opportunity sources an event's opt-ins arrive with, and the event's own tags. Built by
+# forum_event_ads.event_scope / scope_for; None means count everyone, as before.
+def make_scope(*, sources=(), guest_tags=(), exact_tags=(), events=()) -> dict | None:
+    """A scope from its parts, or None when it names nothing (nothing to scope by)."""
+    def clean(values):
+        out = []
+        for v in values or []:
+            low = _norm(v)
+            if low and low not in out:
+                out.append(low)
+        return out
+    scope = {"sources": clean(sources), "guest_tags": clean(guest_tags),
+             "exact_tags": clean(exact_tags), "events": [str(e) for e in events or [] if e]}
+    if not (scope["sources"] or scope["guest_tags"] or scope["exact_tags"]):
+        return None
+    return scope
+
+
+def merge_scopes(scopes) -> dict | None:
+    """One scope covering every scope given: a person in any of them is in. None when none."""
+    real = [x for x in scopes or [] if x]
+    if not real:
+        return None
+    return make_scope(sources=[v for x in real for v in x.get("sources") or []],
+                      guest_tags=[v for x in real for v in x.get("guest_tags") or []],
+                      exact_tags=[v for x in real for v in x.get("exact_tags") or []],
+                      events=[v for x in real for v in x.get("events") or []])
+
+
+def source_in_scope(row, scope: dict) -> bool | None:
+    """Whether an opportunity row's GoHighLevel source is one of the scope's sources (case and
+    spacing ignored). None when the row carries no source to judge."""
+    src = _norm((row.meta or {}).get("opp_source"))
+    if not src:
+        return None
+    return src in (scope.get("sources") or [])
+
+
+def tags_in_scope(tags, scope: dict) -> bool:
+    """Whether a person carries one of the event's tags. Guest tags match as substrings (the
+    Event tab's rule: "... guest" also catches "... guest paid"); member and paid tags exactly."""
+    have = {_norm(t) for t in tags or [] if _norm(t)}
+    if not have:
+        return False
+    if have & set(scope.get("exact_tags") or []):
+        return True
+    return any(g in h for g in scope.get("guest_tags") or [] for h in have)
+
+
+_OPP_KINDS = ("forum_stage_event", "recruiting")
 
 
 # ── dates ────────────────────────────────────────────────────────────────────────────────────
@@ -497,14 +784,27 @@ def _click(rows) -> dict:
 
 
 def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: list[dict] | None,
-                 location_id: str | None = None) -> list[dict]:
+                 location_id: str | None = None, stats: dict | None = None,
+                 scope: dict | None = None) -> list[dict]:
     """Everybody who reached a Forum step inside [start, end], with the step dates and the ad.
 
     Event-date basis: a person counts on a step when that step HAPPENED in the window. A seat
     request in October and a booked call in November is a November booking and an October
     request. Stage events with no date still count, as they always have. A paid tag with no
     payment on file is dated by the person's seat request, else their stage change.
+
+    Test contacts (cfg exclude_tags / exclude_email_contains) are left out of every step. Pass
+    `stats` to learn how many were hidden: stats["hidden"] and stats["hidden_reasons"].
+
+    With a `scope` (make_scope), an opportunity counts only when its GoHighLevel source is one
+    of the scope's sources or the person carries one of the event's tags; a calendar booking,
+    a payment or a guest tag counts only for a person with such an opportunity or tag. People
+    left with no step are counted in stats["out_of_scope"].
     """
+    if stats is not None:
+        stats.setdefault("hidden", 0)
+        stats.setdefault("hidden_reasons", {})
+        stats.setdefault("out_of_scope", 0)
     events, recruiting = src.get("events") or [], src.get("recruiting") or []
     appts, bookings = src.get("appts") or [], src.get("bookings") or []
     payments, guests = src.get("payments") or [], src.get("guests") or []
@@ -526,10 +826,43 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
             p["rows"].append(row)
         return p
 
+    def allowed(row) -> bool:
+        """Inside the scope, or no scope at all. Judged on the person's every joined row."""
+        if scope is None:
+            return True
+        p = person(row)
+        if p is None:
+            return False
+        if "scope_tags" not in p:
+            p["scope_tags"] = tags_in_scope(_person_tags(p["rows"]), scope)
+            p["scope_any"] = p["scope_tags"] or any(
+                getattr(r, "kind", None) in _OPP_KINDS and source_in_scope(r, scope)
+                for r in p["rows"])
+        if getattr(row, "kind", None) in _OPP_KINDS:
+            own = source_in_scope(row, scope)
+            # A row with no source of its own (an older seat stand-in) follows its person.
+            return p["scope_tags"] or bool(own) or (own is None and p["scope_any"])
+        return p["scope_any"]
+
     def add(row, step, day, via, *, undated_ok=False):
         p = person(row)
-        if p is not None:
-            p["ev"][step].append((day, via, undated_ok))
+        if p is None:
+            return
+        if not allowed(row):
+            p.setdefault("ev_out", {k: [] for k in STEPS})[step].append((day, via, undated_ok))
+            return
+        p["ev"][step].append((day, via, undated_ok))
+
+    def mark_paid_tag(row, registered_on=None):
+        p = person(row)
+        if p is None:
+            return
+        if not allowed(row):
+            p["paid_tag_out"] = True
+            return
+        p["paid_tag"] = True
+        if registered_on is not None:
+            p.setdefault("registered_on", registered_on)
 
     for row in every:
         person(row)
@@ -538,14 +871,14 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
         meta = row.meta or {}
         day = row.occurred_on
         if row.segment == "vip_guest_seat":
-            if is_confirmed_seat(meta.get("to_stage"), meta.get("stage_id")):
+            if is_confirmed_seat(meta.get("to_stage"), _stage_id_of(row)):
                 add(row, "seats", day, meta.get("to_stage") or "Confirmed", undated_ok=True)
             continue
         if is_seat_request(row, cfg):
             add(row, "requests", day, _stage_of(row) or meta.get("opp_source") or "Opt-in", undated_ok=True)
-        if stage_hit(_stage_of(row), cfg.get("booked_stages")) and _pipeline_ok(meta, cfg):
+        if step_stage_hit(row, cfg, "booked"):
             add(row, "booked", day, _stage_of(row), undated_ok=True)
-        if stage_hit(_stage_of(row), cfg.get("paid_stages")) and _pipeline_ok(meta, cfg):
+        if step_stage_hit(row, cfg, "paid"):
             add(row, "paid", day, _stage_of(row), undated_ok=True)
 
     for row in recruiting:
@@ -553,21 +886,16 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
         changed = _date(meta.get("last_stage_change_at"))
         if is_seat_request(row, cfg):
             add(row, "requests", changed or _date(meta.get("created_at")), _stage_of(row))
-        if stage_hit(_stage_of(row), cfg.get("booked_stages")) and _pipeline_ok(meta, cfg):
+        if step_stage_hit(row, cfg, "booked"):
             add(row, "booked", changed, _stage_of(row))
-        if stage_hit(_stage_of(row), cfg.get("paid_stages")) and _pipeline_ok(meta, cfg):
+        if step_stage_hit(row, cfg, "paid"):
             add(row, "paid", changed, _stage_of(row))
         if has_paid_tag(meta.get("forum_tags") or meta.get("tags"), cfg):
-            p = person(row)
-            if p is not None:
-                p["paid_tag"] = True
+            mark_paid_tag(row)
 
     for row in guests:
         if has_paid_tag((row.meta or {}).get("forum_tags"), cfg):
-            p = person(row)
-            if p is not None:
-                p["paid_tag"] = True
-                p.setdefault("registered_on", row.registered_on)
+            mark_paid_tag(row, row.registered_on)
 
     for row in [*appts, *bookings]:
         if str(row.status or "").strip().lower() in _CANCELLED_APPT:
@@ -606,18 +934,19 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
                 evidence = [*evidence, (fallback, "Paid tag (no payment on file)", False)]
             elif step == "paid" and p["paid_tag"]:
                 evidence = [(d, f"{v} + paid tag" if "tag" not in v else v, ok) for d, v, ok in evidence]
-            hit = None
-            for day, label, undated_ok in sorted(evidence, key=lambda e: (e[0] is None, e[0] or dt.date.min)):
-                if day is None:
-                    if undated_ok and hit is None:
-                        hit = ("undated", label)
-                    continue
-                if start <= day <= end:
-                    hit = (day.isoformat(), label)
-                    break
+            hit = _window_hit(evidence, start, end)
             if hit:
                 steps[step], via[step] = hit
         if not steps:
+            if stats is not None and scope is not None and any(
+                    _window_hit(ev, start, end) for ev in (p.get("ev_out") or {}).values()):
+                stats["out_of_scope"] += 1
+            continue
+        hidden = excluded_reason(rows, cfg)
+        if hidden:
+            if stats is not None:
+                stats["hidden"] += 1
+                stats["hidden_reasons"][hidden] = stats["hidden_reasons"].get(hidden, 0) + 1
             continue
         click = _click(rows)
         match = explain_match(click, catalog)
@@ -658,15 +987,194 @@ def build_people(src: dict, cfg: dict, start: dt.date, end: dt.date, catalog: li
     return out
 
 
+def _window_hit(evidence, start: dt.date, end: dt.date):
+    """(day, label) of the earliest evidence inside [start, end], else ("undated", label) for
+    undated evidence that may count, else None."""
+    hit = None
+    for day, label, undated_ok in sorted(evidence, key=lambda e: (e[0] is None, e[0] or dt.date.min)):
+        if day is None:
+            if undated_ok and hit is None:
+                hit = ("undated", label)
+            continue
+        if start <= day <= end:
+            return (day.isoformat(), label)
+    return hit
+
+
 async def forum_people(s: AsyncSession, tenant_id, business_id, start, end, override,
-                       ad_account_id=None) -> list[dict]:
+                       ad_account_id=None, stats: dict | None = None,
+                       scope: dict | None = None) -> list[dict]:
     if not business_id:
         return []
     cfg = forum_funnel_config(override)
     src = await load_sources(s, tenant_id, business_id)
     catalog = await load_catalog(s, tenant_id, ad_account_id)
     location = await ghl_location_id(s, tenant_id, business_id)
-    return build_people(src, cfg, start, end, catalog, location)
+    return build_people(src, cfg, start, end, catalog, location, stats, scope)
+
+
+# ── booked-call sync status ───────────────────────────────────────────────────────────────────
+BOOKING_SYNC_KEY = "forum_booking_sync"     # on the GoHighLevel integration's config
+
+
+async def booking_sync_status(s: AsyncSession, tenant_id, business_id) -> dict | None:
+    """The last booked-call sync's diagnostics, as sync_forum_bookings stored them, plus one
+    plain line for the screen. None when no sync has stored any yet."""
+    if not business_id:
+        return None
+    integ = (await s.execute(select(Integration).where(
+        Integration.tenant_id == tenant_id, Integration.provider == "ghl",
+        Integration.business_id == business_id).limit(1))).scalar_one_or_none()
+    diag = (integ.config or {}).get(BOOKING_SYNC_KEY) if integ is not None else None
+    if not isinstance(diag, dict):
+        return None
+    return {**diag, "summary": booking_sync_line(diag)}
+
+
+def booking_sync_line(diag: dict | None) -> str | None:
+    if not isinstance(diag, dict):
+        return None
+    targets = diag.get("targets") or []
+    n_t, n_a = len(targets), int(diag.get("appointments") or 0)
+    line = (f"Last booking sync: matched {n_t} target{'' if n_t == 1 else 's'}, "
+            f"{n_a} appointment{'' if n_a == 1 else 's'}.")
+    warnings = [w for w in (diag.get("warnings") or []) if w]
+    if warnings:
+        line += " " + " ".join(warnings[:3])
+    return line
+
+
+# ── do the settings match anything in GoHighLevel? ───────────────────────────────────────────
+STAGE_CHECK_KEY = "forum_stage_check"       # on the GoHighLevel integration's config, per account
+
+
+def _stage_list(pipelines) -> list[dict]:
+    out = []
+    for p in pipelines or []:
+        for st in (p or {}).get("stages") or []:
+            if st and st.get("id"):
+                out.append({"id": str(st.get("id")), "name": str(st.get("name") or ""),
+                            "pipeline": str((p or {}).get("name") or "")})
+    return out
+
+
+def check_settings(cfg: dict, *, pipelines=None, calendars=None, users=None,
+                   open_by_stage: dict | None = None) -> dict:
+    """Which of the Forum funnel's stage and booking settings GoHighLevel actually has.
+
+    `pipelines` is GoHighLevel's pipeline list (each with its stages), `calendars` and `users`
+    are [{"id", "name"}]. A list passed as None was not read and is not judged. Pure: the sync
+    logs and stores the result, Ads Settings shows it beside the pickers.
+
+    A picked id GoHighLevel no longer has is a warning. A typed name that matches nothing is a
+    warning when it is all the step has (new rows would read 0); once ids are picked for that
+    step it is only a note, because the name still counts older rows saved under it."""
+    labels = step_labels(cfg)
+    open_by_stage = {str(k): int(v) for k, v in (open_by_stage or {}).items() if k}
+    stages_out: list[dict] = []
+    booking_out: list[dict] = []
+    warnings: list[str] = []
+    notes: list[str] = []
+
+    if pipelines is not None:
+        stages = _stage_list(pipelines)
+        by_id = {st["id"]: st for st in stages}
+        wanted_pipes = [_norm(x) for x in (cfg.get("pipelines") or []) if _norm(x)]
+        if wanted_pipes and not any(
+                _pipeline_ok({"pipeline": p.get("name")}, cfg) for p in pipelines or [] if p.get("name")):
+            warnings.append("Pipeline " + ", ".join(f"“{x}”" for x in cfg.get("pipelines") or [])
+                            + " matches no pipeline in GoHighLevel, so stage names match nothing.")
+        for step, (id_key, name_key) in STAGE_KEYS.items():
+            label = labels[step]
+            ids = [str(x) for x in (cfg.get(id_key) or []) if x]
+            for sid in ids:
+                st = by_id.get(sid)
+                stages_out.append({"step": step, "kind": "id", "value": sid,
+                                   "matches": [dict(st, open=open_by_stage.get(sid, 0))] if st else []})
+                if st is None:
+                    warnings.append(f"{label} stage {sid} is not in GoHighLevel any more. Pick the stage again.")
+            for name in cfg.get(name_key) or []:
+                hits = [dict(st, open=open_by_stage.get(st["id"], 0)) for st in stages
+                        if stage_hit(st["name"], [name]) and _pipeline_ok({"pipeline": st["pipeline"]}, cfg)]
+                stages_out.append({"step": step, "kind": "name", "value": name, "matches": hits})
+                if hits:
+                    continue
+                if ids:
+                    notes.append(f"{label} stage name “{name}” matches no stage in GoHighLevel now. "
+                                 "It still counts older rows saved under that name.")
+                else:
+                    warnings.append(f"{label} stage name “{name}” matches no stage in GoHighLevel, so new "
+                                    f"{label.lower()}s by stage read 0. Pick the stage instead.")
+
+    cal_ids = [str(x) for x in (cfg.get("booking_calendar_ids") or []) if x]
+    user_ids = [str(x) for x in (cfg.get("booking_user_ids") or []) if x]
+    if calendars is not None:
+        cal_by_id = {str(c.get("id")): c for c in calendars if c.get("id")}
+        for cid in cal_ids:
+            c = cal_by_id.get(cid)
+            booking_out.append({"kind": "calendar_id", "value": cid,
+                                "matches": [{"id": cid, "name": c.get("name")}] if c else []})
+            if c is None:
+                warnings.append(f"Booking calendar {cid} is not in GoHighLevel any more. Pick the calendar again.")
+    if users is not None:
+        user_by_id = {str(u.get("id")): u for u in users if u.get("id")}
+        for uid in user_ids:
+            u = user_by_id.get(uid)
+            booking_out.append({"kind": "user_id", "value": uid,
+                                "matches": [{"id": uid, "name": u.get("name")}] if u else []})
+            if u is None:
+                warnings.append(f"Booking team member {uid} is not in GoHighLevel any more. Pick them again.")
+    if calendars is not None or users is not None:
+        pool = [*(calendars or []), *(users or [])]
+        for name in cfg.get("booking_calendars") or []:
+            want = norm_name(name)
+            if not want:
+                continue
+            hits = [{"id": str(x.get("id")), "name": x.get("name")} for x in pool
+                    if x.get("id") and want in norm_name(x.get("name"))]
+            booking_out.append({"kind": "name", "value": name, "matches": hits})
+            if hits:
+                continue
+            if cal_ids or user_ids:
+                notes.append(f"Booking name “{name}” matches no calendar or team member in GoHighLevel now.")
+            else:
+                warnings.append(f"Booking name “{name}” matches no calendar or team member in GoHighLevel, "
+                                "so no calendar bookings are read for it. Pick the calendar instead.")
+    return {"stages": stages_out, "booking": booking_out, "warnings": warnings, "notes": notes}
+
+
+def stage_check_lines(check: dict, labels: dict | None = None) -> list[str]:
+    """The stage half of a check as log lines: what each setting matched, or that it matched
+    nothing. Stage names and ids only: no person is named."""
+    labels = labels or STEP_LABELS
+    lines = []
+    for item in (check or {}).get("stages") or []:
+        label = labels.get(item.get("step"), item.get("step"))
+        how = "id" if item.get("kind") == "id" else "name"
+        hits = item.get("matches") or []
+        if hits:
+            found = "; ".join(f"“{h.get('name')}” [{h.get('id')}] in “{h.get('pipeline')}”, "
+                              f"{int(h.get('open') or 0)} open" for h in hits)
+            lines.append(f"{label} by {how} “{item.get('value')}”: {found}")
+        else:
+            lines.append(f"{label} by {how} “{item.get('value')}”: matches nothing")
+    return lines
+
+
+async def stage_check_status(s: AsyncSession, tenant_id, business_id, ad_account_id) -> dict | None:
+    """The last sync's stage check for this ad account, as the sync stored it. None if none yet."""
+    if not business_id or ad_account_id is None:
+        return None
+    integ = (await s.execute(select(Integration).where(
+        Integration.tenant_id == tenant_id, Integration.provider == "ghl",
+        Integration.business_id == business_id).limit(1))).scalar_one_or_none()
+    stored = (integ.config or {}).get(STAGE_CHECK_KEY) if integ is not None else None
+    if not isinstance(stored, dict):
+        return None
+    mine = (stored.get("accounts") or {}).get(str(ad_account_id))
+    if not isinstance(mine, dict):
+        return None
+    return {"checked_at": stored.get("checked_at"), **mine}
 
 
 # ── shaping for the drawers ──────────────────────────────────────────────────────────────────
@@ -689,6 +1197,7 @@ def person_card(p: dict, step: str) -> dict:
         "ad_id": p.get("ad"),
         "utm_content": (p.get("utm") or {}).get("content"),
         "tied": tied.strip(),
+        "tied_to_ad": bool(p.get("ad") or p.get("adset") or p.get("campaign")),
         "why": p.get("why"),
     }
 

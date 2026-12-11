@@ -34,6 +34,35 @@ export default {
     is_active: true,
     paid_tags: [],
     goal_basis: "paid",
+    ads_settings: {
+      ads_brand_group: "Forum", ads_start_on: "2026-09-01", member_conversion_rate: 0.2,
+      member_annual_value: 12000, seat_margin_pct: 60, min_paid_seats_for_trend: 5,
+    },
+  },
+  // The ad tiles. Invented spend: 9 of the 23 paid seats tied to an ad, the rest members and
+  // referrals. No ticket price is set, so there is no break-even line.
+  ads: {
+    enabled: true,
+    brand_group: "Forum",
+    start_on: "2026-09-01",
+    accounts: 1,
+    spend: 6900,
+    paid: { all: 23, tied: 9, untied: 14 },
+    too_early: false,
+    too_early_note: null,
+    cost_per_paid: { tied: 766.67, all: 300 },
+    seats_needed: 37,
+    projected_spend: 28366.79,
+    projected_note: "37 seats × $767 per tied seat.",
+    pace: { close_on: "2026-11-13", days_left: 40, needed_per_day: 0.93, last7: 5, last7_per_day: 0.71,
+            state: "behind" },
+    break_even: null,
+    over_break_even: null,
+    break_even_note: null,
+    groups: ["Forum", "Forum Dallas", "Forum Scottsdale", "beCollective / The Shift", "Edge Webinar", "Other"],
+    // GoHighLevel opportunity sources on synced opportunities, for the scope suggestions. Invented.
+    sources: [{ source: "Sample guest seat opt-in", opportunities: 14 },
+              { source: "Sample webinar registration", opportunities: 6 }],
   },
   registration: {
     goal: 60,

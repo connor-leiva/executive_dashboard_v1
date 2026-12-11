@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { API_BASE, patchJSON, postJSON } from "../../api";
+import GhlPickers, { STAGE_STEPS } from "../GhlPickers.jsx";
 import GroupingRules from "../GroupingRules.jsx";
 import { Banner, Btn, Card, MoneyInput, PageTitle } from "../ui.jsx";
 
@@ -15,14 +16,45 @@ const DEFAULT_FUNNEL = {
   paid_stages: [],
   paid_tags: ["forum dallas feb 2027 guest paid"],
   paid_amount: 997,
+  booking_calendar_ids: [],
+  booking_user_ids: [],
+  seat_request_stage_ids: [],
+  booked_stage_ids: [],
+  paid_stage_ids: [],
+  exclude_tags: [],
+  exclude_email_contains: [],
+  labels: {},
+  learning_ends_on: null,
+  verdict: {},
 };
 const LIST_KEYS = ["pipelines", "seat_request_stages", "seat_request_paths", "booked_stages",
-  "booking_calendars", "paid_stages", "paid_tags"];
+  "booking_calendars", "paid_stages", "paid_tags", "exclude_tags", "exclude_email_contains"];
+// The step names on screen. Blank keeps the built-in name.
+const LABEL_FIELDS = [
+  ["requests", "Seat request"], ["booked", "Booked call"], ["paid", "Paid seat"], ["seats", "VIP guest seat"],
+];
+// The Working / Not working / Too early chip. Blank keeps the built-in default.
+// The placeholder is the default the API reports (forum_funnel.verdict_defaults).
+const VERDICT_FIELDS = [
+  ["min_spend", "Minimum spend before judging ($)"],
+  ["min_impressions", "Minimum impressions before judging"],
+  ["min_leads", "Meta leads before cost per lead counts"],
+  ["min_requests", "Seat requests before their cost counts"],
+  ["min_paid", "Paid seats before their cost counts"],
+  ["target_cost_per_request", "Target cost per seat request ($)"],
+  ["target_cost_per_paid", "Target cost per paid seat ($)"],
+];
 
 function stagesFrom(cfg) {
   const out = {};
   LIST_KEYS.forEach((k) => { out[k] = linesToText(cfg?.[k]); });
   out.paid_amount = cfg?.paid_amount ?? 997;
+  out.booking_calendar_ids = [...(cfg?.booking_calendar_ids || [])];
+  out.booking_user_ids = [...(cfg?.booking_user_ids || [])];
+  STAGE_STEPS.forEach(([, key]) => { out[key] = [...(cfg?.[key] || [])]; });
+  out.labels = Object.fromEntries(LABEL_FIELDS.map(([k]) => [k, cfg?.labels?.[k] || ""]));
+  out.learning_ends_on = cfg?.learning_ends_on || "";
+  out.verdict = Object.fromEntries(VERDICT_FIELDS.map(([k]) => [k, cfg?.verdict?.[k] ?? ""]));
   return out;
 }
 
@@ -113,6 +145,13 @@ export default function SettingsScreen({ data, account, onSaved }) {
     const body = {};
     LIST_KEYS.forEach((k) => { body[k] = textToLines(stages[k]); });
     body.paid_amount = stages.paid_amount === "" ? null : Number(stages.paid_amount);
+    body.booking_calendar_ids = stages.booking_calendar_ids;
+    body.booking_user_ids = stages.booking_user_ids;
+    STAGE_STEPS.forEach(([, key]) => { body[key] = stages[key]; });
+    body.labels = Object.fromEntries(Object.entries(stages.labels).filter(([, v]) => String(v).trim()));
+    body.learning_ends_on = stages.learning_ends_on || null;
+    body.verdict = Object.fromEntries(Object.entries(stages.verdict)
+      .filter(([, v]) => String(v).trim() !== "").map(([k, v]) => [k, Number(v)]));
     return body;
   }
 
@@ -286,25 +325,39 @@ export default function SettingsScreen({ data, account, onSaved }) {
             </>}>
         <div className="ax-stack">
           <p className="ax-text">
-            One entry per line. Stage, pipeline and calendar names match wherever they appear in
-            GoHighLevel, ignoring capitals. Each person is counted once per step, on the day the
-            step happened. Saving re-counts every window; nothing in GoHighLevel changes.
+            Stages, calendars and team members are picked from GoHighLevel by id. Boxes take one
+            entry per line. Each person is counted once per step, on the day the step happened.
+            Saving re-counts every window; nothing in GoHighLevel changes. Which event&apos;s people
+            count is set on the event (Event settings, Ads).
           </p>
-          <Field label="Pipeline" id="pipelines" value={stages.pipelines}
-                 hint="The stages below count only inside this pipeline."
-                 onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
-          <Field label="Seat request stages" id="seat-stages" value={stages.seat_request_stages}
-                 hint="An opt-in from forummastermind.com/invitation lands here."
-                 onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+          <GhlPickers accountId={data.account?.id} picks={stages} sync={data.booking_sync}
+                      stageCheck={data.stage_check}
+                      labels={Object.fromEntries(LABEL_FIELDS.map(([k]) => [k, stages.labels[k]]))}
+                      onChange={(patch) => setStages((s) => ({ ...s, ...patch }))} />
           <Field label="Pages that count as a seat request" id="seat-paths" value={stages.seat_request_paths}
                  onChange={(v) => setStages((s) => ({ ...s, seat_request_paths: v }))} />
-          <Field label="Booked call stages" id="booked-stages" value={stages.booked_stages}
-                 onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
-          <Field label="Booking calendars or team members" id="booking-calendars" value={stages.booking_calendars}
-                 hint="Appointments on a calendar, or with a team member, of this name count as a booked call too. Empty counts every Forum appointment."
-                 onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
-          <Field label="Paid seat stages" id="paid-stages" value={stages.paid_stages}
-                 onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+          <details>
+            <summary className="ax-label" style={{ cursor: "pointer" }}>Older name settings (fallback)</summary>
+            <div className="ax-stack" style={{ marginTop: 10 }}>
+              <p className="ax-meta">
+                Used for rows synced before stage ids were stored, and for any step with no stage
+                picked above. Names match wherever they appear in GoHighLevel, ignoring capitals.
+                A name GoHighLevel no longer has is flagged above.
+              </p>
+              <Field label="Pipeline" id="pipelines" value={stages.pipelines}
+                     hint="Stage names count only inside this pipeline. Picked stages need no pipeline."
+                     onChange={(v) => setStages((s) => ({ ...s, pipelines: v }))} />
+              <Field label="Seat request stage names" id="seat-stages" value={stages.seat_request_stages}
+                     onChange={(v) => setStages((s) => ({ ...s, seat_request_stages: v }))} />
+              <Field label="Booked call stage names" id="booked-stages" value={stages.booked_stages}
+                     onChange={(v) => setStages((s) => ({ ...s, booked_stages: v }))} />
+              <Field label="Booking calendars or team members, by name" id="booking-calendars" value={stages.booking_calendars}
+                     hint="Matches the calendar or team member name, ignoring capitals and punctuation. With nothing picked and no names, every Forum appointment counts."
+                     onChange={(v) => setStages((s) => ({ ...s, booking_calendars: v }))} />
+              <Field label="Paid seat stage names" id="paid-stages" value={stages.paid_stages}
+                     onChange={(v) => setStages((s) => ({ ...s, paid_stages: v }))} />
+            </div>
+          </details>
           <Field label="Paid seat tags" id="paid-tags" value={stages.paid_tags}
                  hint="A contact with one of these tags is a paid seat, even before the payment syncs."
                  onChange={(v) => setStages((s) => ({ ...s, paid_tags: v }))} />
@@ -312,6 +365,43 @@ export default function SettingsScreen({ data, account, onSaved }) {
           <input id="paid-amount" className="ax-input" inputMode="decimal" style={{ maxWidth: 160 }}
                  value={stages.paid_amount}
                  onChange={(e) => setStages((s) => ({ ...s, paid_amount: e.target.value }))} />
+          <Field label="Test contact tags" id="exclude-tags" value={stages.exclude_tags}
+                 hint="A contact with one of these tags is left out of every step and counted as a hidden test contact."
+                 onChange={(v) => setStages((s) => ({ ...s, exclude_tags: v }))} />
+          <Field label="Test contact emails containing" id="exclude-emails" value={stages.exclude_email_contains}
+                 hint="For example +test or a test domain. At least two characters each."
+                 onChange={(v) => setStages((s) => ({ ...s, exclude_email_contains: v }))} />
+          <fieldset className="ax-stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
+            <legend className="ax-label">What the steps are called</legend>
+            {LABEL_FIELDS.map(([k, fallback]) => (
+              <label key={k} className="ax-stack" style={{ gap: 4 }} htmlFor={`label-${k}`}>
+                <span className="ax-meta">{fallback}</span>
+                <input id={`label-${k}`} className="ax-input" style={{ maxWidth: 280 }} placeholder={fallback}
+                       value={stages.labels[k]}
+                       onChange={(e) => setStages((s) => ({ ...s, labels: { ...s.labels, [k]: e.target.value } }))} />
+              </label>
+            ))}
+          </fieldset>
+          <label className="ax-stack" style={{ gap: 6 }} htmlFor="learning-ends">
+            <span className="ax-label">Meta learning phase ends on</span>
+            <input id="learning-ends" type="date" className="ax-input" style={{ maxWidth: 200 }}
+                   value={stages.learning_ends_on}
+                   onChange={(e) => setStages((s) => ({ ...s, learning_ends_on: e.target.value }))} />
+            <span className="ax-meta">Until this day every ad set and ad reads Too early: hold until learning ends.</span>
+          </label>
+          <fieldset className="ax-stack" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
+            <legend className="ax-label">Working / Not working / Too early</legend>
+            <span className="ax-meta">A read of each ad set and ad, never a change. Blank keeps the default shown.</span>
+            {VERDICT_FIELDS.map(([k, label]) => (
+              <label key={k} className="ax-stack" style={{ gap: 4 }} htmlFor={`verdict-${k}`}>
+                <span className="ax-meta">{label}</span>
+                <input id={`verdict-${k}`} className="ax-input" inputMode="decimal" style={{ maxWidth: 160 }}
+                       placeholder={funnel.verdict_defaults?.[k] == null ? "none" : String(funnel.verdict_defaults[k])}
+                       value={stages.verdict[k]}
+                       onChange={(e) => setStages((s) => ({ ...s, verdict: { ...s.verdict, [k]: e.target.value } }))} />
+              </label>
+            ))}
+          </fieldset>
           {notice?.scope === "funnel" && <p className="ax-text" role="status">{notice.text}</p>}
         </div>
       </Card>

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Ad, AdAccount, AdCampaign, AdDigest, AdInsightDaily, AdWrite, User
-from .ads import ctr
+from .ads import cost_per, ctr
 from .ads_brand_funnels import build_brand_funnels
 from .ads_rules import FALLBACK_GROUP, classify_campaign, fatigue_signal
 from .ads_write import recommendation_items
@@ -96,15 +96,25 @@ async def compose(s: AsyncSession, account: AdAccount, day: dt.date) -> dict:
         {"spend": spend_by.get("Edge Webinar", 0), "clicks": 0, "leads": 0},
         account.funnel_override)
     seats = []
-    for key in ("forum", "edge"):
+    # The Forum sells a paid guest seat, so its line reads the PAID rung, costed on the seats an
+    # ad can be credited with. (It read the VIP guest seat stage before, which is a pipeline stage
+    # and counts comped and member seats too.) The Edge keeps its purchase rung.
+    for key, rung_key in (("forum", "paid"), ("edge", "purchase")):
         ladder = funnels[key]
-        rung = next((r for r in ladder["rungs"] if r["key"] in ("seat", "purchase")), None)
-        seats.append({
+        rung = next((r for r in ladder["rungs"] if r["key"] == rung_key), None)
+        n = None if not rung or rung.get("missing") else rung.get("n")
+        line = {
             "name": ladder["title"],
+            "label": rung.get("label") if rung else None,
             "spend": ladder["spend"],
-            "seats": None if not rung or rung.get("missing") else rung.get("n"),
+            "seats": n,
             "cost_per_seat": None if not rung else rung.get("cost_per"),
-        })
+        }
+        if key == "forum" and n is not None:
+            tied = sum(1 for p in (rung.get("people") or []) if p.get("tied_to_ad"))
+            line["tied"] = tied
+            line["cost_per_tied"] = cost_per(ladder["spend"], tied) if tied else None
+        seats.append(line)
 
     return {
         "day": day.isoformat(),
@@ -160,7 +170,12 @@ def render_text(body: dict) -> str:
     for seat in body.get("seats") or []:
         n = "not recorded" if seat.get("seats") is None else seat["seats"]
         cost = "—" if seat.get("cost_per_seat") is None else f"${seat['cost_per_seat']:,.0f}"
-        lines.append(f"  {seat['name']}: {n} at {cost} each")
+        what = f" {seat['label'].lower()}s" if seat.get("label") else ""
+        text = f"  {seat['name']}: {n}{what} at {cost} each"
+        if "tied" in seat and seat.get("seats"):
+            tied_cost = "—" if seat.get("cost_per_tied") is None else f"${seat['cost_per_tied']:,.0f}"
+            text += f"; {seat['tied']} tied to an ad at {tied_cost} each"
+        lines.append(text)
     return "\n".join(lines)
 
 

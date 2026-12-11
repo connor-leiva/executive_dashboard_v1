@@ -500,10 +500,16 @@ async def compute_event(s: AsyncSession, tenant_id, event: ForumEvent,
     if hidden:
         warnings.append(f"{hidden} people from this event's earlier tag set are kept but not counted")
 
+    registration = _registration(event, guests, today, paid_map)
+    # The ad-spend tiles beside the seat goal. Hidden until the event names a brand group.
+    from .forum_event_ads import event_ads
+    ads = await event_ads(s, tenant_id, event, guests, paid_map, payments, registration, today)
+
     return {
         "event": config_out(event),
+        "ads": ads,
         "registration": {
-            **_registration(event, guests, today, paid_map),
+            **registration,
             "paid_tags": effective_paid_tags(event),
             # None, not 0, when the event names no member tag: a dash says "not tracked".
             "members_registered": len(members) if has_members else None,
@@ -574,7 +580,13 @@ def config_out(ev: ForumEvent) -> dict:
         "is_active": ev.is_active,
         "paid_tags": list(getattr(ev, "paid_tags", None) or []),
         "goal_basis": goal_basis(ev),
+        "ads_settings": _ads_settings_out(ev),
     }
+
+
+def _ads_settings_out(ev: ForumEvent) -> dict:
+    from .forum_event_ads import clean_ads_settings
+    return clean_ads_settings(getattr(ev, "ads_settings", None))
 
 
 # ── sync (FORUM-EVENT-SPEC.md Phase 3) ──────────────────────────────────────────────────────

@@ -114,6 +114,13 @@ def _apply(ev: ForumEvent, fields: dict) -> None:
             val = None if val in (None, "") else str(val).strip().lower()
             if val not in (None, "paid", "guests"):
                 raise HTTPException(400, "The goal counts either paid seats or guests")
+        elif name == "ads_settings":
+            from ..services.forum_event_ads import clean_ads_settings
+            if val is not None:
+                try:
+                    val = clean_ads_settings(val, strict=True)
+                except ValueError as e:
+                    raise HTTPException(400, str(e))
         elif name in _NUM_FIELDS and val is not None:
             try:
                 val = Decimal(str(val))

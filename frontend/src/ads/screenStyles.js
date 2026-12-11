@@ -279,6 +279,10 @@ export const screenCss = () => `
 .adsx .ax-tag { display:inline-block; margin-left:var(--ax-2); padding:1px 7px; border-radius:6px;
   font-size:var(--ax-meta); font-weight:600; line-height:1.5; vertical-align:1px;
   color:${C.warnInk}; background:${C.warnBg}; }
+/* The funnel table's read of a row: a word, never an action. */
+.adsx .ax-tag[data-v="working"] { color:${C.goodInk}; background:${C.goodBg}; }
+.adsx .ax-tag[data-v="not_working"] { color:${C.badInk}; background:${C.badBg}; }
+.adsx .ax-tag[data-v="too_early"] { color:${C.quiet}; background:${alpha(C.quiet, 0.1)}; }
 
 /* ── Today: the decision list ─────────────────────────────────────────── */
 .adsx .ax-actionbar { position:sticky; top:0; z-index:5; display:flex; align-items:center;
