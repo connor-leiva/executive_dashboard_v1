@@ -76,24 +76,39 @@
       {"name": "Sympli Attach Rate", "type": "rate", "goal": 32, "resolver_key": "sympli_attach", "source": "sisu", "owner": "JA",
        "note": "32% by May 31, 2027; 45% by Nov 30, 2027."},
       {"name": "Lender Recorded", "type": "rate", "goal": 95, "resolver_key": "sympli_lender_recorded", "source": "sisu", "owner": "CO"},
-      {"name": "Agents Introducing", "type": "rate", "goal": 60, "resolver_key": "sympli_agents_introducing", "source": "sisu", "owner": "GR"}
+      {"name": "Agents Introducing", "type": "rate", "goal": 60, "resolver_key": "sympli_agents_introducing", "source": "sisu", "owner": "GR"},
+      {"name": "Sympli Intro Rate", "type": "rate", "goal": 0, "resolver_key": "sympli_intro_rate", "source": "sisu", "owner": "CO"},
+      {"name": "Sympli Attach, Team Leads", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_team_leads", "source": "sisu", "owner": "CO"},
+      {"name": "ZHL Tagged", "type": "rate", "goal": 0, "resolver_key": "zhl_tag_rate", "source": "sisu", "owner": "CO"}
     ]},
     {"key": "davis", "name": "Davis", "owner": "Jared Browning", "sisu_group_id": 43958, "metrics": [
       {"name": "Sympli Attach Rate", "type": "rate", "goal": 32, "resolver_key": "sympli_attach", "source": "sisu", "owner": "JA",
        "note": "32% by May 31, 2027; 45% by Nov 30, 2027."},
       {"name": "Lender Recorded", "type": "rate", "goal": 95, "resolver_key": "sympli_lender_recorded", "source": "sisu", "owner": "CO"},
-      {"name": "Agents Introducing", "type": "rate", "goal": 60, "resolver_key": "sympli_agents_introducing", "source": "sisu", "owner": "GR"}
+      {"name": "Agents Introducing", "type": "rate", "goal": 60, "resolver_key": "sympli_agents_introducing", "source": "sisu", "owner": "GR"},
+      {"name": "Sympli Intro Rate", "type": "rate", "goal": 0, "resolver_key": "sympli_intro_rate", "source": "sisu", "owner": "CO"},
+      {"name": "Sympli Attach, Team Leads", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_team_leads", "source": "sisu", "owner": "CO"},
+      {"name": "ZHL Tagged", "type": "rate", "goal": 0, "resolver_key": "zhl_tag_rate", "source": "sisu", "owner": "CO"}
     ]},
     {"key": "utco", "name": "Utah County", "owner": "Kitty", "sisu_group_id": 45345, "metrics": [
       {"name": "Sympli Attach Rate", "type": "rate", "goal": 0, "resolver_key": "sympli_attach", "source": "sisu", "owner": "KI",
        "note": "Owned by Kitty. The plan sets no Utah County target yet."},
       {"name": "Lender Recorded", "type": "rate", "goal": 95, "resolver_key": "sympli_lender_recorded", "source": "sisu", "owner": "CO"},
-      {"name": "Agents Introducing", "type": "rate", "goal": 60, "resolver_key": "sympli_agents_introducing", "source": "sisu", "owner": "GR"}
+      {"name": "Agents Introducing", "type": "rate", "goal": 60, "resolver_key": "sympli_agents_introducing", "source": "sisu", "owner": "GR"},
+      {"name": "Sympli Intro Rate", "type": "rate", "goal": 0, "resolver_key": "sympli_intro_rate", "source": "sisu", "owner": "CO"},
+      {"name": "Sympli Attach, Team Leads", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_team_leads", "source": "sisu", "owner": "CO"},
+      {"name": "ZHL Tagged", "type": "rate", "goal": 0, "resolver_key": "zhl_tag_rate", "source": "sisu", "owner": "CO"}
     ]},
     {"key": "lead_source", "name": "Attach by Lead Source", "owner": "Connor Leiva", "metrics": [
       {"name": "Sympli: Realtor.com", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_realtor", "source": "sisu", "owner": "CO"},
       {"name": "Sympli: Zillow", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_zillow", "source": "sisu", "owner": "CO"},
-      {"name": "Sympli: Sphere & Other", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_sphere", "source": "sisu", "owner": "CO"}
+      {"name": "Sympli: Sphere & Other", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_sphere", "source": "sisu", "owner": "CO"},
+      {"name": "Sympli Intro Rate", "type": "rate", "goal": 0, "resolver_key": "sympli_intro_rate", "source": "sisu", "owner": "CO",
+       "note": "Track only. Team-lead buyer appointments met whose FUB lead has the Sympli intro tag. Off until the tag is set in Settings."},
+      {"name": "Sympli Attach, Team Leads", "type": "rate", "goal": 0, "resolver_key": "sympli_attach_team_leads", "source": "sisu", "owner": "CO",
+       "note": "Track only. Team-lead buyer contracts with Sympli as the Sisu lender. Deals with no lender stay in the total."},
+      {"name": "ZHL Tagged", "type": "rate", "goal": 0, "resolver_key": "zhl_tag_rate", "source": "sisu", "owner": "CO",
+       "note": "Track only. Zillow buyer appointments met whose FUB lead has the ZHL tag. Not a count of ZHL pre-approvals."}
     ]},
     {"key": "loan_officers", "loan_officers": true},
     {"key": "costs", "name": "Cost Controls", "owner": "Connor Leiva", "metrics": [

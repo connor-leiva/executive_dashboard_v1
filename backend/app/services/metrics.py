@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..models import Business, Transaction, Agent, Lead, PLSnapshot, CashSnapshot, Integration, MetricRecord
 from . import roles
+from ..integrations import sisu as sisu_mod
 from ..schemas import (
     DashboardResponse, Portfolio, CompositionSeg, AreaPayload, PLRow,
     OpTile, FunnelRow, Scorecard, Flywheel, FlywheelAgent, FlywheelLender, SourceStatus,
@@ -610,6 +611,11 @@ async def sympli_capture(ctx, s, tenant_id, cs, ce, agent_ids=None) -> dict:
                 vnl += 1
         else:
             nm = ctx.lender_names.get(str(t.mortgage_vid)) if t.mortgage_vid else None
+            # Sisu's placeholder vendors ("Mortgage (Other)" and kin) carry a real vendor id, so
+            # they arrive with a name; they still mean nobody recorded a lender. Label only: the
+            # deal stays in fin and in the agent tally exactly as before.
+            if sisu_mod.is_unknown_lender(nm):
+                nm = None
             lost_c[nm or "Unknown / not recorded"] += 1
     return {"fin": fin, "cap_ids": cap_ids, "matched": matched, "lost": lost_c,
             "tally": tally, "vendor_no_loan": vnl}

@@ -4,6 +4,10 @@ Cursor paging (`_metadata.next`, and `_metadata.nextLink` -- the whole next URL 
 both), the filters the sync uses, a 429 on request, and a switch to refuse `dueStart` -- the one
 parameter whose format FUB does not document, so the sync's fallback has something to fall back
 from. `updatedAfter` can likewise be ignored or refused, for the lead-source walk's check of it.
+
+`tags` filters people the way FUB documents it -- comma-separated, any of them, compared ignoring
+case -- and can be ignored, refused, or answered without a `tags` field at all, for the tag pass's
+check of it. People carry `tags: []` when they have none, as FUB returns a requested field.
 """
 from __future__ import annotations
 
@@ -38,6 +42,11 @@ class FakeFub:
         self.ignore_updated_after = False   # accept `updatedAfter` and filter nothing by it
         self.refuse_updated_after = False   # 400 on `updatedAfter`
         self.next_link = True               # send `_metadata.nextLink` beside `next`
+        self.ignore_tags = False            # accept `tags` and filter nothing by it
+        self.refuse_tags = False            # 400 on `tags`
+        self.omit_tags_field = False        # answer people without a `tags` field
+        self.next_link_host = None          # send `nextLink` on this host instead, as a foreign link would
+        self.hosts: list[str] = []          # the host of every request, to show none left FUB's
         self.ignore_sort_order = False  # accept `-created` but answer oldest first
         self.identity = {"account": {"id": 777, "domain": "acme"},
                          "user": {"id": 1, "name": "Owner", "email": "owner@acme.test"}}
@@ -51,6 +60,7 @@ class FakeFub:
         path = request.url.path.removeprefix("/v1")
         params = dict(request.url.params)
         self.calls.append((path, params))
+        self.hosts.append(request.url.host)
         if self.refuse_key:
             return httpx.Response(401, json={"errorMessage": "Invalid API key"})
         if self.throttle.get(path):
@@ -69,8 +79,13 @@ class FakeFub:
                 return httpx.Response(400, json={"errorMessage": "Invalid sort"})
             if self.refuse_updated_after and "updatedAfter" in params:
                 return httpx.Response(400, json={"errorMessage": "Invalid updatedAfter"})
-            return self._page("people", self._people(params), params,
-                              request.url if self.next_link else None)
+            if self.refuse_tags and "tags" in params:
+                return httpx.Response(400, json={"errorMessage": "Invalid tags"})
+            rows = self._people(params)
+            rows = ([{k: v for k, v in p.items() if k != "tags"} for p in rows] if self.omit_tags_field
+                    else [{**p, "tags": list(p.get("tags") or [])} for p in rows])
+            link = request.url.copy_with(host=self.next_link_host) if self.next_link_host else request.url
+            return self._page("people", rows, params, link if self.next_link else None)
         if path == "/smartLists":
             return self._page("smartlists", self.smart_lists, params)
         if path.lstrip("/") in self.activity:
@@ -110,6 +125,9 @@ class FakeFub:
         if "updatedAfter" in params and not self.ignore_updated_after:
             after = _param_ts(params["updatedAfter"])
             rows = [p for p in rows if _ts(p.get("updated")) and _ts(p["updated"]) > after]
+        if "tags" in params and not self.ignore_tags:  # any of them, ignoring case
+            wanted = {t.strip().lower() for t in params["tags"].split(",") if t.strip()}
+            rows = [p for p in rows if wanted & {str(t).strip().lower() for t in p.get("tags") or []}]
         if "q" in params:                              # FUB's search reads more than the source
             q = params["q"].lower()
             rows = [p for p in rows if q in " ".join(str(p.get(k) or "") for k in ("name", "source")).lower()]
@@ -151,7 +169,7 @@ def user(i, email=None, status="Active", role="Agent", is_owner=False):
 
 def person(i, *, assigned=1, created="2026-09-10T15:00:00Z", stage="Lead", contacted=False,
            last_activity=None, name=None, source="Zillow", emails=None, updated=None,
-           assigned_to=None, price=None):
+           assigned_to=None, price=None, tags=None):
     """`emails` is FUB's own shape: a LIST of {value, isPrimary}, where order is NOT priority."""
     row = {"id": i, "name": name if name is not None else f"Person {i}", "stage": stage,
            "source": source, "contacted": contacted, "assignedUserId": assigned,
@@ -162,6 +180,8 @@ def person(i, *, assigned=1, created="2026-09-10T15:00:00Z", stage="Lead", conta
         row["price"] = price
     if emails is not None:
         row["emails"] = emails
+    if tags is not None:
+        row["tags"] = list(tags)
     return row
 
 

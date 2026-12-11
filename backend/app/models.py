@@ -1629,6 +1629,16 @@ class Lead(Base):
     #                   person whose FUB user Axcion does not hold as an agent
     src_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     assigned_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # ── Follow Up Boss tracking tags (services/tracking_tags, docs/specs/axcion_fub_tags_spec.md) ──
+    # NOT the person's tags. Only the KEYS of the workspace's configured tracking tags this person
+    # carries ("zhl", "sympli_intro"), NULL when none: a tag is free text and can hold a note.
+    #   tracking_tags_at  when the person was last read with tracking on, so "not yet read" is told
+    #                     apart from "read, no tag". FUB gives no date a tag was applied, so there
+    #                     is deliberately no "tagged on" column: reports date by the linked deal.
+    # Reporting only. Never read for routing, priority, contests, leaderboards or pay
+    # (tests/test_tracking_tags_guard.py).
+    tracking_tags: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    tracking_tags_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     __table_args__ = (
         UniqueConstraint("tenant_id", "source", "external_id", name="uq_lead_src_ext"),
         Index("ix_lead_follow_up", "tenant_id", "agent_id", "contacted"),

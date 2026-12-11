@@ -35,7 +35,7 @@ from ..services.audit import audit
 from ..tenancy import tenant_app_url
 from ..services import roles
 from ..services.scorecard_resolvers import resolver_records, springb_drill, RESOLVERS, UNAVAILABLE
-from ..services import scorecard_portfolio, scorecard_sympli
+from ..services import scorecard_portfolio, scorecard_sympli, sympli_tracking
 from ..services.scorecard_routing import (run_spec, spec_records, validate_spec, RESOLVER_SPECS,
                                           catalog as routing_catalog)
 from ..services.tabs import effective_tabs, tenant_tabs
@@ -163,6 +163,9 @@ async def metric_records(metric_id: str, week_start: str, week_end: str,
     # The lending board's agent-level rows are for coaching, so the names behind them are leadership-only.
     if m.resolver_key in scorecard_sympli.AGENT_LEVEL_KEYS and user.role not in ("owner", "admin"):
         return {"source": "resolver", "source_label": "Sisu", "measurable": m.name, "records": [], "restricted": True}
+    if m.resolver_key in sympli_tracking.KEYS:     # Follow Up Boss tracking rows: notes + unlinked deals
+        detail = await sympli_tracking.drill(m.resolver_key, s, user.tenant_id, ws, we, group=group)
+        return {"source": "resolver", "measurable": m.name, **detail}
     detail = await springb_drill(s, user.tenant_id, business_id, m.resolver_key, ws, we, group=group)
     if detail is not None:
         return {"source": "resolver", "measurable": m.name, "records": detail.get("records") or [],
@@ -175,6 +178,23 @@ async def metric_records(metric_id: str, week_start: str, week_end: str,
              else "Stripe" if m.resolver_key == "sb_edge_paid_added"
              else "GHL" if m.resolver_key.startswith(("forum_", "ghl_", "sb_")) else "Sisu")
     return {"source": "resolver", "source_label": label, "measurable": m.name, "records": recs or []}
+
+
+@router.get("/sympli/loan-destinations")
+async def sympli_loan_destinations(start: str, end: str, user: User = Depends(current_user),
+                                   s: AsyncSession = Depends(get_session)):
+    """Where Utah Life buyers' loans went (Sympli, ZHL, other named lender, unknown, cash), overall,
+    per office and per lead source. Counts only, no agent or client names, so anyone who can see the
+    lending board may read it. Data for the loan-destination view (spec §5.4); no screen reads it yet."""
+    await _assert_scope_view(user, s, "sympli")
+    try:
+        cs, ce = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    except ValueError:
+        raise HTTPException(400, "start / end must be ISO dates")
+    if ce < cs or (ce - cs).days > 731:
+        raise HTTPException(400, "Choose a window of up to two years")
+    b = await _scope_business(s, user.tenant_id, "sympli")
+    return await sympli_tracking.loan_destinations(s, user.tenant_id, _bid(b), cs, ce)
 
 
 class ValueIn(BaseModel):
